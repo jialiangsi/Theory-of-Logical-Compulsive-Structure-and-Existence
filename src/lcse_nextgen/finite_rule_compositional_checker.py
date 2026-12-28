@@ -866,6 +866,12 @@ class FiniteRuleCompositionalCertificateChecker:
                     "relation_scope_basis_digest",
                     "relation_evidence_snapshot_digest",
                     "relation_rule_snapshot_digest",
+                    "semantic_role", "subject_ref", "member_proof_refs",
+                }
+                optional_digest_fields = {
+                    "relation_scope_basis_digest",
+                    "relation_evidence_snapshot_digest",
+                    "relation_rule_snapshot_digest",
                 }
                 digest_fields = {
                     "source_scope_digest", "source_certificate_digest",
@@ -886,13 +892,40 @@ class FiniteRuleCompositionalCertificateChecker:
                         or len(assignment[field]) != 64
                         or any(ch not in "0123456789abcdef" for ch in assignment[field])
                         for field in (
-                            digest_fields | (optional_fields & set(assignment))
+                            digest_fields | (optional_digest_fields & set(assignment))
                         )
                     )
                     or not isinstance(assignment.get("proof_ref"), str)
                     or not assignment["proof_ref"].startswith("proof:")
                     or not isinstance(assignment.get("source_contract_ref"), str)
                     or node.input_node_refs or node.input_slot_refs
+                    or (
+                        ("semantic_role" in assignment) != ("subject_ref" in assignment)
+                    )
+                    or (
+                        "semantic_role" in assignment
+                        and (
+                            not isinstance(assignment.get("semantic_role"), str)
+                            or not assignment["semantic_role"]
+                            or not isinstance(assignment.get("subject_ref"), str)
+                            or not assignment["subject_ref"]
+                        )
+                    )
+                    or (
+                        "member_proof_refs" in assignment
+                        and (
+                            not isinstance(assignment["member_proof_refs"], (tuple, list))
+                            or list(assignment["member_proof_refs"]) != [assignment["proof_ref"]]
+                        )
+                    )
+                    or (
+                        source_kind == "P_ID_RECEIPT"
+                        and "semantic_role" in assignment
+                        and (
+                            assignment["semantic_role"] != "PARTICIPANT_P_ID_IDENTITY"
+                            or assignment["subject_ref"] != assignment.get("participant_ref")
+                        )
+                    )
                     or (
                         source_kind == "P_ID_RECEIPT"
                         and (
