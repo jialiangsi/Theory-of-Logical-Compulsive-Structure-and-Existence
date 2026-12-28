@@ -1706,7 +1706,9 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         kind: "rule:lcse.ecological.environment_derivation.r01.obligation." + kind.lower()
         for kind in r01_obligation_kinds
     }
-    rule_refs = tuple(sorted(set((*rule_refs, *r01_obligation_rule_refs.values()))))
+    rule_refs = tuple(sorted(set((
+        *rule_refs, *r01_obligation_rule_refs.values(), r01_root_rule_ref,
+    ))))
     source_root_specs = {
         "A": {
             "proof_ref": "proof:two-p-id-source:A",
