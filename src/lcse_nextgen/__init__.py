@@ -379,8 +379,11 @@ __all__ += ["PostgresProtocolRuntime", "create_postgres_protocol_runtime"]
 
 from .finite_rule_v2 import (
     FiniteRuleInputSlotV2, FiniteRuleOutputBindingV2, FiniteRuleExpressionV2,
+    FiniteRuleInputSlotV3, FiniteRuleOutputBindingV3, FiniteRuleExpressionV3,
     FiniteRuleV2Evaluation, finite_rule_v2_body, finite_rule_v2_digest,
+    finite_rule_v3_body, finite_rule_v3_digest,
     validate_finite_rule_v2, evaluate_finite_rule_v2,
+    validate_finite_rule_v3, evaluate_finite_rule_v3,
 )
 from .proof_certificate_v2 import (
     ProofCertificateNodeV2, ProofCertificateV2, rule_protocol_digest_v2,
@@ -391,8 +394,11 @@ from .proof_certificate_v2 import (
 from .finite_rule_compositional_checker import FiniteRuleCompositionalCertificateChecker
 __all__ += [
     "FiniteRuleInputSlotV2", "FiniteRuleOutputBindingV2", "FiniteRuleExpressionV2",
+    "FiniteRuleInputSlotV3", "FiniteRuleOutputBindingV3", "FiniteRuleExpressionV3",
     "FiniteRuleV2Evaluation", "finite_rule_v2_body", "finite_rule_v2_digest",
+    "finite_rule_v3_body", "finite_rule_v3_digest",
     "validate_finite_rule_v2", "evaluate_finite_rule_v2",
+    "validate_finite_rule_v3", "evaluate_finite_rule_v3",
     "ProofCertificateNodeV2", "ProofCertificateV2", "rule_protocol_digest_v2",
     "P_ID_IDENTITY_NODE_KIND", "P_ID_IDENTITY_RULE_REF",
     "P_ID_IDENTITY_RULE_VERSION", "P_ID_IDENTITY_RULE_DIGEST",
