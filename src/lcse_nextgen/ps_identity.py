@@ -1594,6 +1594,7 @@ class PIdIdentityProofNodeVerifier:
         expected_truth_table_digest: str,
         expected_contract_ref: str = "",
         expected_relation_ref: str = "",
+        denied_constraint_ref: str = "",
         expected_revocation_reason_code: str = "COUNTERFACTUAL_TARGET_DENIAL",
         now: datetime | None = None,
     ) -> PIdCounterfactualDenialVerification:
@@ -1650,7 +1651,7 @@ class PIdIdentityProofNodeVerifier:
         ):
             return result("REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_OR_TARGET_DOMAIN_MISMATCH")
         if element_denial and (
-            not isinstance(relation_ref, str) or not relation_ref
+            not isinstance(expected_relation_ref, str) or not expected_relation_ref
             or not isinstance(denied_constraint_ref, str)
             or not denied_constraint_ref.startswith("constraint:")
             or denied_target_ref not in (
@@ -1658,10 +1659,10 @@ class PIdIdentityProofNodeVerifier:
             )
             or any(
                 item.constraint_ref == denied_constraint_ref
-                and item.relation_ref == relation_ref
+                and item.relation_ref == expected_relation_ref
                 for item in scope_snapshot.relation_constraints
             )
-            or relation_ref not in scope_snapshot.semantic_domain.relation_refs
+            or expected_relation_ref not in scope_snapshot.semantic_domain.relation_refs
         ):
             return result("REJECTED", "P_ID_COUNTERFACTUAL_ELEMENT_DENIAL_SCOPE_BINDING_INVALID")
         if not scope_snapshot.object_domain.is_closed_proven:
@@ -2161,6 +2162,7 @@ class PIdIdentityProofNodeVerifier:
             expected_truth_table_digest=assignment["counterfactual_truth_table_digest"],
             expected_contract_ref=contract.contract_ref,
             expected_relation_ref=relation_ref,
+            denied_constraint_ref=denied_constraint_ref,
             expected_revocation_reason_code=(
                 "COUNTERFACTUAL_RELATION_ELEMENT_DENIAL"
                 if denied_constraint_ref else "COUNTERFACTUAL_TARGET_DENIAL"
