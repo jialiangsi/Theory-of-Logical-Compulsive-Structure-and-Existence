@@ -3517,8 +3517,8 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             ecological_relation_precondition_basis_digest(
                 participant_refs=participant_refs,
                 participant_p_id_proof_refs=participant_p_id_proof_refs,
-                scope_digest=counterfactual_scope.relation_basis_digest,
-                evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
+                scope_digest=element_counterfactual_scope.relation_basis_digest,
+                evidence_snapshot_digest=element_counterfactual_snapshot.snapshot_digest,
                 domain_rule_snapshot_digest=rule_snapshot.snapshot_digest,
                 parameter_boundary_digest=parameter_boundary.boundary_digest,
             )
@@ -3535,14 +3535,15 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             minimality_proof_ref=element_minimality_proof_ref,
             non_substitution_proof_ref=element_non_substitution_proof_ref,
             candidate_language_digest=identity_receipt.candidate_language_digest,
-            counterfactual_scope_digest=counterfactual_scope.scope_digest,
-            counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
-            counterfactual_object_domain_digest=counterfactual_scope.object_domain.snapshot_digest,
+            counterfactual_scope_digest=element_counterfactual_scope.scope_digest,
+            counterfactual_evidence_snapshot_digest=element_counterfactual_snapshot.snapshot_digest,
+            counterfactual_object_domain_digest=element_counterfactual_scope.object_domain.snapshot_digest,
             counterfactual_relation_constraint_basis_digest=counterfactual_relation_constraint_basis_digest,
             remaining_element_refs=(),
             ca_participant_refs=(participant_ref,),
             p_id_denial_proof_refs=(element_denial_proof_ref,),
             substitute_candidate_refs=(),
+            p_id_denial_subject_bindings=((element_denial_proof_ref, participant_ref),),
         )
         assert element_binding.validate() == ()
 
@@ -3594,14 +3595,14 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         assert base_scope_template.validate() == ()
 
         denial_contract = _contract_for(
-            counterfactual_scope,
-            counterfactual_snapshot,
+            element_counterfactual_scope,
+            element_counterfactual_snapshot,
             state["participant_contracts"][participant_ref],
             state["contract_signer"],
             participant_ref,
         )
         denial_contract_store = InMemoryPSIdentityTargetContractStore(
-            counterfactual_scope.tenant_ref,
+            element_counterfactual_scope.tenant_ref,
         )
         assert denial_contract_store.put(denial_contract) is True
         source_resolver = state["source_resolver"]
@@ -3617,8 +3618,8 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         )
         denial_projector = SnapshotPSReductionProjector(denial_resolver)
         denial_projection = denial_projector.project(
-            counterfactual_scope,
-            counterfactual_snapshot,
+            element_counterfactual_scope,
+            element_counterfactual_snapshot,
             target_structure_ref=participant_ref,
             generation=None,
             now=now,
@@ -3641,7 +3642,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         )))
         assert denial_language_digest == identity_receipt.candidate_language_digest
         denial_universe = tuple(sorted(
-            item.object_ref for item in counterfactual_scope.object_domain.entries
+            item.object_ref for item in element_counterfactual_scope.object_domain.entries
         ))
         denial_table = {
             candidate_ref: dict(values)
@@ -3657,16 +3658,14 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             )
             for candidate_ref in selected_predicate_refs
         )
-        denial_evidence_refs = tuple(sorted(set(
-            support["denial_witness"].denial_evidence_refs
-        )))
+        denial_evidence_refs = (element_denial_record.evidence_id,)
         witness = EcologicalEnvironmentDenialWitnessV1.create(
             source_ref=participant_ref,
-            target_ref=denied_target_ref,
-            parameter_ref=support["denial_witness"].parameter_ref,
-            boundary_digest=support["denial_witness"].boundary_digest,
-            counterfactual_scope_digest=counterfactual_scope.scope_digest,
-            counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
+            target_ref=participant_ref,
+            parameter_ref=parameter_boundary.parameter_ref,
+            boundary_digest=parameter_boundary.boundary_digest,
+            counterfactual_scope_digest=element_counterfactual_scope.scope_digest,
+            counterfactual_evidence_snapshot_digest=element_counterfactual_snapshot.snapshot_digest,
             counterfactual_contract_ref=denial_contract.contract_ref,
             counterfactual_projection_digest=denial_projection.projection_digest,
             candidate_language_digest=denial_language_digest,
@@ -3700,11 +3699,11 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             scope_digest=base_scope_template.to_local_scope().scope_digest,
             source_identity_certificate=source_identity_certificate,
             relation_ref=relation_constraint.relation_ref,
-            denied_target_ref=denied_target_ref,
+            denied_target_ref=participant_ref,
             counterfactual_contract_ref=denial_contract.contract_ref,
             counterfactual_contract_payload=denial_contract.to_payload(),
-            counterfactual_scope_digest=counterfactual_scope.scope_digest,
-            counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
+            counterfactual_scope_digest=element_counterfactual_scope.scope_digest,
+            counterfactual_evidence_snapshot_digest=element_counterfactual_snapshot.snapshot_digest,
             counterfactual_projection_digest=denial_projection.projection_digest,
             candidate_language_digest=identity_receipt.candidate_language_digest,
             selected_predicate_refs=selected_predicate_refs,
