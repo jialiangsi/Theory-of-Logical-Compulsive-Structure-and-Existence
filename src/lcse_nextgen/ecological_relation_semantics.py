@@ -1471,7 +1471,8 @@ def _environment_derivation_semantics(
         or len(source_core_refs) != 1
         or len(non_alienation_refs) != 1
         or len(participant_independence_refs) != len(participants)
-        or independence_refs != participant_independence_refs
+        or len(independence_refs) != len(participants)
+        or set(participant_independence_refs).intersection(independence_refs)
         or len(transition_refs) != len(targets)
         or baseline_attestation.parent_proof_ref != source_core_refs[0]
         or not constraint.relation_constraint_element_bindings
