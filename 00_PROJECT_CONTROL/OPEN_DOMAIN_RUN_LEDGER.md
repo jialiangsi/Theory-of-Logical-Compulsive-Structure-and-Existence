@@ -171,3 +171,13 @@ The reference `FiniteRuleCertificateChecker` consumes the certificate store arti
 - Boundary: R01.3.3b.1 is implemented and CI-green only for graph assembly. It does not create all twelve R01 nodes, evaluate the RuleProtocol expressions, mint attestations, seal schema/7 artifact or sign the final target contract. No full schema/7 relation-root V6 PASS is claimed.
 - Next exact task: R01.3.3b.2 complete production builder, then R01.3.4 exact-bundle isolated V6 replay, then R01.3.5 PostgreSQL/admission/SIR and adversarial closeout.
 - R01 remains PARTIAL / `DECLARED_NOT_FORMALIZED`; R02–R11 remain gated; global #5/#6 retain bounded formalization; ODC-05 is not closed; SCO has not started.
+
+
+## 2026-12-28 JST execution event — R01.3.3b.1 refinement and relation catalog crosswalk
+
+- Live repository state at tested commit: `pushed_at=2026-12-28T14:37:58Z`, active branch `research/r01-proof-certificate-v2-recovery-2026-12-27`, HEAD `b090a68f33e9cf27864c168423c35f4fa1120460db4c1359fcab7cfba2c85d06`.
+- Full 22-branch scan confirmed this is the newest branch HEAD; `main` and all other research/fix branches are behind. The prior `fix/r01-proof-certificate-v2-recovery-2026-12-27` branch is an ancestor, not a competing active baseline.
+- CI [52317062819](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52317062819) SUCCESS: Python 3.11/3.12/3.13 each 1015 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose passed.
+- Refined `build_ecological_relation_root_certificate_v2` so it owns canonical certificate assembly, participant identity/P_ID source linkage and RuleStore snapshot linkage only. Relation-specific obligation/root edge and role/subject validation remains centralized in the existing artifact validator; V6 remains source-attestation and finite-rule replay authority. This avoids a second implementation of artifact semantics.
+- Added stable `EcologicalRelationKind.global_id`, `odc05_work_unit_id`, and `is_same_rank_relation` properties plus an exact 1–14 crosswalk test. Persisted identity remains the canonical enum string `relation_kind.value`; no duplicate numeric DB identity was added.
+- R01.3.3b.1 remains IMPLEMENTED / CI GREEN as a bounded two-obligation assembler. R01.3.3b.2 full twelve-obligation schema/7 production builder remains OPEN; R01.3.4 full schema/7 V6 root replay remains OPEN; R01.3.5 PostgreSQL/admission/SIR and adversarial acceptance remains OPEN.

@@ -331,3 +331,12 @@ The existing two-participant relation-root fixture now exercises this assembler 
 Verification: CI [52314144219](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52314144219) SUCCESS — Python 3.11/3.12/3.13 each 1014 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose passed.
 
 Acceptance boundary: R01.3.3b.1 is IMPLEMENTED / CI GREEN as a graph-assembly primitive only. It does not create all twelve canonical R01 obligation nodes, resolve/evaluate trusted RuleProtocol expressions, authenticate source attestations, seal the final schema/7 artifact or sign the final target contract. Those checks remain with the existing V6 worker and current artifact/target-contract owners. R01.3.3b.2 remains OPEN for complete production graph construction; R01.3.4 remains OPEN for a positive full schema/7 relation-root V6 replay; R01.3.5 remains OPEN for PostgreSQL/admission/SIR and adversarial acceptance. R01 and ODC-05 remain open.
+
+
+## 2026-12-28 JST — R01.3.3b.1 refined canonical assembly boundary
+
+Tested code HEAD `b090a68f33e9cf27864c168423c35f4fa1120460db4c1359fcab7cfba2c85d06`, CI [52317062819](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52317062819) SUCCESS (Python 3.11/3.12/3.13 each 1015 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose passed).
+
+The relation-root assembler now owns only canonical ProofCertificateV2 ordering/assembly, participant identity receipt linkage, scope/RuleStore snapshot linkage, proof-reference and obligation-node coverage, active published RuleStore/PUBLISH receipt linkage, node budgets, RuleProtocol digest and generic certificate DAG validation. The existing `EcologicalRelationProofArtifact.validate_against()` and `validate_r01_role_subject_bindings()` remain the single semantic owners for exact obligation/root edges and role/subject mapping; the V6 worker remains the source-attestation and finite-rule replay authority. This explicitly avoids duplicating relation artifact semantics.
+
+Regression coverage now rejects missing proof-reference leaves and disconnected root graphs. This remains a bounded two-obligation relation-root fixture, not a full twelve-obligation schema/7 R01 relation root. R01.3.3b.2 (complete production graph), R01.3.4 (full schema/7 V6 replay), and R01.3.5 (PostgreSQL/admission/SIR and adversarial acceptance) remain OPEN. R01 and ODC-05 remain open.

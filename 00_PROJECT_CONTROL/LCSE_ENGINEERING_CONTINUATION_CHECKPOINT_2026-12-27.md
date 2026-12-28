@@ -435,3 +435,39 @@ The assembler is not the complete production R01 graph builder. It does not crea
 - R01.3.3b.1: canonical graph assembler implemented and CI-green, bounded two-obligation fixture only.
 - R01.3.3b.2, R01.3.4, R01.3.5: OPEN.
 - R01 remains PARTIAL and public availability remains `DECLARED_NOT_FORMALIZED`; ODC-05 remains OPEN; SCO has not started.
+
+
+## 2026-12-28 JST continuation checkpoint — b090a68 (relation graph assembler + global catalog IDs)
+
+### Live-tested baseline
+
+- Repository API `pushed_at=2026-12-28T14:37:58Z` at tested code commit.
+- Active branch: `research/r01-proof-certificate-v2-recovery-2026-12-27`.
+- Tested HEAD: `b090a68f33e9cf27864c168423c35f4fa1120460db4c1359fcab7cfba2c85d06`.
+- All 22 repository branch HEADs were rechecked; this active branch is newest. The main branch is not the active engineering baseline.
+- CI [52317062819](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52317062819) SUCCESS: Python 3.11/3.12/3.13 each 1015 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose passed.
+
+### R01.3.3b.1 current implementation boundary
+
+`build_ecological_relation_root_certificate_v2` assembles the canonical ProofCertificateV2 node sequence, binds participant identity receipts to P_ID proof-reference leaves, binds scope and RuleStore snapshot digests, checks proof-ref and obligation-node coverage, checks active published RuleStore record/PUBLISH receipt linkage, enforces node budgets and runs generic certificate DAG validation. It computes RuleProtocol digest. The exact relation-specific obligation/root edge and role/subject validation is intentionally centralized in `EcologicalRelationProofArtifact.validate_against()` / `validate_r01_role_subject_bindings()`; source-attestation authentication and finite-rule replay remain in the existing V6 worker. This is a bounded two-obligation fixture, not a complete schema/7 R01 root.
+
+The assembler regression test rejects missing proof-reference leaves and disconnected root graphs. The canonical relation proof ref is asserted to remain distinct from source proof refs.
+
+### Cross-cutting relation catalog
+
+`EcologicalRelationKind` now provides stable `global_id`, `odc05_work_unit_id`, and `is_same_rank_relation` properties. The mapping is #1–4 → R01–R04, #5/#6 → no ODC work unit (already bounded-formalized), #7–13 → R05–R11, #14 → no ODC work unit and not same-rank (`LOGICAL_ABSOLUTE_DOMAIN`). The persisted canonical identity remains `relation_kind.value`; numeric ID and work-unit mapping are derived metadata. The new catalog test verifies all fourteen entries and the thirteen/special distinction.
+
+### Next exact engineering work
+
+1. R01.3.3b.2 — complete production schema/7 builder for all twelve canonical obligations using existing typed source proofs, artifact validator, RuleStore/RuleProtocol and target-contract owner. Resolve fixed-arity finite-rule input constraints and snapshot-digest dependency without circularity; do not bypass RuleStore or V6.
+2. R01.3.4 — exact complete schema/7 relation-root bundle through isolated V6 worker, PASS with bundle digest and worker receipt.
+3. R01.3.5 — PostgreSQL persistence → coordinator → admission SATISFIED → authorized SIR handoff, plus adversarial/invalidation matrix.
+4. Only after R01 independent acceptance proceed R02–R11, then total thirteen-relation acceptance, formal ODC-05 closure, then SCO.
+
+### Durable status
+
+- R01.1 and R01.2: bounded acceptance records remain valid.
+- R01.3.2a/b/c/d2 and R01.3.3a: implemented bounded contracts/role validation; do not redo.
+- R01.3.3b.1: implemented and CI-green as bounded canonical assembler.
+- R01.3.3b.2, R01.3.4, R01.3.5: OPEN.
+- R01 remains PARTIAL / `DECLARED_NOT_FORMALIZED`; ODC-05 remains OPEN; SCO has not formally started.

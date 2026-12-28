@@ -157,6 +157,10 @@ These discriminators are category boundaries, not fuzzy scores. A candidate must
 
 The source catalogue also displays `LOGICAL_ABSOLUTE_DOMAIN` as a fourteenth item. It is a separate independent-rank boundary, not a fourteenth same-rank ecological relation and not an ODC-05 relation unit.
 
+### 11.2 Machine-checked catalog and persistence identity
+
+The code crosswalk is exposed on `EcologicalRelationKind` as `global_id`, `odc05_work_unit_id` and `is_same_rank_relation`, with tests covering all fourteen source-catalog entries. The mapping is #1–4 → R01–R04; #5/#6 → no ODC unit because they are already bounded-formalized; #7–13 → R05–R11; #14 → no ODC unit and not same-rank. The canonical persisted identity remains the stable `relation_kind.value` string. Numeric global IDs and ODC work-unit IDs are derived catalog/governance metadata, not duplicated relation identity fields in PostgreSQL.
+
 ## 12. Relation result states and proof lifecycle
 
 A relation candidate moves through explicit, non-equivalent states:

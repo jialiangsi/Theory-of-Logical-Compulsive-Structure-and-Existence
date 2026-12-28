@@ -329,3 +329,12 @@ This addendum supersedes earlier status snapshots in this specification where th
 **A10-3 clarification:** for every (p_i \in R(S_n)), denial of that exact relation constraint element must independently collapse R and cause at least one participant CA/category-boundary failure. This is distinct from the R01 target-denial proof that denying B_i collapses source A. The current schema/5 `EcologicalRelationConstraintElementProofInput` has only proof-reference fields and does not yet bind a typed element body, participant exclusive-boundary derivation, exact source-proof role/subject, or a per-element counterfactual frame. A generic local-proof PASS receipt or `minimality_proof_ref` label is insufficient.
 
 The next R01 implementation must use a new versioned relation-element proof contract (do not alter schema/5 digest semantics silently), bind each derivation/denial/non-substitution source certificate to its exact element and role, and replay the denial using the existing ProofCertificateV2/V6/P_id infrastructure. Public R01 availability remains `DECLARED_NOT_FORMALIZED`; no admission or SIR handoff may be enabled.
+
+
+## Live engineering addendum — 2026-12-28 JST
+
+The thirteen source relation forms and the separate logical-absolute-domain boundary are now machine-crosswalked in the existing `EcologicalRelationKind` enum: stable global IDs #1–#14, ODC-05 work-unit IDs R01–R04 for #1–4 and R05–R11 for #7–13, with #5/#6 explicitly having no R-unit and #14 marked as independent-rank/non-same-rank. The canonical persisted key remains `relation_kind.value`; numeric IDs are derived metadata. Tests assert all fourteen entries and the thirteen-versus-special boundary.
+
+At tested HEAD `b090a68f33e9cf27864c168423c35f4fa1120460db4c1359fcab7cfba2c85d06`, CI [52317062819](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52317062819) SUCCESS: Python 3.11/3.12/3.13 each 1015 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose passed.
+
+R01 remains PARTIAL: R01.3.3b.1 bounded canonical DAG assembly is implemented/CI-green; R01.3.3b.2 full twelve-obligation schema/7 builder, R01.3.4 complete relation-root V6 replay, and R01.3.5 PostgreSQL/admission/SIR plus adversarial acceptance remain open. ODC-05 is not closed and SCO has not started.

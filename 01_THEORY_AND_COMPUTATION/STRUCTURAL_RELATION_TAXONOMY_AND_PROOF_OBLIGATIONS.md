@@ -165,3 +165,12 @@ The status correction in Section 5 above is based on the live recovery branch, n
 - R01.3 remains open for role/subject binding, each relation-element counterfactual denial, production rule/artifact construction and a positive schema-root V6 replay.
 - R01.4 remains partial; R01.5 remains open. R02–R11 remain gated. ODC-05 is not closed and SCO has not formally started.
 - The authoritative current subunit ledger is `00_PROJECT_CONTROL/OPEN_DOMAIN_APPLICATION_CLOSURE_WORK_UNITS.md` sections 15–18; the current continuation checkpoint is `00_PROJECT_CONTROL/LCSE_ENGINEERING_CONTINUATION_CHECKPOINT_2026-12-27.md`.
+
+
+## 12. Live checkpoint — 2026-12-28 JST, b090a68
+
+- Repository API `pushed_at=2026-12-28T14:37:58Z` at the tested code commit; active branch `research/r01-proof-certificate-v2-recovery-2026-12-27`; tested HEAD `b090a68f33e9cf27864c168423c35f4fa1120460db4c1359fcab7cfba2c85d06`. A fresh scan of all 22 branch HEADs confirmed this is the newest engineering branch. `main` is not the active baseline.
+- CI [52317062819](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52317062819) SUCCESS: Python 3.11/3.12/3.13 each 1015 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose passed.
+- The code now machine-checks the global taxonomy/work-unit crosswalk via `EcologicalRelationKind.global_id`, `odc05_work_unit_id`, and `is_same_rank_relation`. #1–4 → R01–R04; #5/#6 are bounded-formalized and have no R-unit; #7–13 → R05–R11; #14 is the special independent-rank `LOGICAL_ABSOLUTE_DOMAIN`, not a same-rank relation. Persisted identity remains `relation_kind.value`; numeric IDs are derived metadata.
+- The R01.3.3b.1 assembler has been refactored to delegate relation-specific edge/subject validation to the existing artifact validator and to delegate source-attestation/finite-rule replay to V6. It checks graph assembly, participant identity/P_ID linkage, RuleStore snapshot linkage, coverage and generic certificate DAG validity. Missing leaves and disconnected root graph are rejected.
+- R01.3.3b.1 is implemented/CI-green as a bounded two-obligation assembler only. Full schema/7 twelve-obligation builder (R01.3.3b.2), positive full relation-root V6 replay (R01.3.4), and PostgreSQL/admission/SIR/adversarial acceptance (R01.3.5) remain open. R01 remains PARTIAL; ODC-05 remains open; SCO has not started.

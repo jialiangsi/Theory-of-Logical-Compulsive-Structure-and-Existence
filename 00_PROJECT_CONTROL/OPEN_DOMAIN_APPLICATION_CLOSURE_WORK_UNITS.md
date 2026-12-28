@@ -1058,19 +1058,19 @@ The validator does not create source proofs or the root certificate. R01.3.3b re
 
 - Owner: `src/lcse_nextgen/ecological_relation_replay.py`, function `build_ecological_relation_root_certificate_v2`.
 - The function assembles one `ProofCertificateV2` from the existing typed proof-reference leaves, obligation nodes and one relation root. It is a graph assembler; it does not create a second proof model.
-- It checks the exact participant identity bindings against the P_ID_RECEIPT proof-reference bindings; scope basis, RuleStore snapshot and root assignment digests; one-to-one direct proof-reference binding/node coverage; exact required-proof-ref coverage across obligations; obligation node rule/version/digest/effect/output bindings and exact proof-reference inputs; exact root inputs over the obligation nodes; canonical slot/node ordering; active published RuleStore record and PUBLISH receipt digest linkage; duplicate/node-budget constraints; and final `ProofCertificateV2.validate()`.
+- It checks participant identity bindings against the P_ID_RECEIPT proof-reference bindings; scope basis, RuleStore snapshot and root assignment digests; one-to-one direct proof-reference binding/node coverage; required-proof-ref coverage across obligations; obligation binding/node coverage; canonical node ordering; active published RuleStore record and PUBLISH receipt digest linkage; duplicate/node-budget constraints; and final `ProofCertificateV2.validate()` for generic DAG topology/connectivity. It deliberately does not duplicate relation-specific obligation/root edge or role/subject validation; those remain owned by `EcologicalRelationProofArtifact.validate_against()` and `validate_r01_role_subject_bindings()`.
 - It computes the certificate's `rule_protocol_digest_v2` from the assembled canonical node sequence.
 - Source-attestation signature/closure verification and finite-rule expression replay remain the responsibility of the existing independent V6 worker. The assembler does not mint source attestations, resolve or execute rule expressions, seal the final relation artifact, or sign the final ProofTargetContract.
 
 ### Test and verification
 
-The existing bounded two-participant relation-root fixture now calls the canonical assembler rather than manually instantiating the final `ProofCertificateV2`. It asserts the requested relation proof ref is preserved. This fixture has two obligation nodes; it is not the complete twelve-obligation schema/7 R01 root.
+The existing bounded two-participant relation-root fixture now calls the canonical assembler rather than manually instantiating the final `ProofCertificateV2`. It asserts the requested relation proof ref is preserved and rejects a missing proof-reference leaf and a disconnected root graph. This fixture has two obligation nodes; it is not the complete twelve-obligation schema/7 R01 root.
 
-Tested code HEAD: `c188168fb790672c7e31eba72e76c961433b22553c96888805889a4d0c363cc5`.
-CI [52314144219](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52314144219) SUCCESS:
-- Python 3.11: 1014 passed, 7 skipped.
-- Python 3.12: 1014 passed, 7 skipped.
-- Python 3.13: 1014 passed, 7 skipped.
+Tested code HEAD: `b090a68f33e9cf27864c168423c35f4fa1120460db4c1359fcab7cfba2c85d06`.
+CI [52317062819](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52317062819) SUCCESS:
+- Python 3.11: 1015 passed, 7 skipped.
+- Python 3.12: 1015 passed, 7 skipped.
+- Python 3.13: 1015 passed, 7 skipped.
 - PostgreSQL 16: 83 passed.
 - Alpha Compose: passed.
 
@@ -1081,3 +1081,15 @@ CI [52314144219](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Stru
 - **R01.3.5 OPEN:** PostgreSQL durable artifact → coordinator → admission SATISFIED → authorized SIR handoff, plus the complete adversarial/invalidation matrix.
 
 Do not repeat R01.3.2a/b/c/d2, R01.3.3a, or the already implemented V6 worker/ProofCertificateV2/RuleStore/attestation/hydration infrastructure. R01 remains PARTIAL and publicly `DECLARED_NOT_FORMALIZED`; ODC-05 remains OPEN; SCO has not formally started.
+
+
+## ODC-05 cross-cutting catalog support — stable relation IDs (2026-12-28 JST)
+
+The existing `EcologicalRelationKind` enum now exposes:
+- `global_id`: stable source taxonomy ID 1–14.
+- `odc05_work_unit_id`: #1–4 map to R01–R04; #7–13 map to R05–R11; #5/#6 return None because they are already bounded-formalized; #14 returns None because it is the independent-rank `LOGICAL_ABSOLUTE_DOMAIN` boundary.
+- `is_same_rank_relation`: true for the thirteen ordinary relation forms, false only for #14.
+
+The canonical persisted identity remains `relation_kind.value`; numeric global IDs and ODC work-unit IDs are derived governance metadata, not a second database identity column. Test owner: `tests/nextgen/test_relation_semantics.py::test_relation_catalog_has_stable_global_ids_and_odc05_crosswalk`. This is part of the existing ODC-05 catalog/acceptance work, not a new relation or a duplicate R-unit.
+
+Verification: CI ["+ci+"](https://github.com/"+repo+"/actions/runs/"+ci+") SUCCESS — Python 3.11/3.12/3.13 each 1015 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose passed.
