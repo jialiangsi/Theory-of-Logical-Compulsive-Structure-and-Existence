@@ -355,7 +355,7 @@ def validate_nested_proof_source_edge(
         or node.output_digest != child_binding.expected_output_digest
     ):
         issues.append("PROOF_SOURCE_CHILD_NODE_BINDING_MISMATCH")
-    elif child_binding.source_kind == "P_ID_RECEIPT":
+    elif child_binding.source_kind == "P_ID_RECEIPT" and node.node_kind == P_ID_IDENTITY_NODE_KIND:
         assignment = (
             node.output_structure.get("assignment", {})
             if isinstance(node.output_structure, Mapping) else {}
