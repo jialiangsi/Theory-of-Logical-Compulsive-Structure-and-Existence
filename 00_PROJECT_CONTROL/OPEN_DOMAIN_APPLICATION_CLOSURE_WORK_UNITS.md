@@ -1106,3 +1106,22 @@ Verification: CI [52317062819](https://github.com/jialiangsi/Theory-of-Logical-C
 - CI [52343674579](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52343674579) SUCCESS: Python 3.11/3.12/3.13 each 1016 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed.
 
 **Not accepted by this subunit:** full relation-root collapse, all twelve R01 obligations in one production-built schema/7 DAG, positive full relation-root V6 replay, durable PostgreSQL/coordinator/admission/SIR closure, or the complete R01 adversarial matrix. Keep R01.3.3b.2, R01.3.4 and R01.3.5 OPEN. Do not repeat the source-task replay, typed frame, revocation path, P_id verifier or V6 dispatch once this exact acceptance is recorded.
+
+
+---
+
+# ODC-05 NORMATIVE ENGINEERING GUARDRAIL — 2026-12-29
+
+Read first: `00_PROJECT_CONTROL/ODC_05_ENGINEERING_GUARDRAILS_AND_EXECUTION_PLAN_V1.md`. This document supersedes any conflicting process wording in earlier historical work-unit notes.
+
+- ODC-05 is finite formalization of the thirteen existing same-rank ecological relation semantics for task-local open-domain application closure. It is not global relation enumeration or global ontology closure.
+- The thirteen forms are semantic entries in one shared bottom meta-logic and one shared relation kernel. They are not thirteen independent middleware/proof/store/worker/admission engines.
+- #5 boundary mutual exclusion and #6 binary opposition reuse their existing bounded implementations; do not rebuild them. R01–R11 map to the remaining global IDs #1–4 and #7–13. #14 `LOGICAL_ABSOLUTE_DOMAIN` is a reserved independent-rank logical placeholder, not a same-rank relation edge or automatic runtime superuser permission.
+- Relation judgments are scoped, plural and dynamic. Multiple relations may coexist; relation status can change with structure evolution, evidence, parameters, time or rules. Evaluate only relations required by the current operation; no unconditional thirteen-way scan and no forced unique label.
+- Every relation must satisfy the formalization checklist, bounded acceptance predicate and immediate-freeze rule in the guardrail plan. Aggregate acceptance checks shared-kernel consistency only; it does not reopen accepted relation work.
+
+## R01 recovery boundary
+
+R01 remains PARTIAL / public availability `DECLARED_NOT_FORMALIZED`. Reuse all accepted R01 subunits and existing P_id, ProofCertificateV2, V6 worker, RuleStore, PostgreSQL and coordinator infrastructure. The only remaining objective is the single complete relation-root path: canonical twelve-obligation schema/7 root → exact full-root V6 PASS → same-artifact PostgreSQL digest readback → coordinator/admission SATISFIED → authorized SIR handoff → frozen adversarial matrix. Keep the legacy schema/4 fixture only as a negative regression. Do not repeat already accepted source-task, role/subject, artifact hydration, storage or bounded assembler work. Do not add obligations without a source-theory requirement or demonstrated counterexample.
+
+This guardrail is normative for future work. Historical progress entries remain historical and must not be interpreted as current-head status.
