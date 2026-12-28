@@ -40,6 +40,7 @@ def _document_from_json(raw: str):
                     item["required_proof_reference_source_kinds"]
                 ),
                 required_structure_refs=tuple(item["required_structure_refs"]),
+                optional=item.get("optional", False),
             )
             for item in value["input_slots"]
         )
