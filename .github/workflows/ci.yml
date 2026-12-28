@@ -31,7 +31,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+      - name: Pin checkout to triggering commit
+        run: git checkout --detach "$GITHUB_SHA"
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -73,7 +76,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+      - name: Pin checkout to triggering commit
+        run: git checkout --detach "$GITHUB_SHA"
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -95,7 +101,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+      - name: Pin checkout to triggering commit
+        run: git checkout --detach "$GITHUB_SHA"
       - name: Validate Alpha Compose configuration
         run: docker compose -f deploy/alpha/compose.yaml config --quiet
       - name: Run the PostgreSQL Alpha acceptance deployment
