@@ -3485,7 +3485,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             claim_id=element_denial_claim.claim_id,
             payload=element_denial_payload,
             payload_digest=digest(element_denial_payload),
-            provenance_refs=("evidence:a",),
+            provenance_refs=tuple(sorted(set(identity_record.evidence_refs))),
         )
         element_denial_receipt = state["source_resolver"].evidence_verifier.sign(
             element_denial_record,
@@ -3506,11 +3506,19 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             item for item in counterfactual_snapshot.revocation_receipts
             if item.evidence_id == original_source_record.evidence_id
         )
-        element_revocation = support["denial_revocation_verifier"].sign(
-            original_source_record.evidence_id,
-            "COUNTERFACTUAL_RELATION_ELEMENT_DENIAL",
-            original_target_revocation.revoker_ref,
-            original_target_revocation.revoked_at,
+        source_identity_evidence_refs = tuple(sorted(set(identity_record.evidence_refs)))
+        if not source_identity_evidence_refs or not set(source_identity_evidence_refs).issubset({
+            item.evidence_id for item in state["bundle_evidence_snapshot"].records
+        }):
+            raise AssertionError("element denial requires the complete source P_id evidence set")
+        element_revocations = tuple(
+            support["denial_revocation_verifier"].sign(
+                evidence_ref,
+                "COUNTERFACTUAL_RELATION_ELEMENT_DENIAL",
+                original_target_revocation.revoker_ref,
+                original_target_revocation.revoked_at,
+            )
+            for evidence_ref in source_identity_evidence_refs
         )
         element_counterfactual_snapshot = EvidenceStoreSnapshot(
             claims=tuple(sorted(
@@ -3528,7 +3536,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             snapshot_digest="",
             created_at=now.isoformat(),
             tenant_ref=base_scope_template.tenant_ref,
-            revocation_receipts=(element_revocation,),
+            revocation_receipts=element_revocations,
         )
         element_counterfactual_snapshot = replace(
             element_counterfactual_snapshot,
