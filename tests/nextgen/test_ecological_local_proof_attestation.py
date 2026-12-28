@@ -177,7 +177,9 @@ def test_r01_obligation_bindings_separate_p_id_receipts_from_relation_proofs():
     pid_expression = build_ecological_relation_obligation_expression_v3(
         obligation_kind="PARTICIPANT_P_ID_VALID",
         witness_assignment={
-            "environment_obligation_witness_participant_refs": ["object:a", "object:b"],
+            "environment_obligation_witness_participant_refs_digest": digest(
+                ["object:a", "object:b"],
+            ),
             "environment_obligation_witness_scope_digest": "a" * 64,
         },
     )
