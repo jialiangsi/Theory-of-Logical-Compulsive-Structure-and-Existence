@@ -17,8 +17,10 @@ from .eag_ps import digest
 from .model import FourValue
 from .relation_semantics import (
     EcologicalEnvironmentParameterBoundaryV1,
+    EcologicalRelationAvailability,
     EcologicalRelationKind,
     EcologicalRelationConstraint,
+    ecological_relation_availability,
 )
 
 SEMANTICS_VERSION = "LCSE-ECOLOGICAL-RELATION-SEM/0.1.0"
@@ -1759,6 +1761,7 @@ def verify_ecological_relation_semantics(
     verified_proof_refs: tuple[str, ...] = (),
     verified_p_id_receipt_refs: tuple[str, ...] = (),
     relation_certificate: Any = None,
+    allow_unformalized_candidate: bool = False,
 ) -> EcologicalRelationSemanticResult:
     """Recompute relation membership from independently verified P_id certificates.
 
@@ -1767,9 +1770,21 @@ def verify_ecological_relation_semantics(
     """
     kind = getattr(constraint.relation_kind, "value", constraint.relation_kind)
     if kind == EcologicalRelationKind.ENVIRONMENT_DERIVATION.value:
-        # Semantic verification is distinct from public availability. R01 must
-        # be independently replayable while its release/admission gate remains
-        # closed; EcologicalRelationAdmissionGate enforces availability.
+        # Candidate verification is opt-in for the independent V6 engineering
+        # replay. Normal callers remain fail-closed until public availability
+        # is formally promoted by the ODC-05 acceptance gate.
+        if (
+            not allow_unformalized_candidate
+            and ecological_relation_availability(
+                EcologicalRelationKind.ENVIRONMENT_DERIVATION
+            ) is not EcologicalRelationAvailability.FORMALIZED
+        ):
+            return _make_result(
+                EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                "rule:lcse.ecological.unformalized",
+                constraint, scope_snapshot, evidence_snapshot_digest,
+                issues=("ECOLOGICAL_RELATION_KIND_NOT_FORMALIZED",),
+            )
         return _environment_derivation_semantics(
             constraint=constraint,
             scope_snapshot=scope_snapshot,
