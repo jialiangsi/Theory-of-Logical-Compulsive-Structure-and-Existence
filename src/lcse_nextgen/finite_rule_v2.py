@@ -366,6 +366,7 @@ class FiniteRuleInputSlotV3:
     required_effects: tuple[str, ...] = ()
     required_proof_reference_source_kinds: tuple[str, ...] = ()
     required_structure_refs: tuple[str, ...] = ()
+    optional: bool = False
 
 
 @dataclass(frozen=True)
@@ -396,6 +397,7 @@ def finite_rule_v3_body(document: FiniteRuleExpressionV3) -> dict[str, Any]:
                 "required_effects": list(slot.required_effects),
                 "required_proof_reference_source_kinds": list(slot.required_proof_reference_source_kinds),
                 "required_structure_refs": list(slot.required_structure_refs),
+                **({"optional": True} if slot.optional else {}),
             }
             for slot in document.input_slots
         ],
@@ -469,7 +471,7 @@ def _validate_finite_rule_v3_source(source: Any, *, slots: set[str], value_type:
 
 
 def validate_finite_rule_v3(document: FiniteRuleExpressionV3, *, max_assignments: int = 10_000,
-                            max_input_slots: int = 32, max_fields: int = 128) -> tuple[str, ...]:
+                            max_input_slots: int = 128, max_fields: int = 128) -> tuple[str, ...]:
     issues: list[str] = []
     if not isinstance(document, FiniteRuleExpressionV3):
         return ("FINITE_RULE_V3_DOCUMENT_TYPE_INVALID",)
@@ -479,7 +481,7 @@ def validate_finite_rule_v3(document: FiniteRuleExpressionV3, *, max_assignments
         issues.append("FINITE_RULE_V3_EFFECT_INVALID")
     if type(max_assignments) is not int or not 1 <= max_assignments <= 100_000:
         issues.append("FINITE_RULE_V3_ASSIGNMENT_BUDGET_INVALID")
-    if type(max_input_slots) is not int or not 0 <= max_input_slots <= 32:
+    if type(max_input_slots) is not int or not 0 <= max_input_slots <= 128:
         issues.append("FINITE_RULE_V3_INPUT_SLOT_BUDGET_INVALID")
     if type(max_fields) is not int or not 1 <= max_fields <= 128:
         issues.append("FINITE_RULE_V3_FIELD_BUDGET_INVALID")
@@ -516,6 +518,8 @@ def validate_finite_rule_v3(document: FiniteRuleExpressionV3, *, max_assignments
             or slot.required_structure_refs != tuple(sorted(set(slot.required_structure_refs)))
         ):
             issues.append("FINITE_RULE_V3_INPUT_STRUCTURE_REFS_INVALID")
+        if type(slot.optional) is not bool:
+            issues.append("FINITE_RULE_V3_INPUT_OPTIONAL_FLAG_INVALID")
         slot_refs.append(slot.slot_ref)
     if slot_refs != sorted(set(slot_refs)) or len(slot_refs) != len(slots):
         issues.append("FINITE_RULE_V3_INPUT_SLOTS_NOT_CANONICAL")
@@ -613,6 +617,8 @@ def _resolve_finite_rule_v3_source(source: Mapping[str, Any], inputs: Mapping[st
     if op == "union":
         values: list[str] = []
         for slot in slots:
+            if slot.slot_ref not in inputs:
+                continue
             member_refs = inputs[slot.slot_ref]["assignment"]["member_proof_refs"]
             if not isinstance(member_refs, (tuple, list)) or any(
                 not isinstance(item, str) or not item.startswith("proof:") for item in member_refs
@@ -626,18 +632,31 @@ def _resolve_finite_rule_v3_source(source: Mapping[str, Any], inputs: Mapping[st
 
 
 def evaluate_finite_rule_v3(document: FiniteRuleExpressionV3, inputs: Mapping[str, Mapping[str, Any]],
-                            *, max_assignments: int = 10_000) -> FiniteRuleV2Evaluation:
-    issues = validate_finite_rule_v3(document, max_assignments=max_assignments)
+                            *, max_assignments: int = 10_000,
+                            max_input_slots: int = 128) -> FiniteRuleV2Evaluation:
+    issues = validate_finite_rule_v3(
+        document, max_assignments=max_assignments, max_input_slots=max_input_slots,
+    )
     if issues:
         unsupported = {"FINITE_RULE_V3_SCHEMA_UNSUPPORTED", "FINITE_RULE_V3_STRUCTURE_BINDING_UNSUPPORTED",
                        "FINITE_RULE_V3_OUTPUT_SOURCE_INVALID", "FINITE_RULE_V3_CONDITION_OPERATOR_UNSUPPORTED"}
         if any(issue in unsupported or "BUDGET_EXCEEDED" in issue for issue in issues):
             return FiniteRuleV2Evaluation(CheckStatus.UNKNOWN, errors=issues)
         return FiniteRuleV2Evaluation(CheckStatus.FAIL, errors=issues)
-    if not isinstance(inputs, Mapping) or set(inputs) != {slot.slot_ref for slot in document.input_slots}:
+    allowed_slot_refs = {slot.slot_ref for slot in document.input_slots}
+    required_slot_refs = {
+        slot.slot_ref for slot in document.input_slots if not slot.optional
+    }
+    if (
+        not isinstance(inputs, Mapping)
+        or not required_slot_refs.issubset(set(inputs))
+        or not set(inputs).issubset(allowed_slot_refs)
+    ):
         return FiniteRuleV2Evaluation(CheckStatus.FAIL, errors=("FINITE_RULE_V3_INPUT_SLOT_SET_MISMATCH",))
     normalized: dict[str, Mapping[str, Any]] = {}
     for slot in document.input_slots:
+        if slot.slot_ref not in inputs:
+            continue
         output = inputs.get(slot.slot_ref)
         if (not isinstance(output, Mapping) or set(output) != {"structure_ref", "assignment", "effect"}
             or not _ref(output.get("structure_ref"), "structure:")
