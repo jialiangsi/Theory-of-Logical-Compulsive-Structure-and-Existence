@@ -1766,7 +1766,7 @@ def build_ecological_relation_root_certificate_v2(
     obligation_nodes: tuple[ProofCertificateNodeV2, ...],
     root_node: ProofCertificateNodeV2,
     created_at: str,
-    identity_proof_refs_separate: bool = False,
+    identity_proof_refs_separate: bool | None = None,
 ) -> ProofCertificateV2:
     """Assemble a canonical relation DAG from typed proof leaves and rule nodes.
 
@@ -1780,6 +1780,17 @@ def build_ecological_relation_root_certificate_v2(
     from .rules import RuleStatus, rule_record_digest, rule_ref_for_record
     from .rule_store import RuleStoreSnapshot
     from .open_domain_scope import OpenDomainScopeSnapshot
+
+    if identity_proof_refs_separate is None:
+        identity_proof_refs_separate = (
+            isinstance(proof_reference_bindings, tuple)
+            and any(
+                isinstance(item, EcologicalProofReferenceBinding)
+                and item.source_kind == "P_ID_RECEIPT"
+                and item.semantic_role == "PARTICIPANT_P_ID_IDENTITY"
+                for item in proof_reference_bindings
+            )
+        )
 
     if (
         not isinstance(proof_ref, str) or not proof_ref.startswith("proof:")
@@ -1925,7 +1936,13 @@ def build_ecological_relation_root_certificate_v2(
         or tuple(sorted({
             proof_ref for item in obligation_bindings
             for proof_ref in item.required_proof_refs
-        })) != tuple(item.proof_ref for item in proof_reference_bindings)
+        })) != tuple(
+            item.proof_ref for item in proof_reference_bindings
+            if not (
+                identity_proof_refs_separate
+                and item.source_kind == "P_ID_RECEIPT"
+            )
+        )
     ):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_OBLIGATION_GRAPH_INVALID")
 
