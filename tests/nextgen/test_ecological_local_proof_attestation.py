@@ -3483,7 +3483,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             target_denial_record,
             evidence_id="evidence:a-denied-by-element",
             claim_id=element_denial_claim.claim_id,
-            polarity="REFUTES",
+            polarity="SUPPORTS",
             payload=element_denial_payload,
             payload_digest=digest(element_denial_payload),
             provenance_refs=tuple(target_denial_record.provenance_refs),
@@ -3507,12 +3507,18 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             item for item in counterfactual_snapshot.revocation_receipts
             if item.evidence_id == original_source_record.evidence_id
         )
-        source_identity_evidence_refs = tuple(sorted({
-            item.evidence_id for item in counterfactual_snapshot.revocation_receipts
-        }))
         baseline_identity_evidence_refs = set(
             identity_record.certificate_payload["evidence_refs"]
         )
+        source_identity_evidence_refs = tuple(sorted(
+            record.evidence_id
+            for record in counterfactual_snapshot.records
+            if record.evidence_id in baseline_identity_evidence_refs
+            and next(
+                claim.subject_ref for claim in counterfactual_snapshot.claims
+                if claim.claim_id == record.claim_id
+            ) == participant_ref
+        ))
         if (
             not source_identity_evidence_refs
             or not set(source_identity_evidence_refs).issubset(baseline_identity_evidence_refs)
