@@ -4530,7 +4530,15 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
             )
         for rule, receipt in zip(context["rules"], context["rule_receipts"]):
             proof_runtime.rule_store.register(rule, receipt, now=now)
-        assert proof_runtime.rule_store.snapshot().snapshot_digest == context["rule_snapshot_digest"]
+        persisted_rule_snapshot = proof_runtime.rule_store.snapshot()
+        assert persisted_rule_snapshot.tenant_ref == context["scope"].tenant_ref
+        assert tuple(item.rule_id for item in persisted_rule_snapshot.rules) == tuple(
+            item.rule_id for item in context["rules"]
+        )
+        assert tuple(asdict(item) for item in persisted_rule_snapshot.publication_receipts) == tuple(
+            asdict(item) for item in context["rule_receipts"]
+        )
+        assert persisted_rule_snapshot.snapshot_digest == context["rule_snapshot_digest"]
 
         for source in (context["source_a"], context["source_b"], context["source_c"]):
             proof_runtime.target_contract_store.put(source["contract"], now=now)
