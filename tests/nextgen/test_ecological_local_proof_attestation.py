@@ -97,24 +97,10 @@ def test_r01_obligation_bindings_separate_p_id_receipts_from_relation_proofs():
         (pid_a, pid_b, local, independence_a, independence_b),
         key=lambda item: item.proof_ref,
     ))
-    proof_nodes = tuple(sorted((
-        *(
-            ProofCertificateNodeV2(
-                node_ref=item.certificate_node_ref,
-                rule_ref=item.rule_ref,
-                rule_version=item.rule_version,
-                rule_digest=item.rule_digest,
-                input_node_refs=(),
-                input_slot_refs=(),
-                claim_ref="claim:r01:binding-separation",
-                evidence_refs=(),
-                assumption_refs=(),
-                output_structure=_proof_reference_output(item),
-                output_digest=item.expected_output_digest,
-            )
-            for item in bindings
-        ),
-    ), key=lambda item: item.node_ref))
+    proof_nodes = build_ecological_proof_reference_nodes_v2(
+        proof_reference_bindings=bindings,
+        claim_ref="claim:r01:binding-separation",
+    )
 
     pid_node_refs = tuple(sorted((pid_a.certificate_node_ref, pid_b.certificate_node_ref)))
     def obligation_node(kind, input_refs, suffix=""):
