@@ -1634,13 +1634,30 @@ class PIdIdentityProofNodeVerifier:
         object_refs = tuple(sorted(
             item.object_ref for item in scope_snapshot.object_domain.entries
         ))
+        element_denial = bool(denied_constraint_ref)
         if (
             not isinstance(source_ref, str) or not source_ref
             or source_ref not in object_refs
             or not isinstance(denied_target_ref, str) or not denied_target_ref
-            or denied_target_ref in object_refs
+            or (
+                element_denial
+                and (
+                    denied_target_ref != source_ref
+                    or denied_target_ref not in object_refs
+                )
+            )
+            or (not element_denial and denied_target_ref in object_refs)
         ):
             return result("REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_OR_TARGET_DOMAIN_MISMATCH")
+        if element_denial and (
+            not isinstance(relation_ref, str) or not relation_ref
+            or not isinstance(denied_constraint_ref, str)
+            or not denied_constraint_ref.startswith("constraint:")
+            or denied_target_ref not in (
+                scope_snapshot.identity_target_refs or (scope_snapshot.target_ref,)
+            )
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_ELEMENT_DENIAL_SCOPE_BINDING_INVALID")
         if not scope_snapshot.object_domain.is_closed_proven:
             return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_OBJECT_DOMAIN_NOT_CLOSED")
         if scope_snapshot.identity_lock_required and source_ref not in (
