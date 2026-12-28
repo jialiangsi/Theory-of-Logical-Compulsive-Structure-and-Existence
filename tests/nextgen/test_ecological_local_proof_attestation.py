@@ -1701,16 +1701,11 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         )
     ))
-    r01_root_rule_ref = "rule:lcse.ecological.environment_derivation.relation_conclusion"
+    r01_root_rule_ref = "rule:lcse.ecological.environment_derivation.r01.root"
     r01_obligation_rule_refs = {
-        "PARTICIPANT_P_ID_VALID": "rule:lcse.ecological.participants.have_p_id",
-        "SOURCE_CORE_PRESERVED": "rule:lcse.ecological.environment_derivation.source_core_preserved",
+        kind: "rule:lcse.ecological.environment_derivation.r01.obligation." + kind.lower()
+        for kind in r01_obligation_kinds
     }
-    for kind in r01_obligation_kinds:
-        r01_obligation_rule_refs.setdefault(
-            kind,
-            "rule:lcse.ecological.environment_derivation.obligation." + kind.lower(),
-        )
     rule_refs = tuple(sorted(set((*rule_refs, *r01_obligation_rule_refs.values()))))
     source_root_specs = {
         "A": {
