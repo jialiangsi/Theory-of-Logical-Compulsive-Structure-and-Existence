@@ -1606,7 +1606,7 @@ def build_ecological_relation_root_certificate_v2(
     }
     if len(proof_node_by_node_ref) != len(proof_reference_nodes):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_PROOF_NODE_REFS_DUPLICATE")
-    for proof_ref, binding in binding_by_ref.items():
+    for source_proof_ref, binding in binding_by_ref.items():
         node = proof_node_by_node_ref.get(binding.certificate_node_ref)
         assignment = (
             node.output_structure.get("assignment", {})
@@ -1642,7 +1642,7 @@ def build_ecological_relation_root_certificate_v2(
             or any(assignment.get(key) != value for key, value in expected_assignment.items())
         ):
             raise ValueError(
-                "ECOLOGICAL_RELATION_ROOT_PROOF_REFERENCE_NODE_BINDING_MISMATCH|" + proof_ref
+                "ECOLOGICAL_RELATION_ROOT_PROOF_REFERENCE_NODE_BINDING_MISMATCH|" + source_proof_ref
             )
 
     if (
