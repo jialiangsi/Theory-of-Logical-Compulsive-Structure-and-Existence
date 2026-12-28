@@ -3709,7 +3709,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             contract_store=denial_contract_store,
             contract_verifier=source_resolver.contract_verifier,
             evidence_verifier=source_resolver.evidence_verifier,
-            revocation_verifier=source_resolver.revocation_verifier,
+            revocation_verifier=support["denial_revocation_verifier"],
             predicate_proposal_provider=getattr(
                 source_resolver, "predicate_proposal_provider", None,
             ),
