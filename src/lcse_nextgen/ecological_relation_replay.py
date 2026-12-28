@@ -2960,6 +2960,7 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
     obligation_bindings = derive_ecological_proof_obligation_bindings_v2(
         obligation_nodes=obligation_nodes,
         proof_reference_bindings=proof_reference_bindings,
+        proof_reference_nodes=proof_reference_nodes,
         expected_obligation_kinds=expected_kinds,
         identity_proof_refs_separate=True,
     )
