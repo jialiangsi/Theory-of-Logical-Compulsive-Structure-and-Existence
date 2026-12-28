@@ -24,6 +24,171 @@ from lcse_nextgen.proof_target_contract import HMACProofTargetContractAuthority
 from test_ps_identity import _evidence_backed_fixture, NOW
 
 
+def test_r01_obligation_bindings_separate_p_id_receipts_from_relation_proofs():
+    import pytest
+
+    from lcse_nextgen.ecological_relation_replay import (
+        derive_ecological_proof_obligation_bindings_v2,
+    )
+
+    def binding_for_pid(participant_ref, hex_ref):
+        receipt_ref = "p-id-receipt-sha256:" + hex_ref
+        provisional = EcologicalProofReferenceBinding(
+            proof_ref="proof:p-id:" + hex_ref,
+            source_kind="P_ID_RECEIPT",
+            participant_ref=participant_ref,
+            source_scope_digest="1" * 64,
+            source_certificate_digest="2" * 64,
+            source_contract_ref="ps-identity-contract-sha256:" + "3" * 64,
+            source_receipt_ref=receipt_ref,
+            certificate_node_ref="proof-node:r01:p-id:" + participant_ref.rsplit(":", 1)[-1],
+            rule_ref="rule:lcse.ecological.proof_reference.p_id",
+            rule_version="1.0.0",
+            rule_digest="4" * 64,
+            expected_output_digest="0" * 64,
+            semantic_role="PARTICIPANT_P_ID_IDENTITY",
+            subject_ref=participant_ref,
+        )
+        return replace(
+            provisional,
+            expected_output_digest=digest(_proof_reference_output(provisional)),
+        )
+
+    pid_a = binding_for_pid("object:a", "a" * 64)
+    pid_b = binding_for_pid("object:b", "b" * 64)
+    local_provisional = EcologicalProofReferenceBinding(
+        proof_ref="proof:r01:source-core",
+        source_kind="LOCAL_PROOF_CERTIFICATE",
+        participant_ref="",
+        source_scope_digest="5" * 64,
+        source_certificate_digest="6" * 64,
+        source_contract_ref="proof-target-contract:" + "7" * 64,
+        source_receipt_ref="",
+        certificate_node_ref="proof-node:r01:source-core",
+        rule_ref="rule:lcse.ecological.proof_reference.local",
+        rule_version="1.0.0",
+        rule_digest="8" * 64,
+        expected_output_digest="0" * 64,
+        semantic_role="R01_SOURCE_CORE_PRESERVATION",
+        subject_ref="object:a",
+    )
+    local = replace(
+        local_provisional,
+        expected_output_digest=digest(_proof_reference_output(local_provisional)),
+    )
+    bindings = tuple(sorted((pid_a, pid_b, local), key=lambda item: item.proof_ref))
+    proof_nodes = tuple(sorted((
+        *(
+            ProofCertificateNodeV2(
+                node_ref=item.certificate_node_ref,
+                rule_ref=item.rule_ref,
+                rule_version=item.rule_version,
+                rule_digest=item.rule_digest,
+                input_node_refs=(),
+                input_slot_refs=(),
+                claim_ref="claim:r01:binding-separation",
+                evidence_refs=(),
+                assumption_refs=(),
+                output_structure=_proof_reference_output(item),
+                output_digest=item.expected_output_digest,
+            )
+            for item in bindings
+        ),
+    ), key=lambda item: item.node_ref))
+
+    pid_node_refs = tuple(sorted((pid_a.certificate_node_ref, pid_b.certificate_node_ref)))
+    def obligation_node(kind, input_refs):
+        input_refs = tuple(sorted(input_refs))
+        slots = tuple(
+            "slot:r01:" + kind.lower() + ":" + str(index)
+            for index, _ in enumerate(input_refs)
+        )
+        output = {
+            "structure_ref": "structure:r01-obligation:" + kind.lower(),
+            "assignment": {"obligation_kind": kind},
+            "effect": "ECOLOGICAL_OBLIGATION:" + kind + ":PROVEN",
+        }
+        return ProofCertificateNodeV2(
+            node_ref="proof-node:r01:obligation:" + kind.lower(),
+            rule_ref="rule:lcse.r01.obligation." + kind.lower(),
+            rule_version="1.0.0",
+            rule_digest="9" * 64,
+            input_node_refs=input_refs,
+            input_slot_refs=slots,
+            claim_ref="claim:r01:binding-separation",
+            evidence_refs=(),
+            assumption_refs=(),
+            output_structure=output,
+            output_digest=digest(output),
+        )
+
+    pid_obligation = obligation_node("PARTICIPANT_P_ID_VALID", pid_node_refs)
+    source_obligation = obligation_node("SOURCE_CORE_PRESERVED", (local.certificate_node_ref,))
+    obligation_nodes = tuple(sorted(
+        (pid_obligation, source_obligation), key=lambda item: item.node_ref,
+    ))
+    kinds = tuple(sorted(("PARTICIPANT_P_ID_VALID", "SOURCE_CORE_PRESERVED")))
+
+    separated = derive_ecological_proof_obligation_bindings_v2(
+        proof_reference_bindings=bindings,
+        proof_reference_nodes=proof_nodes,
+        obligation_nodes=obligation_nodes,
+        expected_obligation_kinds=kinds,
+        identity_proof_refs_separate=True,
+    )
+    by_kind = {item.obligation_kind: item for item in separated}
+    assert by_kind["PARTICIPANT_P_ID_VALID"].required_proof_refs == ()
+    assert by_kind["SOURCE_CORE_PRESERVED"].required_proof_refs == (local.proof_ref,)
+
+    # Legacy artifacts retain their original all-proof-ref projection.
+    legacy = derive_ecological_proof_obligation_bindings_v2(
+        proof_reference_bindings=bindings,
+        proof_reference_nodes=proof_nodes,
+        obligation_nodes=obligation_nodes,
+        expected_obligation_kinds=kinds,
+    )
+    legacy_by_kind = {item.obligation_kind: item for item in legacy}
+    assert legacy_by_kind["PARTICIPANT_P_ID_VALID"].required_proof_refs == tuple(sorted((
+        pid_a.proof_ref, pid_b.proof_ref,
+    )))
+    assert legacy_by_kind["SOURCE_CORE_PRESERVED"].required_proof_refs == (local.proof_ref,)
+
+    misplaced_identity = obligation_node(
+        "SOURCE_CORE_PRESERVED",
+        (local.certificate_node_ref, pid_a.certificate_node_ref),
+    )
+    with pytest.raises(
+        ValueError,
+        match="ECOLOGICAL_PROOF_OBLIGATION_IDENTITY_RECEIPT_SCOPE_INVALID",
+    ):
+        derive_ecological_proof_obligation_bindings_v2(
+            proof_reference_bindings=bindings,
+            proof_reference_nodes=proof_nodes,
+            obligation_nodes=tuple(sorted(
+                (pid_obligation, misplaced_identity), key=lambda item: item.node_ref,
+            )),
+            expected_obligation_kinds=kinds,
+            identity_proof_refs_separate=True,
+        )
+
+    incomplete_identity = obligation_node(
+        "PARTICIPANT_P_ID_VALID", (pid_a.certificate_node_ref,),
+    )
+    with pytest.raises(
+        ValueError,
+        match="ECOLOGICAL_PROOF_OBLIGATION_PARTICIPANT_IDENTITY_INPUTS_INVALID",
+    ):
+        derive_ecological_proof_obligation_bindings_v2(
+            proof_reference_bindings=bindings,
+            proof_reference_nodes=proof_nodes,
+            obligation_nodes=tuple(sorted(
+                (incomplete_identity, source_obligation), key=lambda item: item.node_ref,
+            )),
+            expected_obligation_kinds=kinds,
+            identity_proof_refs_separate=True,
+        )
+
+
 def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope_separately():
     scope, _evidence_snapshot, _resolver, _identity_contract, _contract_verifier, _ = (
         _evidence_backed_fixture()
