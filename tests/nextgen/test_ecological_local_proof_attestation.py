@@ -3265,6 +3265,16 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         )
 
         base_scope_template = state["relation_scope"]
+        # The relation-root frame must expose every participant as an identity
+        # target; this is not a single-target task scope.
+        base_scope_template = replace(
+            base_scope_template,
+            identity_target_refs=tuple(sorted(set(
+                base_scope_template.identity_target_refs
+                + (participant_ref, denied_target_ref)
+            ))),
+        )
+        assert base_scope_template.validate() == ()
         counterfactual_scope = support["denial_scope"]
         counterfactual_snapshot = support["counterfactual_snapshot"]
 
