@@ -300,6 +300,79 @@ def test_finite_rule_v3_copies_and_unions_dynamic_proof_reference_bindings():
     assert finite_rule_v3_digest(document) == finite_rule_v3_digest(document)
 
 
+def test_finite_rule_v3_accepts_bounded_optional_input_slot_subsets():
+    from lcse_nextgen.finite_rule_v2 import (
+        FiniteRuleExpressionV3, FiniteRuleInputSlotV3, FiniteRuleOutputBindingV3,
+        evaluate_finite_rule_v3, finite_rule_v3_body, validate_finite_rule_v3,
+    )
+    from lcse_nextgen.eag_ps import digest
+
+    slots = tuple(
+        FiniteRuleInputSlotV3(
+            "slot:proof:" + f"{index:03d}",
+            required_proof_reference_source_kinds=("LOCAL_PROOF_CERTIFICATE",),
+            required_structure_refs=("structure:proof-reference",),
+            optional=True,
+        )
+        for index in range(8)
+    )
+    document = FiniteRuleExpressionV3(
+        "finite-rule/3",
+        slots,
+        (("condition_gate", (True,)),),
+        {"op": "const", "value": "structure:r01:proof-reference-set"},
+        (
+            FiniteRuleOutputBindingV3(
+                "condition_gate", "boolean", {"op": "const", "value": True},
+            ),
+            FiniteRuleOutputBindingV3(
+                "member_proof_refs", "string_list",
+                {"op": "union", "path": "assignment.member_proof_refs"},
+            ),
+            FiniteRuleOutputBindingV3(
+                "member_proof_refs_digest", "string",
+                {
+                    "op": "digest",
+                    "source": {"op": "union", "path": "assignment.member_proof_refs"},
+                },
+            ),
+        ),
+        {"op": "eq", "field": "condition_gate", "value": True},
+        "ECOLOGICAL_PROOF_REFERENCE_SET:PROVEN",
+    )
+    assert validate_finite_rule_v3(document) == ()
+    assert finite_rule_v3_body(document)["input_slots"][0]["optional"] is True
+
+    def source(proof_ref):
+        return {
+            "structure_ref": "structure:proof-reference",
+            "assignment": {
+                "proof_ref": proof_ref,
+                "source_kind": "LOCAL_PROOF_CERTIFICATE",
+                "member_proof_refs": [proof_ref],
+            },
+            "effect": "ECOLOGICAL_PROOF_REFERENCE:" + proof_ref + ":PROVEN",
+        }
+
+    sparse_inputs = {
+        "slot:proof:001": source("proof:r01:source"),
+        "slot:proof:006": source("proof:r01:target"),
+    }
+    result = evaluate_finite_rule_v3(document, sparse_inputs)
+    expected_refs = ["proof:r01:source", "proof:r01:target"]
+    assert result.status is CheckStatus.PASS
+    assert result.output["assignment"]["member_proof_refs"] == expected_refs
+    assert result.output["assignment"]["member_proof_refs_digest"] == digest(expected_refs)
+
+    empty = evaluate_finite_rule_v3(document, {})
+    assert empty.status is CheckStatus.PASS
+    assert empty.output["assignment"]["member_proof_refs"] == []
+
+    assert evaluate_finite_rule_v3(
+        document, {"slot:unknown": source("proof:r01:unknown")},
+    ).status is CheckStatus.FAIL
+
+
 def test_finite_rule_v3_rejects_untrusted_source_kind_and_malformed_member_refs():
     from lcse_nextgen.finite_rule_v2 import (
         FiniteRuleExpressionV3, FiniteRuleInputSlotV3, FiniteRuleOutputBindingV3,
