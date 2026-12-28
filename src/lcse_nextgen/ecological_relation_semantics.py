@@ -349,7 +349,9 @@ class EcologicalRelationElementDenialWitnessV1:
                 ):
                     issues.append("ECOLOGICAL_ELEMENT_DENIAL_WITNESS_TRUTH_TABLE_INVALID")
                     break
-                participant_values.append(dict(rows)[self.ca_participant_ref])
+                participant_values.append(
+                    dict(rows).get(self.ca_participant_ref, FourValue.UNKNOWN)
+                )
             if not issues and any(value is FourValue.CONFLICT for value in participant_values):
                 issues.append("ECOLOGICAL_ELEMENT_DENIAL_WITNESS_TRUTH_TABLE_CONFLICT")
             elif not issues and any(value is FourValue.UNKNOWN for value in participant_values):
