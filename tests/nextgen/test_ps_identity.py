@@ -782,9 +782,14 @@ def test_snapshot_ps_projector_rejects_untrusted_source_resolver():
     assert "PS_SOURCE_SNAPSHOT_PROVENANCE_VERIFICATION_FAILED" in result.issues
 
 
-def _evidence_backed_fixture(*, conflicting=False, missing_second=False, expired=False):
+def _evidence_backed_fixture(
+    *, conflicting=False, missing_second=False, expired=False, tenant_ref=None,
+):
+    scope = make_scope()
+    if tenant_ref is not None:
+        scope = replace(scope, tenant_ref=tenant_ref)
     scope = replace(
-        make_scope(), identity_lock_required=True, identity_target_refs=("object:a",),
+        scope, identity_lock_required=True, identity_target_refs=("object:a",),
     )
     claim_a = ClaimRecord(
         "claim:active:a", "object:a", "active", "true",
