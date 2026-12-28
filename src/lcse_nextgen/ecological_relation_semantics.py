@@ -1,8 +1,10 @@
-"""Bounded finite semantics for selected ecological relation kinds.
+"""Bounded finite semantic verifiers for selected ecological relation kinds.
 
-Only boundary exclusion and binary opposition are formalized here. Their
-claims are limited to a closed, frozen OpenDomain object universe. All other
-ecological relation kinds remain explicitly inconclusive.
+Boundary exclusion and binary opposition are publicly formalized within their
+closed, frozen OpenDomain object universe. R01 has a candidate semantic verifier
+for engineering acceptance; public availability and admission remain separately
+fail-closed until its full work-unit acceptance is complete. Other relation
+kinds remain explicitly inconclusive.
 """
 from __future__ import annotations
 
@@ -15,7 +17,6 @@ from .eag_ps import digest
 from .model import FourValue
 from .relation_semantics import (
     EcologicalEnvironmentParameterBoundaryV1,
-    EcologicalRelationAvailability,
     EcologicalRelationKind,
     EcologicalRelationConstraint,
 )
