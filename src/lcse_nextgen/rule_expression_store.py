@@ -32,7 +32,17 @@ def _document_from_json(raw: str):
         )
         return FiniteRuleExpressionV2(**value)
     if value.get("schema_version") == "finite-rule/3":
-        value["input_slots"] = tuple(FiniteRuleInputSlotV3(**item) for item in value["input_slots"])
+        value["input_slots"] = tuple(
+            FiniteRuleInputSlotV3(
+                slot_ref=item["slot_ref"],
+                required_effects=tuple(item["required_effects"]),
+                required_proof_reference_source_kinds=tuple(
+                    item["required_proof_reference_source_kinds"]
+                ),
+                required_structure_refs=tuple(item["required_structure_refs"]),
+            )
+            for item in value["input_slots"]
+        )
         value["domains"] = tuple((field, tuple(values)) for field, values in value["domains"])
         value["output_bindings"] = tuple(
             FiniteRuleOutputBindingV3(**item) for item in value["output_bindings"]
