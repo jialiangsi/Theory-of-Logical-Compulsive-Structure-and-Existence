@@ -67,6 +67,10 @@ INDEPENDENCE_REFS = (
     "proof:participant-independent-A:test",
     "proof:participant-independent-B:test",
 )
+TARGET_INDEPENDENCE_REFS = (
+    "proof:target-independent-A:test",
+    "proof:target-independent-B:test",
+)
 TRANSITION_REFS = ("proof:deny-B-collapses-A:test",)
 
 
@@ -244,6 +248,7 @@ def _world(*, with_test_support=False):
         "participant_refs": ("object:a", "object:b"),
         "participant_p_id_proof_refs": participant_p_id_proof_refs,
         "participant_independence_proof_refs": INDEPENDENCE_REFS,
+        "target_independence_proof_refs": TARGET_INDEPENDENCE_REFS,
         "relation_constraint_proof_refs": (element.constraint_proof_ref,),
         "relation_constraint_element_bindings": (element,),
         "scope_digest": expanded_scope.relation_basis_digest,
@@ -282,7 +287,7 @@ def _world(*, with_test_support=False):
         "ENVIRONMENT_PARAMETER_ANCHORED": (ENV_PARAMETER_PROOF_REF,),
         "SOURCE_CORE_PRESERVED": (SOURCE_CORE_REF,),
         "SOURCE_NON_ALIENATION": (NON_ALIENATION_REF,),
-        "TARGETS_INDEPENDENT": INDEPENDENCE_REFS,
+        "TARGETS_INDEPENDENT": TARGET_INDEPENDENCE_REFS,
         "TARGET_DENIAL_COLLAPSES_SOURCE_CORE": TRANSITION_REFS,
     }
     root = SimpleNamespace(
