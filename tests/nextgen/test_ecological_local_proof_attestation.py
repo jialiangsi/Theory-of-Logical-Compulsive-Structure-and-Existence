@@ -3311,73 +3311,10 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         )
         assert parameter_boundary.validate() == ()
 
-        # Bind the denial fact to the exact relation ref in the real helper.
-        # The support fixture's original relation ref belongs to another
-        # relation instance and must not be reused in this V6 frame.
+        # Preserve the existing target-denial fixture for the environment
+        # derivation binding. The element-denial frame gets a separate evidence
+        # snapshot below; it must not inherit the target-removal semantics.
         denial_evidence_ref = support["denial_evidence_refs"][0]
-        evidence_records = {
-            item.evidence_id: item for item in counterfactual_snapshot.records
-        }
-        original_denial_record = evidence_records[denial_evidence_ref]
-        denial_payload = dict(original_denial_record.payload)
-        denial_payload["relation_ref"] = relation_constraint.relation_ref
-        denial_payload["denied_constraint_ref"] = denied_constraint_ref
-        rebound_denial_record = replace(
-            original_denial_record,
-            payload=denial_payload,
-            payload_digest=digest(denial_payload),
-        )
-        original_receipt = next(
-            item for item in counterfactual_snapshot.verification_receipts
-            if item.evidence_id == denial_evidence_ref
-        )
-        rebound_receipt = state["source_resolver"].evidence_verifier.sign(
-            rebound_denial_record,
-            verified_at=original_receipt.verified_at,
-            expires_at=original_receipt.expires_at,
-        )
-        counterfactual_records = tuple(sorted(
-            (
-                rebound_denial_record if item.evidence_id == denial_evidence_ref else item
-                for item in counterfactual_snapshot.records
-            ),
-            key=lambda item: item.evidence_id,
-        ))
-        counterfactual_receipts = tuple(sorted(
-            (
-                rebound_receipt if item.evidence_id == denial_evidence_ref else item
-                for item in counterfactual_snapshot.verification_receipts
-            ),
-            key=lambda item: item.evidence_id,
-        ))
-        counterfactual_revocations = tuple(sorted(
-            (
-                state["pinned_profile"].revocation_verifier.sign(
-                    item.evidence_id,
-                    (
-                        "COUNTERFACTUAL_RELATION_ELEMENT_DENIAL"
-                        if item.reason_code == "COUNTERFACTUAL_TARGET_DENIAL"
-                        else item.reason_code
-                    ),
-                    item.revoker_ref,
-                    item.revoked_at,
-                )
-                for item in counterfactual_snapshot.revocation_receipts
-            ),
-            key=lambda item: item.evidence_id,
-        ))
-        counterfactual_snapshot = replace(
-            counterfactual_snapshot,
-            records=counterfactual_records,
-            verification_receipts=counterfactual_receipts,
-            revocation_receipts=counterfactual_revocations,
-            snapshot_digest="",
-        )
-        counterfactual_snapshot = replace(
-            counterfactual_snapshot,
-            snapshot_digest=counterfactual_snapshot.computed_digest(),
-        )
-        assert counterfactual_snapshot.validate() == ()
 
         # Preserve the real relation scope and its artifact as the bundle base.
         # Only the counterfactual object/evidence domain is replaced; all
@@ -3419,6 +3356,108 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             evidence_domain=counterfactual_evidence_domain,
         )
         assert counterfactual_scope.validate() == ()
+
+        # Construct a distinct A10-3 evidence frame. Unlike target denial, it
+        # keeps every participant in the object universe and records denial of
+        # this exact relation element as the cause of the source participant's
+        # P_id collapse.
+        target_denial_claim = next(
+            item for item in counterfactual_snapshot.claims
+            if item.claim_id == "claim:active:a-denied-by-b"
+        )
+        target_denial_record = next(
+            item for item in counterfactual_snapshot.records
+            if item.evidence_id == denial_evidence_ref
+        )
+        element_denial_claim = replace(
+            target_denial_claim,
+            claim_id="claim:active:a-denied-by-element",
+        )
+        element_denial_payload = dict(target_denial_record.payload)
+        element_denial_payload.update({
+            "claim_id": element_denial_claim.claim_id,
+            "relation_ref": relation_constraint.relation_ref,
+            "counterfactual_relation_ref": relation_constraint.relation_ref,
+            "denied_target_ref": participant_ref,
+            "denied_constraint_ref": denied_constraint_ref,
+        })
+        element_denial_record = replace(
+            target_denial_record,
+            evidence_id="evidence:a-denied-by-element",
+            claim_id=element_denial_claim.claim_id,
+            payload=element_denial_payload,
+            payload_digest=digest(element_denial_payload),
+        )
+        element_denial_receipt = state["source_resolver"].evidence_verifier.sign(
+            element_denial_record,
+            verified_at=next(
+                item for item in counterfactual_snapshot.verification_receipts
+                if item.evidence_id == denial_evidence_ref
+            ).verified_at,
+            expires_at=next(
+                item for item in counterfactual_snapshot.verification_receipts
+                if item.evidence_id == denial_evidence_ref
+            ).expires_at,
+        )
+        original_source_record = next(
+            item for item in state["bundle_evidence_snapshot"].records
+            if item.evidence_id == "evidence:a"
+        )
+        original_target_revocation = next(
+            item for item in counterfactual_snapshot.revocation_receipts
+            if item.evidence_id == original_source_record.evidence_id
+        )
+        element_revocation = state["pinned_profile"].revocation_verifier.sign(
+            original_source_record.evidence_id,
+            "COUNTERFACTUAL_RELATION_ELEMENT_DENIAL",
+            original_target_revocation.revoker_ref,
+            original_target_revocation.revoked_at,
+        )
+        element_counterfactual_snapshot = EvidenceStoreSnapshot(
+            claims=tuple(sorted(
+                (*state["bundle_evidence_snapshot"].claims, element_denial_claim),
+                key=lambda item: item.claim_id,
+            )),
+            records=tuple(sorted(
+                (*state["bundle_evidence_snapshot"].records, element_denial_record),
+                key=lambda item: item.evidence_id,
+            )),
+            verification_receipts=tuple(sorted(
+                (*state["bundle_evidence_snapshot"].verification_receipts, element_denial_receipt),
+                key=lambda item: item.evidence_id,
+            )),
+            snapshot_digest="",
+            created_at=now.isoformat(),
+            tenant_ref=base_scope_template.tenant_ref,
+            revocation_receipts=(element_revocation,),
+        )
+        element_counterfactual_snapshot = replace(
+            element_counterfactual_snapshot,
+            snapshot_digest=element_counterfactual_snapshot.computed_digest(),
+        )
+        assert element_counterfactual_snapshot.validate() == ()
+        element_counterfactual_scope = replace(
+            base_scope_template,
+            related_claim_refs=tuple(sorted(set(
+                base_scope_template.related_claim_refs + (element_denial_claim.claim_id,)
+            ))),
+            relation_constraints=tuple(
+                item for item in base_scope_template.relation_constraints
+                if item.relation_ref != relation_constraint.relation_ref
+            ),
+        )
+        element_evidence_domain = type(
+            element_counterfactual_scope.evidence_domain
+        ).from_evidence_store_snapshot(
+            element_counterfactual_snapshot,
+            claim_ids=element_counterfactual_scope.claim_refs,
+            scope_id=element_counterfactual_scope.scope_id,
+        )
+        element_counterfactual_scope = replace(
+            element_counterfactual_scope,
+            evidence_domain=element_evidence_domain,
+        )
+        assert element_counterfactual_scope.validate() == ()
 
         from lcse_nextgen.relation_semantics import (
             EcologicalRelationConstraintElementProofInputV2,
