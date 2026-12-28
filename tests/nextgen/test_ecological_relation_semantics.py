@@ -1177,7 +1177,7 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
         ("proof:r01:target-independence:b", "R01_TARGET_IDENTITY_INDEPENDENCE", "object:b"),
         ("proof:r01:target-denial:b", "R01_DERIVED_TARGET_P_ID_DENIAL", "object:b"),
     )
-    bindings = tuple(
+    local_bindings = tuple(
         EcologicalProofReferenceBinding(
             proof_ref=proof_ref,
             source_kind="LOCAL_PROOF_CERTIFICATE",
@@ -1196,7 +1196,33 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
         )
         for proof_ref, role, subject in role_subjects
     )
-    proof_refs = tuple(sorted(item.proof_ref for item in bindings))
+    identity_bindings = tuple(
+        EcologicalProofReferenceBinding(
+            proof_ref="proof:p-id:" + marker * 64,
+            source_kind="P_ID_RECEIPT",
+            participant_ref=participant_ref,
+            source_scope_digest="1" * 64,
+            source_certificate_digest="2" * 64,
+            source_contract_ref="ps-identity-contract-sha256:" + "3" * 64,
+            source_receipt_ref="p-id-receipt-sha256:" + marker * 64,
+            certificate_node_ref="proof-node:p-id:" + participant_ref.rsplit(":", 1)[-1],
+            rule_ref="rule:lcse.ecological.proof_reference.p_id",
+            rule_version="1.0.0",
+            rule_digest="4" * 64,
+            expected_output_digest="5" * 64,
+            semantic_role="PARTICIPANT_P_ID_IDENTITY",
+            subject_ref=participant_ref,
+        )
+        for participant_ref, marker in (("object:a", "a"), ("object:b", "b"))
+    )
+    bindings = tuple(sorted(
+        (*identity_bindings, *local_bindings),
+        key=lambda item: item.proof_ref,
+    ))
+    proof_refs = tuple(sorted(
+        item.proof_ref for item in bindings
+        if item.source_kind == "LOCAL_PROOF_CERTIFICATE"
+    ))
     def obligation(kind, refs):
         return EcologicalProofObligationBinding(
             obligation_kind=kind,
@@ -1293,4 +1319,32 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
     )
     assert "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SUBJECT_BINDINGS_INVALID" in (
         forged_element.validate()
+    )
+    forged_identity = tuple(
+        replace(item, subject_ref="object:b")
+        if item.source_kind == "P_ID_RECEIPT" and item.participant_ref == "object:a"
+        else item
+        for item in bindings
+    )
+    assert "ECOLOGICAL_PROOF_ARTIFACT_PARTICIPANT_IDENTITY_ROLE_SUBJECT_MISMATCH" in (
+        validate_r01_role_subject_bindings(
+            proof_reference_bindings=forged_identity,
+            obligation_bindings=obligations,
+            element_bindings=(element,),
+            environment_derivation_binding=SimpleNamespace(
+                source_ref="object:a",
+                target_refs=("object:b",),
+                parameter_ref="parameter:r01:environment",
+                denial_witness_bindings=(
+                    SimpleNamespace(
+                        proof_ref="proof:r01:target-denial:b",
+                        target_ref="object:b",
+                    ),
+                ),
+            ),
+            required_proof_refs=proof_refs,
+            relation_ref=element.relation_ref,
+            scope_id="scope:r01:role-subject",
+            participant_refs=("object:a", "object:b"),
+        )
     )
