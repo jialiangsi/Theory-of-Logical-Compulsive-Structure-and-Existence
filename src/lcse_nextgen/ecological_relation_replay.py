@@ -420,11 +420,14 @@ def build_ecological_relation_obligation_node_v2(
 
     selected = tuple(sorted(
         (
-            binding_by_proof_ref[proof_ref],
-            node_by_ref.get(binding_by_proof_ref[proof_ref].certificate_node_ref),
-        )
-        for proof_ref in proof_refs
-    , key=lambda item: item[0].certificate_node_ref))
+            (
+                binding_by_proof_ref[proof_ref],
+                node_by_ref.get(binding_by_proof_ref[proof_ref].certificate_node_ref),
+            )
+            for proof_ref in proof_refs
+        ),
+        key=lambda item: item[0].certificate_node_ref,
+    ))
     if any(node is None for _binding, node in selected):
         raise ValueError("ECOLOGICAL_OBLIGATION_NODE_PROOF_REFERENCE_NODE_MISSING")
 
