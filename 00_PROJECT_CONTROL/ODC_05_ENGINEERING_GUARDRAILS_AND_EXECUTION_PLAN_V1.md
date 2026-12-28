@@ -274,3 +274,17 @@ At the start of every ODC-05 continuation:
 - No treating private PROVEN, component tests, source-task PASS or green CI as full relation acceptance.
 - No reopening accepted relations absent a concrete defect or versioned semantic change.
 - No starting SCO before formal ODC-05 closure.
+
+
+## 2026-12-29 live-code reconciliation — R01 root-builder boundary
+
+The current branch contains additional code beyond the earlier R01 ledger checkpoint:
+
+- `build_ecological_relation_root_certificate_from_published_rules_v3` assembles all twelve canonical R01 obligation node kinds from published, frame-generic finite-rule/3 expressions in the existing RuleStore/V6 rule path.
+- The corresponding test is in `tests/nextgen/test_ecological_local_proof_attestation.py`; finite-rule/3 is supported by the existing V6 compositional checker and PostgreSQL rule-expression hydration.
+- This is **structural root assembly only**, not a complete R01 proof. The earlier fixture reused one source proof across multiple unrelated obligations and did not create a final schema/7 artifact or witness-bearing obligation nodes. It did not run the resulting twelve-obligation root through the real V6 bundle, PostgreSQL artifact readback, coordinator, admission or SIR handoff.
+- The root builder now has an explicit role/subject coverage gate. Its conformance fixture uses distinct typed proof refs for the required R01 roles and rejects a target-denial proof relabelled as source-core preservation.
+
+Therefore R01.3.3b.2 is **PARTIAL**: published-rule twelve-kind graph assembly and typed role/subject coverage exist; complete schema/7 artifact construction with actual R01 element/environment bindings and independently recomputable obligation witnesses remains OPEN. R01.3.4 and R01.3.5 remain OPEN. Do not mark R01 complete from the root-assembly test or from general CI success.
+
+The next single engineering objective is to carry the exact role-bound root into the canonical schema/7 artifact and existing relation semantic verifier, ensuring every required obligation node carries the typed witness that `_verify_environment_obligation_witness` independently recomputes. Then run that same artifact through the existing V6/PostgreSQL/coordinator/admission/SIR path. Do not create a parallel test harness or worker.

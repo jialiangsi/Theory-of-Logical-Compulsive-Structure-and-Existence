@@ -2446,28 +2446,95 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert relation_certificate.validate() == ()
     assert relation_certificate.proof_ref == "proof:relation:two-p-id"
 
-    # Exercise the production RuleStore-backed R01 builder with the full
-    # canonical twelve-obligation set. The old bounded two-obligation fixture
-    # above remains as a compatibility regression test.
+    # Exercise the published-rule R01 root builder with exact role/subject
+    # coverage for all twelve canonical obligations. This validates structural
+    # assembly only; schema/7 artifact validation, semantic witness recomputation
+    # and the full V6/PG/admission path remain separate acceptance gates.
     from lcse_nextgen.ecological_relation_replay import (
         EcologicalRelationObligationNodeSpecV1,
         build_ecological_relation_root_certificate_from_published_rules_v3,
         ecological_proof_reference_output_v2,
     )
+    local_role_subjects = (
+        ("R01_PARTICIPANT_IDENTITY_INDEPENDENCE", "object:a"),
+        ("R01_PARTICIPANT_IDENTITY_INDEPENDENCE", "object:b"),
+        ("R01_RSN_ELEMENT_ESTABLISHMENT", "constraint:two-pid-r01"),
+        ("R01_RSN_ELEMENT_DENIAL_COLLAPSE", "constraint:two-pid-r01"),
+        ("R01_PARTICIPANT_P_ID_DENIAL", "object:a"),
+        ("R01_RSN_ELEMENT_NON_SUBSTITUTION", "constraint:two-pid-r01"),
+        ("R01_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING", scope.scope_id),
+        ("R01_ENVIRONMENT_PARAMETER_ANCHOR", "parameter:two-pid-r01"),
+        ("R01_SOURCE_CORE_PRESERVATION", "object:a"),
+        ("R01_SOURCE_NON_ALIENATION", "object:a"),
+        ("R01_TARGET_IDENTITY_INDEPENDENCE", "object:a"),
+        ("R01_TARGET_IDENTITY_INDEPENDENCE", "object:b"),
+        ("R01_DERIVED_TARGET_P_ID_DENIAL", "object:b"),
+    )
+    local_bindings = []
+    local_refs_by_role_subject = {}
+    for index, (role, subject) in enumerate(local_role_subjects):
+        proof_ref = f"proof:two-pid:r01:local:{index:02d}"
+        provisional = EcologicalProofReferenceBinding(
+            proof_ref=proof_ref,
+            source_kind="LOCAL_PROOF_CERTIFICATE",
+            participant_ref="",
+            source_scope_digest=scope.scope_digest,
+            source_certificate_digest=digest({"source_proof_ref": proof_ref}),
+            source_contract_ref="proof-target-contract:" + digest({
+                "source_proof_ref": proof_ref, "scope": scope.scope_digest,
+            }),
+            source_receipt_ref="",
+            certificate_node_ref=f"proof-node:two-pid:r01:local:{index:02d}",
+            rule_ref=local_reference_rule,
+            rule_version="1.0.0",
+            rule_digest=rule_digests[local_reference_rule],
+            expected_output_digest="0" * 64,
+            semantic_role=role,
+            subject_ref=subject,
+            relation_scope_basis_digest=scope.relation_basis_digest,
+            relation_evidence_snapshot_digest=evidence_digest,
+            relation_rule_snapshot_digest=rule_snapshot_digest,
+            relation_ref=relation_artifact_ref,
+            relation_constraint_basis_digest=relation_basis,
+            proof_target_assignment_digest="0" * 64,
+            participant_refs_digest=digest(list(participants)),
+            participant_identity_bindings_digest=identity_bindings_digest,
+            environment_derivation_binding_digest=digest({
+                "relation_ref": relation_artifact_ref, "frame": "R01",
+            }),
+            environment_source_ref="object:a",
+            environment_target_refs_digest=digest(["object:b"]),
+            environment_parameter_boundary_digest=digest({
+                "parameter_boundary": "two-pid-r01",
+            }),
+            relation_constraint_element_refs_digest=digest([
+                "constraint:two-pid-r01",
+            ]),
+            relation_constraint_element_bindings_digest=digest([
+                "element-binding:two-pid-r01",
+            ]),
+        )
+        local_bindings.append(provisional)
+        local_refs_by_role_subject[(role, subject)] = proof_ref
+
+    full_proof_refs = tuple(sorted((
+        *participant_identity_proof_refs,
+        *(item.proof_ref for item in local_bindings),
+    )))
     full_relation_assignment = ecological_relation_assignment_digest(
         EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         relation_basis,
         r01_obligation_kinds,
-        relation_proof_refs,
+        full_proof_refs,
         (),
     )
     relation_frame = {
-        "relation_ref": relation_artifact_ref,
-        "relation_constraint_basis_digest": relation_basis,
-        "proof_target_assignment_digest": full_relation_assignment,
         "relation_scope_basis_digest": scope.relation_basis_digest,
         "relation_evidence_snapshot_digest": evidence_digest,
         "relation_rule_snapshot_digest": rule_snapshot_digest,
+        "relation_ref": relation_artifact_ref,
+        "relation_constraint_basis_digest": relation_basis,
+        "proof_target_assignment_digest": full_relation_assignment,
         "participant_refs_digest": digest(list(participants)),
         "participant_identity_bindings_digest": identity_bindings_digest,
         "environment_derivation_binding_digest": digest({
@@ -2485,6 +2552,14 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             "element-binding:two-pid-r01",
         ]),
     }
+    rebound_local_bindings = []
+    for item in local_bindings:
+        provisional = replace(item, expected_output_digest="0" * 64,
+                              **relation_frame)
+        rebound_local_bindings.append(replace(
+            provisional,
+            expected_output_digest=digest(ecological_proof_reference_output_v2(provisional)),
+        ))
 
     full_root_bindings = []
     for index, identity in enumerate(participant_bindings):
@@ -2509,32 +2584,65 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             provisional,
             expected_output_digest=digest(ecological_proof_reference_output_v2(provisional)),
         ))
-    local_provisional = replace(
-        provisional_binding_a,
-        certificate_node_ref="proof-node:two-pid:r01:source-a",
-        expected_output_digest="0" * 64,
-        semantic_role="R01_SOURCE_CORE_PRESERVATION",
-        subject_ref="object:a",
-        **relation_frame,
-    )
-    full_root_bindings.append(replace(
-        local_provisional,
-        expected_output_digest=digest(ecological_proof_reference_output_v2(local_provisional)),
-    ))
+    full_root_bindings.extend(rebound_local_bindings)
     full_root_bindings = tuple(sorted(
         full_root_bindings, key=lambda item: item.proof_ref,
     ))
+
+    refs_for = {
+        "PARTICIPANT_P_ID_VALID": participant_identity_proof_refs,
+        "PARTICIPANT_IDENTITY_INDEPENDENCE": tuple(sorted(
+            local_refs_by_role_subject[(role, subject)]
+            for role, subject in local_role_subjects
+            if role == "R01_PARTICIPANT_IDENTITY_INDEPENDENCE"
+        )),
+        "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": (
+            local_refs_by_role_subject[("R01_RSN_ELEMENT_ESTABLISHMENT",
+                                         "constraint:two-pid-r01")],
+        ),
+        "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING": (
+            local_refs_by_role_subject[("R01_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING",
+                                         scope.scope_id)],
+        ),
+        "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": (
+            local_refs_by_role_subject[("R01_RSN_ELEMENT_ESTABLISHMENT",
+                                         "constraint:two-pid-r01")],
+        ),
+        "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": tuple(sorted((
+            local_refs_by_role_subject[("R01_RSN_ELEMENT_DENIAL_COLLAPSE",
+                                         "constraint:two-pid-r01")],
+            local_refs_by_role_subject[("R01_PARTICIPANT_P_ID_DENIAL", "object:a")],
+        ))),
+        "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": (
+            local_refs_by_role_subject[("R01_RSN_ELEMENT_NON_SUBSTITUTION",
+                                         "constraint:two-pid-r01")],
+        ),
+        "ENVIRONMENT_PARAMETER_ANCHORED": (
+            local_refs_by_role_subject[("R01_ENVIRONMENT_PARAMETER_ANCHOR",
+                                         "parameter:two-pid-r01")],
+        ),
+        "SOURCE_CORE_PRESERVED": (
+            local_refs_by_role_subject[("R01_SOURCE_CORE_PRESERVATION", "object:a")],
+        ),
+        "SOURCE_NON_ALIENATION": (
+            local_refs_by_role_subject[("R01_SOURCE_NON_ALIENATION", "object:a")],
+        ),
+        "TARGETS_INDEPENDENT": tuple(sorted(
+            local_refs_by_role_subject[(role, subject)]
+            for role, subject in local_role_subjects
+            if role == "R01_TARGET_IDENTITY_INDEPENDENCE"
+        )),
+        "TARGET_DENIAL_COLLAPSES_SOURCE_CORE": (
+            local_refs_by_role_subject[("R01_DERIVED_TARGET_P_ID_DENIAL", "object:b")],
+        ),
+    }
     full_obligation_specs = tuple(sorted((
         EcologicalRelationObligationNodeSpecV1(
             obligation_kind=kind,
             node_ref=f"proof-node:two-pid:r01:obligation:{index:02d}",
             rule_ref=r01_obligation_rule_refs[kind],
             rule_version="1.0.0",
-            proof_refs=(
-                participant_identity_proof_refs
-                if kind == "PARTICIPANT_P_ID_VALID"
-                else (source_a["proof"].proof_ref,)
-            ),
+            proof_refs=refs_for[kind],
         )
         for index, kind in enumerate(r01_obligation_kinds)
     ), key=lambda item: item.node_ref))
@@ -2557,6 +2665,52 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert len(full_root_build.obligation_nodes) == 12
     assert tuple(item.obligation_kind for item in full_root_build.obligation_bindings) == r01_obligation_kinds
     assert full_root_build.root_node.output_structure["assignment"]["proof_target_assignment_digest"] == full_relation_assignment
+
+    import pytest
+
+    # A root builder must not allow one unrelated source proof to be reused
+    # under a different semantic role merely because all twelve effect labels
+    # can be assembled. Rebinding the target-denial leaf as a source-core proof
+    # must fail the role/subject coverage gate.
+    target_denial_ref = local_refs_by_role_subject[(
+        "R01_DERIVED_TARGET_P_ID_DENIAL", "object:b",
+    )]
+    bad_bindings = []
+    for item in full_root_bindings:
+        if item.proof_ref != target_denial_ref:
+            bad_bindings.append(item)
+            continue
+        provisional = replace(
+            item,
+            semantic_role="R01_SOURCE_CORE_PRESERVATION",
+            subject_ref="object:a",
+            expected_output_digest="0" * 64,
+        )
+        bad_bindings.append(replace(
+            provisional,
+            expected_output_digest=digest(ecological_proof_reference_output_v2(provisional)),
+        ))
+    with pytest.raises(
+        ValueError,
+        match="ECOLOGICAL_RELATION_ROOT_V3_ROLE_SUBJECT_COVERAGE_INVALID",
+    ):
+        build_ecological_relation_root_certificate_from_published_rules_v3(
+            proof_ref="proof:relation:two-pid:r01-invalid-role-root",
+            relation_ref=relation_artifact_ref,
+            scope_snapshot=scope,
+            claim_ref=scope.claim_ref,
+            rule_snapshot=rule_snapshot,
+            expression_provider=published_expression_provider,
+            proof_reference_bindings=tuple(sorted(
+                bad_bindings, key=lambda item: item.proof_ref,
+            )),
+            participant_identity_bindings=participant_bindings,
+            obligation_specs=full_obligation_specs,
+            root_rule_ref=r01_root_rule_ref,
+            root_rule_version="1.0.0",
+            root_node_ref="proof-node:two-pid:r01:invalid-role-root",
+            created_at=NOW.isoformat(),
+        )
 
     import pytest
     with pytest.raises(

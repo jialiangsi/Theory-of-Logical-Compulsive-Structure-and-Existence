@@ -1125,3 +1125,17 @@ Read first: `00_PROJECT_CONTROL/ODC_05_ENGINEERING_GUARDRAILS_AND_EXECUTION_PLAN
 R01 remains PARTIAL / public availability `DECLARED_NOT_FORMALIZED`. Reuse all accepted R01 subunits and existing P_id, ProofCertificateV2, V6 worker, RuleStore, PostgreSQL and coordinator infrastructure. The only remaining objective is the single complete relation-root path: canonical twelve-obligation schema/7 root → exact full-root V6 PASS → same-artifact PostgreSQL digest readback → coordinator/admission SATISFIED → authorized SIR handoff → frozen adversarial matrix. Keep the legacy schema/4 fixture only as a negative regression. Do not repeat already accepted source-task, role/subject, artifact hydration, storage or bounded assembler work. Do not add obligations without a source-theory requirement or demonstrated counterexample.
 
 This guardrail is normative for future work. Historical progress entries remain historical and must not be interpreted as current-head status.
+
+
+## 2026-12-29 live-code reconciliation — R01.3.3b.2
+
+**State: PARTIAL — structural root assembler implemented; full schema/7 relation proof remains OPEN.**
+
+Current owners:
+- `src/lcse_nextgen/ecological_relation_replay.py::build_ecological_relation_root_certificate_from_published_rules_v3`: builds the canonical twelve-kind R01 DAG from published finite-rule/3 expressions, typed proof-reference leaves and the existing RuleStore snapshot.
+- `src/lcse_nextgen/ecological_relation_replay.py::validate_r01_root_obligation_role_subject_coverage`: checks exact participant/element/scope/parameter/source/target role-subject coverage before returning the root certificate.
+- `tests/nextgen/test_ecological_local_proof_attestation.py`: positive twelve-kind published-rule assembly and negative role-subject substitution test.
+
+Important boundary: this is not a complete schema/7 relation artifact and not a semantic R01 proof. The final relation semantic verifier requires witness-bearing obligation nodes and independently recomputes their payloads; the new root builder currently emits frame/member-ref nodes only. The previous test fixture's single-source-proof reuse is replaced by distinct role-bound proof refs. The full root has not yet passed V6 as the relation root, durable PostgreSQL artifact readback, coordinator/admission SATISFIED or authorized SIR handoff.
+
+Next exact unit: complete schema/7 artifact + witness-bearing obligation node construction from the existing typed R01 element/environment bindings; then plug that exact artifact into the existing V6/PostgreSQL integration path. Keep R01.3.3b.2, R01.3.4 and R01.3.5 OPEN until their actual end-to-end acceptance predicates pass. Do not repeat finite-rule/3 support, RuleStore publication, V6 expression hydration, or the twelve-kind structural assembler.

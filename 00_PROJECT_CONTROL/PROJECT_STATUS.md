@@ -792,3 +792,10 @@ Normative execution rules are now centralized in `00_PROJECT_CONTROL/ODC_05_ENGI
 Global #5/#6 reuse their existing bounded formalizations. ODC-05 R01–R11 cover the other eleven same-rank relations. `LOGICAL_ABSOLUTE_DOMAIN` #14 remains a reserved independent-rank logical placeholder, not a same-rank relation and not an automatic runtime authority grant.
 
 **R01 status remains PARTIAL / public availability DECLARED_NOT_FORMALIZED.** Do not restart or repeat accepted subunits. Complete only the frozen full-root V6 → PostgreSQL readback → coordinator/admission → authorized SIR handoff → adversarial acceptance path defined in the guardrail plan. On acceptance, freeze R01 immediately and proceed to the next relation.
+
+
+## 2026-12-29 live engineering checkpoint — R01 root assembly
+
+Repository API `pushed_at=2026-12-28T23:11:34Z`; active research branch `research/r01-current-recovery-2026-12-29`; documentation-control HEAD at checkpoint `641c2db63ce0f994d44ef4c0c98b703aa461a199577e5ae1c2fdfafa3941ac40`. CI run [52405933753](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52405933753) SUCCESS; preceding code/test run [52393767634](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52393767634) SUCCESS on code HEAD `9ac63cf47359b34f1344679891bb4b27882897bf4d7ca5c269c4afd2ca82758b`.
+
+R01 remains PARTIAL / public availability `DECLARED_NOT_FORMALIZED`. Newer code contains the published finite-rule/3 twelve-obligation root assembler and role/subject coverage gate. This advances the structural assembly subunit only. It does not yet provide a complete schema/7 artifact with all semantic witnesses, nor full relation-root V6 PASS, PostgreSQL artifact round-trip, coordinator/admission SATISFIED or authorized SIR handoff. See the normative guardrail document and the 2026-12-29 R01.3.3b.2 addendum in the work-unit ledger for the exact boundary and next task.
