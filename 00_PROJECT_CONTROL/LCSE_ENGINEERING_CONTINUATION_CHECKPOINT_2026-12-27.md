@@ -401,3 +401,37 @@ The role validator is still a validator, not a relation-root builder. It does no
 ### Exact next task
 
 Proceed to R01.3.3b. Audit and reuse the existing ProofCertificateV2 node model, RuleStore snapshot, EcologicalRelationProofArtifact builder, ProofTargetContract signer, proof-reference attestations and ProofReplayInputBundle. Build one canonical DAG with proof-reference leaves, obligation nodes and one relation root; compute every output digest and rule protocol digest from canonical node content; bind the root to the exact scope/evidence/rule/parameter snapshots and relation artifact. Do not introduce a second certificate engine, artifact store or worker. The resulting bundle must be independently replayable in R01.3.4.
+
+
+## 2026-12-28 JST continuation checkpoint — R01.3.3b.1 (canonical DAG assembler)
+
+### Live-tested code state
+
+- Active branch: `research/r01-proof-certificate-v2-recovery-2026-12-27`.
+- Tested code HEAD: `c188168fb790672c7e31eba72e76c961433b22553c96888805889a4d0c363cc5`.
+- CI [52314144219](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52314144219) SUCCESS, all five jobs:
+  - Python 3.11/3.12/3.13: 1014 passed, 7 skipped each.
+  - PostgreSQL 16: 83 passed.
+  - Alpha Compose: passed.
+
+### Implemented subunit
+
+The existing `ecological_relation_replay.py` now owns `build_ecological_relation_root_certificate_v2`, which assembles the existing proof-reference nodes, obligation nodes and relation-root node into one `ProofCertificateV2`. It checks participant identity and P_ID source bindings, scope/rule snapshot digests, direct proof-ref coverage, obligation-to-proof inputs, root-to-obligation inputs, RuleStore active published record/receipt linkage, node budgets and final certificate validity, and computes the RuleProtocol digest. The bounded two-participant/two-obligation relation-root fixture now uses this assembler.
+
+The assembler is not the complete production R01 graph builder. It does not create the twelve canonical obligation nodes, resolve/evaluate RuleProtocol expressions, authenticate source attestations, seal the final schema/7 artifact or sign the final target contract. The existing V6 worker remains the authority for source-attestation verification and independent replay.
+
+### Next exact engineering checkpoint
+
+1. R01.3.3b.2 — build the full twelve-obligation schema/7 relation-root graph using the existing role/subject validator, source attestation schema/4, schema/3 denial-subject mapping, ProofCertificateV2, RuleStore/RuleProtocol and existing artifact/target-contract owners. Compute all node output digests from canonical content. Do not create a parallel checker, store or attestation path.
+2. R01.3.4 — construct the exact ProofReplayInputBundle and obtain PASS through the existing isolated V6 worker. Record the exact bundle digest and worker receipt.
+3. R01.3.5 — verify PostgreSQL persistence, coordinator, admission SATISFIED, authorized SIR handoff, invalidation and adversarial cases.
+4. Only after R01 is independently accepted, proceed R02–R11 one by one, then total acceptance of all thirteen relations, formal ODC-05 closure, and only then SCO.
+
+### Durable status boundary
+
+- R01.1: bounded source-task target-denial replay accepted.
+- R01.2: schema/5 typed artifact/twelve-obligation shape and coverage accepted.
+- R01.3.2a/b/c/d2 and R01.3.3a: existing bounded contracts/role validation remain implemented and CI-green; do not redo them.
+- R01.3.3b.1: canonical graph assembler implemented and CI-green, bounded two-obligation fixture only.
+- R01.3.3b.2, R01.3.4, R01.3.5: OPEN.
+- R01 remains PARTIAL and public availability remains `DECLARED_NOT_FORMALIZED`; ODC-05 remains OPEN; SCO has not started.

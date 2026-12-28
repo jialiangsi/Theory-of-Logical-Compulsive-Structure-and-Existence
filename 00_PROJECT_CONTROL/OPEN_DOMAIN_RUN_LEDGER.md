@@ -160,3 +160,14 @@ The reference `FiniteRuleCertificateChecker` consumes the certificate store arti
 - R01.3.3a now validates all twelve canonical R01 obligation kinds against explicit proof-reference semantic roles and exact subjects. It rejects generic role fallback and requires obligation proof-ref coverage to equal the canonical required-proof-ref set. Element denial subjects remain sourced from the explicit schema/3 mapping; target denial subjects are checked against the environment binding.
 - This is a validation subunit only. No production relation-root graph or positive V6 relation-root replay is claimed.
 - Next: R01.3.3b canonical DAG builder, reusing ProofCertificateV2, RuleStore, existing artifact builder, ProofTargetContract and source attestation infrastructure.
+
+
+## 2026-12-28 JST execution event — R01.3.3b.1 canonical DAG assembler
+
+- Tested code HEAD: `c188168fb790672c7e31eba72e76c961433b22553c96888805889a4d0c363cc5`; CI [52314144219](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52314144219) completed SUCCESS.
+- Python 3.11/3.12/3.13 each 1014 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose passed.
+- Added `build_ecological_relation_root_certificate_v2` in the existing ecological relation replay owner. It assembles the existing proof-reference leaves, obligation nodes and relation root into a validated ProofCertificateV2; checks exact identity/proof-ref/obligation/root graph coverage, RuleStore active published record/receipt linkage, and computes RuleProtocol digest.
+- Refactored the existing bounded two-participant relation-root fixture to use the canonical assembler; the test also asserts the canonical relation proof ref is not shadowed by a source proof ref.
+- Boundary: R01.3.3b.1 is implemented and CI-green only for graph assembly. It does not create all twelve R01 nodes, evaluate the RuleProtocol expressions, mint attestations, seal schema/7 artifact or sign the final target contract. No full schema/7 relation-root V6 PASS is claimed.
+- Next exact task: R01.3.3b.2 complete production builder, then R01.3.4 exact-bundle isolated V6 replay, then R01.3.5 PostgreSQL/admission/SIR and adversarial closeout.
+- R01 remains PARTIAL / `DECLARED_NOT_FORMALIZED`; R02–R11 remain gated; global #5/#6 retain bounded formalization; ODC-05 is not closed; SCO has not started.

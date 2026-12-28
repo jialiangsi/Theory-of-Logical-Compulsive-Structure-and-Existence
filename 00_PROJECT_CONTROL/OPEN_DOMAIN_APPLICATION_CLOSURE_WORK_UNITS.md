@@ -1028,7 +1028,8 @@ The schema/7 helper currently uses a generic relation-obligation role fallback f
 | Subunit | State | Boundary |
 |---|---|---|
 | R01.3.3a | IMPLEMENTED / CI GREEN | The existing schema/7 validator maps all twelve canonical R01 obligation kinds to allowed semantic roles and exact subjects; generic fallback is rejected. |
-| R01.3.3b | OPEN | Build the canonical relation-root DAG from existing ProofCertificateV2 proof-reference leaves, obligation nodes and root node; compute canonical output digests and RuleProtocol digest; bind artifact and signed target contract. |
+| R01.3.3b.1 | IMPLEMENTED / CI GREEN | Canonical ProofCertificateV2 relation-root DAG assembler: exact participant identity, proof-ref/obligation/root edge closure, RuleStore published-record/receipt linkage, node budgets and RuleProtocol digest. Bounded two-obligation fixture only. |
+| R01.3.3b.2 | OPEN | Full production schema/7 builder for all twelve R01 obligations, using typed source proof refs/attestations, trusted RuleStore expressions, relation artifact sealing and signed target-contract binding. |
 | R01.3.4 | OPEN | Independently replay the exact relation-root bundle through the existing isolated V6 worker and obtain PASS. |
 | R01.3.5 | OPEN | PostgreSQL persistence, admission and SIR handoff plus adversarial/invalidation acceptance matrix. |
 
@@ -1047,3 +1048,36 @@ The schema/7 role validator uses the existing obligation_bindings and required_p
 - PARTICIPANT_P_ID_VALID → identity receipt refs are separately checked against exact participant identity bindings.
 
 The validator does not create source proofs or the root certificate. R01.3.3b remains a separate, explicitly open builder task.
+
+
+## R01.3.3b.1 — canonical relation-root DAG assembler (2026-12-28 JST)
+
+**State: IMPLEMENTED / CI GREEN / BOUNDED SUBUNIT ONLY.** This does not close R01.3.3b, R01, or ODC-05.
+
+### Canonical owner and behavior
+
+- Owner: `src/lcse_nextgen/ecological_relation_replay.py`, function `build_ecological_relation_root_certificate_v2`.
+- The function assembles one `ProofCertificateV2` from the existing typed proof-reference leaves, obligation nodes and one relation root. It is a graph assembler; it does not create a second proof model.
+- It checks the exact participant identity bindings against the P_ID_RECEIPT proof-reference bindings; scope basis, RuleStore snapshot and root assignment digests; one-to-one direct proof-reference binding/node coverage; exact required-proof-ref coverage across obligations; obligation node rule/version/digest/effect/output bindings and exact proof-reference inputs; exact root inputs over the obligation nodes; canonical slot/node ordering; active published RuleStore record and PUBLISH receipt digest linkage; duplicate/node-budget constraints; and final `ProofCertificateV2.validate()`.
+- It computes the certificate's `rule_protocol_digest_v2` from the assembled canonical node sequence.
+- Source-attestation signature/closure verification and finite-rule expression replay remain the responsibility of the existing independent V6 worker. The assembler does not mint source attestations, resolve or execute rule expressions, seal the final relation artifact, or sign the final ProofTargetContract.
+
+### Test and verification
+
+The existing bounded two-participant relation-root fixture now calls the canonical assembler rather than manually instantiating the final `ProofCertificateV2`. It asserts the requested relation proof ref is preserved. This fixture has two obligation nodes; it is not the complete twelve-obligation schema/7 R01 root.
+
+Tested code HEAD: `c188168fb790672c7e31eba72e76c961433b22553c96888805889a4d0c363cc5`.
+CI [52314144219](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52314144219) SUCCESS:
+- Python 3.11: 1014 passed, 7 skipped.
+- Python 3.12: 1014 passed, 7 skipped.
+- Python 3.13: 1014 passed, 7 skipped.
+- PostgreSQL 16: 83 passed.
+- Alpha Compose: passed.
+
+### Exact remaining work
+
+- **R01.3.3b.2 OPEN:** construct all twelve canonical R01 obligation nodes from explicit schema/7 role/subject bindings and trusted published RuleStore/RuleProtocol expressions; derive each obligation binding and output digest; construct the root from the complete obligation set; seal the schema/7 artifact and bind it to the signed target contract and frozen scope/evidence/rule/parameter snapshots. Keep source-attestation and rule-expression verification in the existing V6 worker.
+- **R01.3.4 OPEN:** replay the exact complete schema/7 relation-root bundle through the existing isolated V6 worker and obtain PASS on the exact bundle digest.
+- **R01.3.5 OPEN:** PostgreSQL durable artifact → coordinator → admission SATISFIED → authorized SIR handoff, plus the complete adversarial/invalidation matrix.
+
+Do not repeat R01.3.2a/b/c/d2, R01.3.3a, or the already implemented V6 worker/ProofCertificateV2/RuleStore/attestation/hydration infrastructure. R01 remains PARTIAL and publicly `DECLARED_NOT_FORMALIZED`; ODC-05 remains OPEN; SCO has not formally started.

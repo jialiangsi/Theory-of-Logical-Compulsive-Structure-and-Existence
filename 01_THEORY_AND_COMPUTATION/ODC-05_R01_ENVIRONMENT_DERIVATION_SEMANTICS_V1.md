@@ -320,3 +320,14 @@ R_SN element denial subjects remain anchored by the explicit schema/3 proof-ref-
 Verification: CI [52169257495](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52169257495) SUCCESS — Python 3.11/3.12/3.13 each 1014 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose 83 passed.
 
 Acceptance boundary: R01.3.3a is implemented and CI-green, but the canonical relation-root DAG is not yet built. R01.3.3b must assemble the proof-reference leaves, obligation nodes and root node using the existing ProofCertificateV2 and RuleStore; R01.3.4 must independently replay that bundle through the existing V6 worker. R01 and ODC-05 remain open.
+
+
+## R01.3.3b.1 — canonical relation-root DAG assembler (2026-12-28 JST)
+
+The existing relation replay owner now exposes `build_ecological_relation_root_certificate_v2`. It assembles the already typed proof-reference leaves, obligation nodes and root node into one `ProofCertificateV2`. It validates exact participant identity/P_ID source bindings, frozen scope and RuleStore snapshot digests, direct proof-reference coverage, obligation-to-proof-node inputs, root-to-obligation inputs, RuleStore active published record/PUBLISH receipt digest linkage, canonical node/slot ordering, duplicate and node-budget limits, and final certificate validity. The RuleProtocol digest is computed from the assembled node sequence.
+
+The existing two-participant relation-root fixture now exercises this assembler and verifies that the requested relation proof ref is preserved rather than shadowed by a source proof ref. This is a bounded two-obligation fixture, not the complete twelve-obligation schema/7 R01 graph.
+
+Verification: CI [52314144219](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52314144219) SUCCESS — Python 3.11/3.12/3.13 each 1014 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose passed.
+
+Acceptance boundary: R01.3.3b.1 is IMPLEMENTED / CI GREEN as a graph-assembly primitive only. It does not create all twelve canonical R01 obligation nodes, resolve/evaluate trusted RuleProtocol expressions, authenticate source attestations, seal the final schema/7 artifact or sign the final target contract. Those checks remain with the existing V6 worker and current artifact/target-contract owners. R01.3.3b.2 remains OPEN for complete production graph construction; R01.3.4 remains OPEN for a positive full schema/7 relation-root V6 replay; R01.3.5 remains OPEN for PostgreSQL/admission/SIR and adversarial acceptance. R01 and ODC-05 remain open.
