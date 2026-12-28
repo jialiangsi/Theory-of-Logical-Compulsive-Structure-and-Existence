@@ -338,3 +338,18 @@ The thirteen source relation forms and the separate logical-absolute-domain boun
 At tested HEAD `b090a68f33e9cf27864c168423c35f4fa1120460db4c1359fcab7cfba2c85d06`, CI [52317062819](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52317062819) SUCCESS: Python 3.11/3.12/3.13 each 1015 passed, 7 skipped; PostgreSQL 16 83 passed; Alpha Compose passed.
 
 R01 remains PARTIAL: R01.3.3b.1 bounded canonical DAG assembly is implemented/CI-green; R01.3.3b.2 full twelve-obligation schema/7 builder, R01.3.4 complete relation-root V6 replay, and R01.3.5 PostgreSQL/admission/SIR plus adversarial acceptance remain open. ODC-05 is not closed and SCO has not started.
+
+
+---
+
+## NORMATIVE PROCESS CORRECTION — 2026-12-29
+
+This historical V0.1 semantic draft remains the relation-specific source contract baseline. Its older process recommendations must be read subject to the newer normative project-control document:
+
+- `00_PROJECT_CONTROL/ODC_05_ENGINEERING_GUARDRAILS_AND_EXECUTION_PLAN_V1.md`
+
+**Hard boundary:** exactly thirteen same-rank ecological relation semantics are formalized as members of one unified bottom meta-logic. They are not thirteen independent middleware engines. Global #5/#6 reuse their existing bounded formalizations. The eleven remaining forms map to ODC-05 R01–R11. The independent-rank `LOGICAL_ABSOLUTE_DOMAIN` (#14) is a reserved logical placeholder, not a same-rank relation and not runtime authority by itself.
+
+A relation judgment is plural, scoped and dynamic. Multiple relations may coexist between participants; a relation may change or disappear as structures evolve. Relation evaluation is on-demand, only when the current structural operation's target, semantics or dependencies require it. Never scan all thirteen relations for every operation and never require one unique relation label.
+
+Per-relation acceptance must use the shared formalization checklist and immediate-freeze rule in the guardrail plan. Once accepted, do not reimplement or reopen absent a demonstrated defect or versioned semantic change. The aggregate thirteen-relation gate verifies registry, shared-kernel compatibility and composition only; it does not repeat individual acceptance.
