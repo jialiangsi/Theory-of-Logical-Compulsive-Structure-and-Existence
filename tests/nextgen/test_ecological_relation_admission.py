@@ -468,9 +468,26 @@ def test_admission_gate_accepts_v4_artifact_shape_but_keeps_unformalized_relatio
     decision = gate.evaluate(scope, SimpleNamespace(plan_id="proof-revalidation-plan:pending"), now=now)
     assert decision.status == "INCONCLUSIVE"
     assert decision.issues == ("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED",)
-
+    # A semantic PROVEN result cannot bypass the independent public
+    # availability gate. Candidate replay may pass before formalization, but
+    # admission remains INCONCLUSIVE until the relation is released.
     from lcse_nextgen import ecological_relation_admission as admission_module
     from lcse_nextgen.ecological_relation_semantics import EcologicalRelationSemanticStatus
+    monkeypatch.setattr(
+        admission_module, "verify_ecological_relation_semantics",
+        lambda **_kwargs: SimpleNamespace(
+            status=EcologicalRelationSemanticStatus.PROVEN,
+            proof_digest="f" * 64,
+        ),
+    )
+    still_closed = gate.evaluate(
+        scope, SimpleNamespace(plan_id="proof-revalidation-plan:pending"), now=now,
+    )
+    assert still_closed.status == "INCONCLUSIVE"
+    assert still_closed.issues == (
+        "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED",
+    )
+
     from lcse_nextgen.relation_semantics import EcologicalRelationAvailability
     monkeypatch.setattr(
         admission_module, "ecological_relation_availability",
