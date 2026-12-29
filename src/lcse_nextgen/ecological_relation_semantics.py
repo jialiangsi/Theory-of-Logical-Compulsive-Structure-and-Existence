@@ -2511,7 +2511,9 @@ def _environment_derivation_semantics(
             item.proof_ref: item
             for item in getattr(durable, "denial_witness_bindings", ())
         }
-        denial_equivalent = len(durable_denials) == len(transition_refs)
+        durable_mismatches = []
+        if len(durable_denials) != len(transition_refs):
+            durable_mismatches.append("DENIAL_BINDING_CARDINALITY")
         for proof_ref in transition_refs:
             attestation = expected_denials.get(proof_ref)
             durable_item = durable_denials.get(proof_ref)
@@ -2529,33 +2531,36 @@ def _environment_derivation_semantics(
             witness_digest = assignment.get("environment_denial_witness_digest") if isinstance(
                 assignment, Mapping
             ) else None
-            if (
-                durable_item is None
-                or witness_digest != digest(dict(durable_item.witness_body))
-            ):
-                denial_equivalent = False
-                break
-        if (
-            durable is None
-            or durable.validate(
+            if durable_item is None:
+                durable_mismatches.append("DENIAL_BINDING_MISSING:" + proof_ref)
+            elif witness_digest != digest(dict(durable_item.witness_body)):
+                durable_mismatches.append("DENIAL_WITNESS_DIGEST:" + proof_ref)
+        if durable is None:
+            durable_mismatches.append("ARTIFACT_BINDING_MISSING")
+        else:
+            if durable.validate(
                 participant_refs=tuple(constraint.participant_refs),
                 required_proof_refs=tuple(constraint.required_proof_refs),
+            ):
+                durable_mismatches.append("ARTIFACT_BINDING_VALIDATION")
+            checks = (
+                ("SOURCE_REF", durable.source_ref == source_ref),
+                ("TARGET_REFS", durable.target_refs == targets),
+                ("PARAMETER_BOUNDARY", dict(durable.parameter_boundary_body) == boundary.body()),
+                ("BASELINE_PARENT_PROOF_REF", durable.baseline_parent_proof_ref == source_core_refs[0]),
+                ("BASELINE_SOURCE_PROOF_REF", durable.baseline_source_proof_ref == baseline_proof_ref),
+                ("BASELINE_SOURCE_RECEIPT_REF", durable.baseline_source_receipt_ref == getattr(baseline_receipt, "receipt_ref", "")),
+                ("BASELINE_SOURCE_CONTRACT_REF", durable.baseline_source_contract_ref == getattr(baseline_receipt, "identity_contract_ref", "")),
+                ("BASELINE_SOURCE_SCOPE_DIGEST", durable.baseline_source_scope_digest == getattr(baseline_receipt, "scope_digest", "")),
+                ("BASELINE_SOURCE_CERTIFICATE_DIGEST", durable.baseline_source_certificate_digest == getattr(baseline_receipt, "certificate_digest", "")),
+                ("BASELINE_CANDIDATE_LANGUAGE_DIGEST", durable.baseline_candidate_language_digest == getattr(baseline_receipt, "candidate_language_digest", "")),
+                ("BASELINE_SOURCE_PROJECTION_DIGEST", durable.baseline_source_projection_digest == _projection_digest(baseline_projection)),
+                ("EXPANDED_SOURCE_PROJECTION_DIGEST", durable.expanded_source_projection_digest == _projection_digest(expanded_source_projection)),
+                ("TARGET_PROJECTION_DIGESTS", durable.target_projection_digests == expected_target_digests),
             )
-            or durable.source_ref != source_ref
-            or durable.target_refs != targets
-            or dict(durable.parameter_boundary_body) != boundary.body()
-            or durable.baseline_parent_proof_ref != source_core_refs[0]
-            or durable.baseline_source_proof_ref != baseline_proof_ref
-            or durable.baseline_source_receipt_ref != getattr(baseline_receipt, "receipt_ref", "")
-            or durable.baseline_source_contract_ref != getattr(baseline_receipt, "identity_contract_ref", "")
-            or durable.baseline_source_scope_digest != getattr(baseline_receipt, "scope_digest", "")
-            or durable.baseline_source_certificate_digest != getattr(baseline_receipt, "certificate_digest", "")
-            or durable.baseline_candidate_language_digest != getattr(baseline_receipt, "candidate_language_digest", "")
-            or durable.baseline_source_projection_digest != _projection_digest(baseline_projection)
-            or durable.expanded_source_projection_digest != _projection_digest(expanded_source_projection)
-            or durable.target_projection_digests != expected_target_digests
-            or not denial_equivalent
-        ):
+            durable_mismatches.extend(name for name, passed in checks if not passed)
+        if durable_mismatches:
+            extensions["durable_binding_mismatches"] = tuple(durable_mismatches)
             return result(
                 EcologicalRelationSemanticStatus.REJECTED,
                 "ECOLOGICAL_ENVIRONMENT_DURABLE_ARTIFACT_SEMANTIC_BINDING_MISMATCH",
