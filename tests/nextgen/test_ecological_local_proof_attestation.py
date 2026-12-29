@@ -909,7 +909,11 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
             item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
         ),
     ))
-    assert all(item.validate() == () for item in attestations)
+    invalid_attestations = tuple(
+        (item.binding.proof_ref, item.parent_proof_ref, item.validate())
+        for item in attestations if item.validate()
+    )
+    assert not invalid_attestations, invalid_attestations
 
     profile = object.__new__(HMACReferenceTrustProfile)
     profile.ecological_rule_profiles = {
@@ -3894,12 +3898,16 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             source_replay_bundle_digest=source_bundle.bundle_digest,
         )
 
-    attestation_a = bind_test_receipt_to_source_bundle(attestation_a)
-    attestation_b = bind_test_receipt_to_source_bundle(attestation_b)
-    attestation_c = bind_test_receipt_to_source_bundle(attestation_c)
+    local_source_attestations = {
+        letter: bind_test_receipt_to_source_bundle(attestation)
+        for letter, attestation in local_source_attestations.items()
+    }
+    attestation_a = local_source_attestations["A"]
+    attestation_b = local_source_attestations["B"]
+    attestation_c = local_source_attestations["C"]
     attestations = tuple(sorted((
         *p_id_attestations, baseline_attestation,
-        attestation_a, attestation_b, attestation_c,
+        *local_source_attestations.values(),
     ), key=lambda item: (
         item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
     )))
