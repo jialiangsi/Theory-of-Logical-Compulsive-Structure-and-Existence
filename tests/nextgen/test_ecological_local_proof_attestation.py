@@ -2215,7 +2215,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     baseline_receipt = baseline_record.receipt
     baseline_evidence_refs = tuple(baseline_record.certificate_payload["evidence_refs"])
     source_c = _build_local_source(
-        scope, "proof:two-p-id-source:C", (), (), local_authority, NOW,
+        baseline_scope, "proof:two-p-id-source:C", (), (), local_authority, NOW,
         rule_digests=source_rule_digests,
         claim_ref=scope.claim_ref,
         evidence_refs=(source_proof_evidence_refs["C"],),
@@ -2226,7 +2226,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         rule_digest=local_reference_digest, rule_ref=local_reference_rule,
     )
     source_b = _build_local_source(
-        scope, "proof:two-p-id-source:B",
+        baseline_scope, "proof:two-p-id-source:B",
         (source_c["proof"].proof_ref,), (binding_c,), local_authority, NOW,
         rule_digests=source_rule_digests,
         claim_ref=scope.claim_ref,
