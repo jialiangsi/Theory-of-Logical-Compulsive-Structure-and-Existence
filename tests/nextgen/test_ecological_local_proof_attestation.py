@@ -5743,6 +5743,36 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         integrated_obligation_specs = tuple(sorted(
             integrated_obligation_specs, key=lambda item: item.node_ref,
         ))
+        integrated_witness_roles = {
+            "PARTICIPANT_IDENTITY_INDEPENDENCE": "R01_PARTICIPANT_IDENTITY_INDEPENDENCE",
+            "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": "R01_RSN_ELEMENT_ESTABLISHMENT",
+            "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": "R01_RSN_ELEMENT_ESTABLISHMENT",
+            "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": "R01_RSN_ELEMENT_DENIAL_COLLAPSE",
+            "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": "R01_RSN_ELEMENT_NON_SUBSTITUTION",
+            "SOURCE_CORE_PRESERVED": "R01_SOURCE_CORE_PRESERVATION",
+            "SOURCE_NON_ALIENATION": "R01_SOURCE_NON_ALIENATION",
+            "TARGETS_INDEPENDENT": "R01_TARGET_IDENTITY_INDEPENDENCE",
+        }
+        integrated_manifest_pairs = {
+            (entry.obligation_kind, entry.subject_ref)
+            for entry in integrated_manifest.entries
+        }
+        integrated_binding_by_ref = {
+            item.proof_ref: item for item in integrated_reference_bindings
+        }
+        for spec in integrated_obligation_specs:
+            if not spec.witness_source_proof_ref:
+                continue
+            witness_binding = integrated_binding_by_ref[spec.witness_source_proof_ref]
+            assert witness_binding.semantic_role == integrated_witness_roles[spec.obligation_kind], (
+                spec.obligation_kind, witness_binding.semantic_role,
+            )
+            assert (
+                spec.obligation_kind, witness_binding.subject_ref
+            ) in integrated_manifest_pairs, (
+                spec.obligation_kind, witness_binding.semantic_role,
+                witness_binding.subject_ref, spec.witness_source_proof_ref,
+            )
         schema8_root_build = build_ecological_relation_root_certificate_from_published_rules_v3(
             proof_ref="proof:relation:two-pid:r01:schema8-integrated-a10-3",
             relation_ref=relation_constraint.relation_ref,
