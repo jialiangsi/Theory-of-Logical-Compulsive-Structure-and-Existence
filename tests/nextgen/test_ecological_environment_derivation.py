@@ -1858,6 +1858,7 @@ def _build_evidence_backed_r01_v2_element(args, support):
 
 
 def test_r01_v2_element_contract_uses_real_participant_projections_and_denial_certificate():
+    from lcse_nextgen.ecological_relation_semantics import _projection_digest
     from lcse_nextgen.relation_semantics import (
         EcologicalRelationProofInputs,
         EcologicalRelationPreconditionStatus,
