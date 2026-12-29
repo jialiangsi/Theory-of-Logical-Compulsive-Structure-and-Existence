@@ -20,6 +20,7 @@ from lcse_nextgen.proof_certificate_v2 import (
     ProofCertificateNodeV2, ProofCertificateV2, rule_protocol_digest_v2,
     build_p_id_counterfactual_denial_certificate_v2,
 )
+from lcse_nextgen.ps_identity import PIdIdentityProofNodeVerifier
 from lcse_nextgen.proof_revalidation import (
     Ed25519ProofRevalidationSigner, Ed25519ProofRevalidationVerifier,
     ProofRevalidationStatus, build_proof_revalidation_plan,
@@ -5954,7 +5955,6 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             ecological_counterfactual_frames=(target_denial_frame,),
         )
         assert target_denial_bundle.validate() == ()
-        from lcse_nextgen.ps_identity import PIdIdentityProofNodeVerifier
         target_denial_identity_proof_ref = target_denial_node.output_structure[
             "assignment"
         ]["source_identity_proof_ref"]
