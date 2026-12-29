@@ -398,7 +398,7 @@ The manifest is not a substitute for source attestation: local proof refs must s
 
 ## 18. 2026-12-29 schema/8 prototype recovery — no code retained
 
-The first schema/8 prototype was not production-valid. CI run 52415848132 (run 4460) failed with 22 Python failures. Root causes were: (a) the existing _environment_derivation_semantics fixture was changed to pass unsupported arguments; (b) a V1 relation-element input was passed into a V2-only artifact/root path; and (c) the schema/8 root expression was not identical to the expression enforced by the canonical root-node builder. The prototype was removed in recovery commit 51d789fee3b51b63a305ae9604a0def1490576942c641a9ec542647c8c823a57, restoring six affected code/test files to the coherent schema/7 baseline. The ODC-05 finite-scope plan and the schema/8 manifest design in section 17 remain authoritative; no schema/8 implementation is currently present.
+The first schema/8 prototype was not production-valid. CI run 52415848132 (run 4460) failed with 22 Python failures. Root causes were: (a) the existing _environment_derivation_semantics fixture was changed to pass unsupported arguments; (b) a V1 relation-element input was passed into a V2-only artifact/root path; and (c) the schema/8 root expression was not identical to the expression enforced by the canonical root-node builder. The prototype was removed in recovery commit 51d789fee3b51b63a305ae9604a0def1490576942c641a9ec542647c8c823a57, restoring six affected code/test files to the coherent schema/7 baseline. The ODC-05 finite-scope plan and schema/8 manifest design in section 17 remained authoritative. This records only the rollback of that first failed prototype; the later schema/8 structural implementation is recorded in sections 22–23 and the live unit registry.
 
 Before retrying, use the exact expected witness payloads assembled in the existing _environment_derivation_semantics function as the single semantic source of truth. The manifest builder must not invent alternate fact shapes. Build the witness manifest using actual independently computed participant projections, verified P_id receipts and the V2 R(S_n) element contract. Test each layer in its existing owning module. The root expression must be updated and validated in lockstep with the existing root-node builder and trusted published finite-rule/3 expression, never as a test-only alternate. Keep schema/7 regression behavior unchanged. A green CI on schema/7 is only the restored baseline, not R01 acceptance.
 
@@ -455,3 +455,34 @@ A regression fix also corrected the canonical participant identity evidence tupl
 **R01 remains PARTIAL / public availability DECLARED_NOT_FORMALIZED.** This checkpoint does not claim that the actual A10-3 denial proof is integrated into the schema/8 artifact. The 13 local R01 role/subject refs are not all source-attested; the same-artifact schema/8 semantic recomputation, full-root V6 PASS, PostgreSQL artifact digest readback, coordinator PROVEN, admission SATISFIED, authorized SIR handoff and frozen adversarial matrix remain open.
 
 **Next exact unit:** join the actual V2 candidate element, its real A10-3 denial source attestation, the actual environment-derivation binding and the existing schema/8 manifest/root path under one frozen tenant/scope/evidence/rule frame. Run the full semantic evaluator against that exact artifact. Then close all 13 local role/subject source refs (or prove exact valid reuse), run full-root V6, same-artifact PostgreSQL readback, coordinator/admission/SIR and the frozen invalidation matrix. Do not rebuild the existing schema/8 manifest/root assembler or create a parallel proof path.
+
+
+## 23. 2026-12-29 R01 role/subject source-proof V6 checkpoint
+
+**Verified checkpoint:** branch `research/r01-current-recovery-2026-12-29`; code/test HEAD `20960fbe4627f53c1c3082811b212761cafacb549cc5c4e3b96ad9a1f90e877c`; repository API `pushed_at=2026-12-29T08:02:27Z`. CI [52477887928](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52477887928) SUCCESS, 5/5 jobs: Python 3.11/3.12/3.13 each 1028 passed, 7 skipped, 1 warning; PostgreSQL 16 tenant/RLS/store integration 84 passed; Alpha Compose/API acceptance succeeded.
+
+**Closed subgate — seven distinct role/subject source proofs now pass the existing V6 worker.** The existing local proof fixture now constructs and replays these seven actual source-task proofs, each with its role and subject bound into the published finite-rule output, proof certificate, source target contract and local attestation:
+
+- `proof:two-p-id-source:A` — `R01_SOURCE_CORE_PRESERVATION`, subject `object:a`;
+- `proof:two-p-id-source:B` — `R01_SOURCE_NON_ALIENATION`, subject `object:a`;
+- `proof:two-p-id-source:C` — `R01_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING`, the frozen scope/evidence/rule/parameter frame;
+- `proof:two-p-id-source:D` and `proof:two-p-id-source:E` — participant identity independence, subjects `object:a` and `object:b`;
+- `proof:two-p-id-source:F` and `proof:two-p-id-source:G` — target identity independence, subjects `object:a` and `object:b`.
+
+Each PASS receipt is bound to the exact source V6 bundle digest. The A→B→C local source DAG is retained as a nested dependency chain. D–G are independent role proofs and are not falsely inserted into the legacy schema/4 root artifact. The V4 root-closure fixture now validates only the direct proof refs actually declared by that artifact plus its nested A/B/C dependencies; D–G are separately replayed and attested for the later schema/8 integration. The source-root finite-rule expressions now reproduce the role/subject assignment fields instead of silently omitting them.
+
+The independently replayed A10-3 participant P_id denial proof remains a separate additional source proof. The two participant P_id receipt attestations are real and remain distinct from the 13 local R01 role/subject refs.
+
+**Exact remaining gap — five of the thirteen local R01 proof refs are still not independently replayed or source-attested:**
+
+1. `proof:rsn:element:derived:delegated-agency` — R(S_n) element establishment;
+2. `proof:rsn:element:minimal:delegated-agency` — A10-3 element-denial/minimality collapse;
+3. `proof:rsn:element:non-substitutable:delegated-agency` — non-substitution;
+4. `proof:environment-parameter:v6-element-replay` — environment parameter boundary anchor;
+5. `proof:environment-target-denial:v6-element-replay` — derived-target P_id denial.
+
+The integrated schema/8 semantic fixture now passes the seven V6 source-proof refs and the separate participant-denial proof into its `verified_proof_refs` set. It confirms exactly these five refs remain missing and returns `INCONCLUSIVE / ECOLOGICAL_ENVIRONMENT_REQUIRED_PROOF_NOT_REPLAYED`. This is an intentionally truthful partial result, not semantic acceptance. The five refs must be backed by actual typed evidence, independently replayed source certificates, signed source-task receipts and role/subject-bound attestations; do not fill them with synthetic local-role placeholders or count a witness digest as a proof.
+
+**Next single unit — R01.3.5: close the five remaining source proofs.** Reuse the existing `ProofCertificateV2`, finite-rule/3, V6 worker, proof-reference attestation provider, schema/8 artifact and semantic verifier. Build each proof from its own typed semantic fact and actual evidence/counterfactual frame; bind the environment parameter proof to the exact baseline→expanded boundary and the derived-target denial proof to the exact target denial witness. Then require all 13 unique local role/subject refs to have source-attested V6 PASS and rerun the full semantic evaluator on the same schema/8 artifact. Do not create a parallel rule engine, proof worker, source resolver, or test harness.
+
+**R01 remains PARTIAL / public availability DECLARED_NOT_FORMALIZED.** Full-root V6 PASS on the same schema/8 artifact, PostgreSQL write/readback digest parity, coordinator PROVEN, admission SATISFIED, authorized SIR handoff and the frozen adversarial matrix remain open. Do not start R02 or close R01 until those gates pass and the relation is immediately frozen.
