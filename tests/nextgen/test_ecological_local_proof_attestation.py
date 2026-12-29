@@ -6360,7 +6360,6 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                         "rule_ref": source_binding.rule_ref,
                         "rule_version": source_binding.rule_version,
                         "rule_digest": source_binding.rule_digest,
-                        "expected_effect": source_binding.expected_effect,
                         "source_root_output_digest": source_binding.source_root_output_digest,
                     }
                     if source_binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
