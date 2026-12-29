@@ -1750,6 +1750,10 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     rule_authority_key = b"two-pid-v6-rule-authority-key-at-least-32-bytes"
     rule_authority_id = "authority:two-pid-v6-rule-publication"
     rule_authority = HMACRuleAuthorityVerifier(rule_authority_key, rule_authority_id)
+    extra_source_root_rule_refs = (
+        tuple("rule:source-proof:root:" + letter for letter in "DEFG")
+        if include_environment_parameter_binding else ()
+    )
     rule_refs = (
         "rule:lcse.ecological.proof_reference.p_id",
         "rule:lcse.ecological.proof_reference.local",
@@ -1760,6 +1764,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         "rule:source-proof:root:A",
         "rule:source-proof:root:B",
         "rule:source-proof:root:C",
+        *extra_source_root_rule_refs,
     )
     r01_obligation_kinds = tuple(sorted(
         ecological_relation_proof_obligation_kinds(
@@ -1814,6 +1819,32 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             "input_effects": (),
         },
     }
+    if include_environment_parameter_binding:
+        source_root_specs["A"].update({
+            "semantic_role": "R01_SOURCE_CORE_PRESERVATION",
+            "subject_ref": "object:a",
+        })
+        source_root_specs["B"].update({
+            "semantic_role": "R01_SOURCE_NON_ALIENATION",
+            "subject_ref": "object:a",
+        })
+        source_root_specs["C"].update({
+            "semantic_role": "R01_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING",
+            "subject_ref": scope.scope_id,
+        })
+        for letter, semantic_role, subject_ref in (
+            ("D", "R01_PARTICIPANT_IDENTITY_INDEPENDENCE", "object:a"),
+            ("E", "R01_PARTICIPANT_IDENTITY_INDEPENDENCE", "object:b"),
+            ("F", "R01_TARGET_IDENTITY_INDEPENDENCE", "object:a"),
+            ("G", "R01_TARGET_IDENTITY_INDEPENDENCE", "object:b"),
+        ):
+            source_root_specs[letter] = {
+                "proof_ref": "proof:two-p-id-source:" + letter,
+                "dependencies": (),
+                "input_effects": (),
+                "semantic_role": semantic_role,
+                "subject_ref": subject_ref,
+            }
 
     # Source-task certificates need evidence that actually supports each
     # root output. Reusing the participant P_id claim evidence here would
@@ -1828,12 +1859,16 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     source_proof_receipts = []
     for letter, spec in source_root_specs.items():
         proof_ref = spec["proof_ref"]
+        output_assignment = {
+            "proof_ref": proof_ref,
+            "dependency_refs_digest": digest(list(spec["dependencies"])),
+        }
+        if spec.get("semantic_role"):
+            output_assignment["semantic_role"] = spec["semantic_role"]
+            output_assignment["subject_ref"] = spec["subject_ref"]
         output = {
             "structure_ref": "structure:" + proof_ref.removeprefix("proof:").replace(":", "-"),
-            "assignment": {
-                "proof_ref": proof_ref,
-                "dependency_refs_digest": digest(list(spec["dependencies"])),
-            },
+            "assignment": output_assignment,
             "effect": "LOCAL_PROOF:PROVEN",
         }
         evidence_ref = "evidence:local-proof-source:" + letter.lower()
