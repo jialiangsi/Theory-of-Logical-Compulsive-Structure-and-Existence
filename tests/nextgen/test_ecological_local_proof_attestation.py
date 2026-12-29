@@ -4690,6 +4690,8 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             if key[0] not in replaced_r01_roles
         }
         r01_role_subject_refs.update({
+            ("R01_SOURCE_CORE_PRESERVATION", participant_ref):
+                baseline_parent_proof_ref,
             ("R01_RSN_ELEMENT_ESTABLISHMENT", element_binding.constraint_ref):
                 element_constraint_proof_ref,
             ("R01_RSN_ELEMENT_DENIAL_COLLAPSE", element_binding.constraint_ref):
