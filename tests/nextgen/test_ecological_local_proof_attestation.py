@@ -1760,7 +1760,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     rule_authority_id = "authority:two-pid-v6-rule-publication"
     rule_authority = HMACRuleAuthorityVerifier(rule_authority_key, rule_authority_id)
     extra_source_root_rule_refs = (
-        tuple("rule:source-proof:root:" + letter for letter in "DEFGHIJK")
+        tuple("rule:source-proof:root:" + letter for letter in "DEFGHIJKLM")
         if include_environment_parameter_binding else ()
     )
     rule_refs = (
@@ -1890,6 +1890,24 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                 "subject_ref": "parameter:environment:delegated-agency",
                 "semantic_fact_kind": "R01_ENVIRONMENT_PARAMETER_BOUNDARY",
                 "semantic_fact_ref": "parameter:environment:delegated-agency",
+            },
+            "L": {
+                "proof_ref": "proof:r01:source-non-alienation:object-a",
+                "dependencies": (),
+                "input_effects": (),
+                "semantic_role": "R01_SOURCE_NON_ALIENATION",
+                "subject_ref": "object:a",
+                "semantic_fact_kind": "R01_SOURCE_NON_ALIENATION",
+                "semantic_fact_ref": "p-id-projection:object:a:baseline-to-expanded",
+            },
+            "M": {
+                "proof_ref": "proof:r01:scope-evidence-rule-parameter-binding",
+                "dependencies": (),
+                "input_effects": (),
+                "semantic_role": "R01_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING",
+                "subject_ref": scope.scope_id,
+                "semantic_fact_kind": "R01_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING",
+                "semantic_fact_ref": scope.scope_id,
             },
         })
 
@@ -2561,7 +2579,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     extra_sources = {}
     extra_bindings = {}
     if include_environment_parameter_binding:
-        for letter in "DEFGHIJK":
+        for letter in "DEFGHIJKLM":
             spec = source_root_specs[letter]
             extra_sources[letter] = _build_local_source(
                 scope, spec["proof_ref"], (), (), local_authority, NOW,
@@ -2754,6 +2772,9 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                 extra_bindings["J"],
             ("R01_ENVIRONMENT_PARAMETER_ANCHOR", "parameter:environment:delegated-agency"):
                 extra_bindings["K"],
+            ("R01_SOURCE_NON_ALIENATION", "object:a"): extra_bindings["L"],
+            ("R01_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING", scope.scope_id):
+                extra_bindings["M"],
         })
     local_bindings = []
     local_refs_by_role_subject = {}
@@ -4161,7 +4182,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     # bundle may be turned into a signed source-task receipt.
     source_worker_decisions = {}
     source_execution_order = (
-        ("K", "J", "I", "H", "G", "F", "E", "D", "C", "B", "A")
+        ("M", "L", "K", "J", "I", "H", "G", "F", "E", "D", "C", "B", "A")
         if include_environment_parameter_binding else ("C", "B", "A")
     )
     for letter in source_execution_order:
@@ -6575,7 +6596,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             for proof_ref, decision in state["source_worker_decisions"].items()
             if decision.status is ProofRevalidationStatus.PASS
         ))
-        assert len(verified_source_proof_refs) == 11
+        assert len(verified_source_proof_refs) == 13
         verified_proof_refs = tuple(sorted({
             *verified_source_proof_refs,
             element_denial_proof_ref,
