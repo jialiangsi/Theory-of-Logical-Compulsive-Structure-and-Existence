@@ -2321,11 +2321,19 @@ class EcologicalRelationProofArtifact:
                     if self.schema_version == "lcse-ecological-relation-proof/3":
                         required_assignment["scope_snapshot_digest"] = self.scope_snapshot_digest
                     if binding.obligation_kind in element_obligation_kinds and element_bindings:
+                        node_input_proof_refs = tuple(sorted(
+                            proof_ref_by_node[input_node_ref]
+                            for input_node_ref in node.input_node_refs
+                            if input_node_ref in proof_ref_by_node
+                        ))
                         required_assignment.update({
                             "obligation_kind": binding.obligation_kind,
                             "relation_constraint_element_refs_digest": digest(list(element_refs)),
                             "relation_constraint_element_bindings_digest": element_bindings_digest,
-                            "required_proof_refs_digest": digest(list(binding.required_proof_refs)),
+                            "required_proof_refs_digest": digest(list(
+                                node_input_proof_refs if self.schema_version == "lcse-ecological-relation-proof/8"
+                                else binding.required_proof_refs
+                            )),
                         })
                         if self.schema_version in {"lcse-ecological-relation-proof/6", "lcse-ecological-relation-proof/7", "lcse-ecological-relation-proof/8"}:
                             required_assignment["relation_constraint_element_bindings_digest"] = self.relation_constraint_element_bindings_digest
@@ -3367,6 +3375,7 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
     seen_node_refs = set()
     seen_kinds = set()
     seen_witness_subjects = set()
+    non_witness_node_counts = {}
     witness_roles = {
         "PARTICIPANT_IDENTITY_INDEPENDENCE": "R01_PARTICIPANT_IDENTITY_INDEPENDENCE",
         "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": "R01_RSN_ELEMENT_ESTABLISHMENT",
@@ -3394,6 +3403,7 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
         else:
             required_role = witness_roles.get(spec.obligation_kind)
             if required_role is None:
+                non_witness_node_counts[spec.obligation_kind] = non_witness_node_counts.get(spec.obligation_kind, 0) + 1
                 if spec.witness_source_proof_ref:
                     raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_UNEXPECTED_WITNESS_SOURCE")
             else:
@@ -3439,6 +3449,11 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
         ))
     if tuple(sorted(seen_kinds)) != tuple(sorted(expected_kinds)):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_CANONICAL_OBLIGATION_SET_INCOMPLETE")
+    if obligation_witness_manifest is not None and any(
+        non_witness_node_counts.get(kind, 0) != 1
+        for kind in set(expected_kinds) - set(witness_roles)
+    ):
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_NON_WITNESS_OBLIGATION_NODE_DUPLICATE")
     obligation_nodes = tuple(sorted(obligation_nodes, key=lambda item: item.node_ref))
 
     obligation_bindings = derive_ecological_proof_obligation_bindings_v2(
