@@ -4412,7 +4412,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         attestation_c, source_revalidation_receipt=forged_c_receipt,
     )
     forged_c_set = tuple(
-        forged_c if item is attestation_c else item for item in attestations
+        forged_c if item is attestation_c else item for item in root_attestations
     )
     assert profile.verify_ecological_artifacts(
         bundle_with_attestations(forged_c_set),
