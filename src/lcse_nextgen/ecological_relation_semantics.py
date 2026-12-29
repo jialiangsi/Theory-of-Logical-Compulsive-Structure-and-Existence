@@ -901,6 +901,9 @@ def _verify_environment_denial_witness(
         source_revalidation_scope = getattr(
             attestation, "source_revalidation_scope", None,
         )
+        source_scope_snapshot = getattr(
+            attestation, "source_scope_snapshot", None,
+        )
         expected_frame_base_scope_digest = getattr(
             source_revalidation_scope, "scope_digest",
             getattr(expanded_scope, "scope_digest", None),
@@ -912,8 +915,8 @@ def _verify_environment_denial_witness(
             or getattr(counterfactual_frame, "base_scope_digest", None)
                 != expected_frame_base_scope_digest
             or (
-                source_revalidation_scope is not None
-                and getattr(source_revalidation_scope, "relation_basis_digest", None)
+                source_scope_snapshot is not None
+                and getattr(source_scope_snapshot, "relation_basis_digest", None)
                     != getattr(expanded_scope, "relation_basis_digest", None)
             )
         ):
