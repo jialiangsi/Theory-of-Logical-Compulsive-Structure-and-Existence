@@ -1825,7 +1825,7 @@ def _build_evidence_backed_r01_v2_element(args, support):
         "schema": "r01-element-denial-frame-pending/1",
         "relation_ref": constraint.relation_ref,
         "constraint_ref": original_element.constraint_ref,
-        "ca_participant_refs": ["object:a"],
+        "ca_participant_refs": [support["denial_witness"].source_ref],
         "participant_projection_digests": list(projection_digests),
     })
     counterfactual_scope_digest = digest({
@@ -1847,7 +1847,6 @@ def _build_evidence_backed_r01_v2_element(args, support):
     # The environment-transition denial (A denies derived target B) is a
     # separate obligation from A10-3 element denial (deny this exact R(S_n)
     # element and independently collapse participant A's P_id identity).
-    element_p_id_denial_proof_ref = "proof:r01:element-p-id-denial:object-a"
     element_p_id_denial_proof_ref = "proof:r01:element-p-id-denial:object-a"
     return EcologicalRelationConstraintElementProofInputV2.create(
         relation_ref=constraint.relation_ref,
@@ -1897,9 +1896,12 @@ def test_r01_v2_element_contract_uses_real_projections_and_separates_denial_obli
         ("object:a", _projection_digest(support["expanded_source_projection"])),
         ("object:b", _projection_digest(support["expanded_target_projection"])),
     )))
-    assert element.counterfactual_scope_digest == support["denial_scope"].scope_digest
-    assert element.counterfactual_evidence_snapshot_digest == (
+    assert element.counterfactual_scope_digest != support["denial_scope"].scope_digest
+    assert element.counterfactual_evidence_snapshot_digest != (
         support["counterfactual_snapshot"].snapshot_digest
+    )
+    assert element.counterfactual_relation_constraint_basis_digest != (
+        args["constraint"].relation_constraint_basis_digest
     )
     environment_denial_root = next(
         item for item in support["denial_certificate"].nodes
