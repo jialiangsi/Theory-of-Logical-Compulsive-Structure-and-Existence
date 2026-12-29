@@ -118,6 +118,7 @@ class EcologicalProofReferenceBinding:
     expected_output_digest: str
     semantic_role: str = ""
     subject_ref: str = ""
+    semantic_fact_digest: str = ""
     relation_scope_basis_digest: str = ""
     relation_evidence_snapshot_digest: str = ""
     relation_rule_snapshot_digest: str = ""
@@ -152,6 +153,8 @@ class EcologicalProofReferenceBinding:
         if self.semantic_role or self.subject_ref:
             body["semantic_role"] = self.semantic_role
             body["subject_ref"] = self.subject_ref
+        if self.semantic_fact_digest:
+            body["semantic_fact_digest"] = self.semantic_fact_digest
         if any((
             self.relation_scope_basis_digest,
             self.relation_evidence_snapshot_digest,
@@ -208,6 +211,8 @@ class EcologicalProofReferenceBinding:
             not all(_sha(item) for item in relation_digests)
         ):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_RELATION_SNAPSHOT_BINDING_INVALID")
+        if self.semantic_fact_digest and not _sha(self.semantic_fact_digest):
+            issues.append("ECOLOGICAL_PROOF_REFERENCE_SEMANTIC_FACT_DIGEST_INVALID")
         if self.obligation_witness_manifest_digest and not _sha(self.obligation_witness_manifest_digest):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_WITNESS_MANIFEST_DIGEST_INVALID")
         relation_frame = (
@@ -311,6 +316,8 @@ def ecological_proof_reference_output_v2(
     if binding.semantic_role:
         assignment["semantic_role"] = binding.semantic_role
         assignment["subject_ref"] = binding.subject_ref
+    if binding.semantic_fact_digest:
+        assignment["semantic_fact_digest"] = binding.semantic_fact_digest
     if binding.relation_ref:
         assignment.update({
             "relation_ref": binding.relation_ref,
