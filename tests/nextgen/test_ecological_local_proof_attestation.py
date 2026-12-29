@@ -4277,13 +4277,13 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         # The expanded environment must alter an anchored parameter in the
         # scope basis itself. A boundary whose value labels differ while both
         # scope-basis digests are identical is not an environment transition.
-        environment_parameter_ref = "predicate:delegated-agency-boundary"
-        baseline_environment_binding = next(
-            item for item in state["scope"].semantic_domain.bindings
-            if item.semantic_ref == environment_parameter_ref
-            and item.kind == "PREDICATE"
-        )
-        baseline_environment_value_digest = baseline_environment_binding.signature_digest
+        from lcse_nextgen.open_domain_scope import SemanticBinding
+        environment_parameter_ref = "parameter:r01:element-replay"
+        baseline_environment_value_digest = digest({
+            "parameter_ref": environment_parameter_ref,
+            "environment_state": "baseline",
+            "scope_basis_digest": state["scope"].relation_basis_digest,
+        })
         expanded_environment_value_digest = digest({
             "parameter_ref": environment_parameter_ref,
             "environment_state": "expanded",
@@ -4293,11 +4293,15 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         })
         expanded_semantic_domain = replace(
             base_scope_template.semantic_domain,
-            bindings=tuple(
-                replace(item, signature_digest=expanded_environment_value_digest)
-                if item.semantic_ref == environment_parameter_ref else item
-                for item in base_scope_template.semantic_domain.bindings
-            ),
+            bindings=tuple(sorted((
+                *base_scope_template.semantic_domain.bindings,
+                SemanticBinding(
+                    environment_parameter_ref,
+                    "CONSTRAINT",
+                    "v1",
+                    expanded_environment_value_digest,
+                ),
+            ), key=lambda item: item.semantic_ref)),
         )
         base_scope_template = replace(
             base_scope_template,
