@@ -3032,6 +3032,52 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert schema8_artifact.obligation_witness_manifest.content_digest == witness_manifest.content_digest
     assert schema8_artifact.validate() == ()
 
+    from lcse_nextgen.ecological_relation_semantics import (
+        _verify_environment_obligation_witness,
+    )
+    for entry in witness_manifest.entries:
+        expected_witness_payload = {
+            "schema": "lcse-ecological-environment-obligation-witness/1",
+            "relation_ref": schema8_artifact.relation_ref,
+            "scope_basis_digest": schema8_artifact.scope_basis_digest,
+            "evidence_snapshot_digest": schema8_artifact.evidence_snapshot_digest,
+            "rule_snapshot_digest": schema8_artifact.rule_snapshot_digest,
+            "parameter_boundary_digest": environment_binding.parameter_boundary_digest,
+            "source_ref": environment_binding.source_ref,
+            "obligation_kind": entry.obligation_kind,
+            "subject_ref": entry.subject_ref,
+            **dict(entry.facts),
+        }
+        assert _verify_environment_obligation_witness(
+            schema8_artifact,
+            schema8_root_build.certificate,
+            expected_witness_payload,
+        ) is True
+
+    # Recomputing the outer artifact digest must not let a changed witness
+    # manifest detach from the already-built proof-reference and root nodes.
+    first_entry = witness_manifest.entries[0]
+    changed_facts = dict(first_entry.facts)
+    first_fact = next(iter(changed_facts))
+    changed_facts[first_fact] = digest({"tampered": changed_facts[first_fact]})
+    tampered_entry = replace(
+        first_entry,
+        facts=tuple(sorted(changed_facts.items())),
+    )
+    tampered_manifest = replace(
+        witness_manifest,
+        entries=tuple(sorted(
+            (tampered_entry, *witness_manifest.entries[1:]),
+            key=lambda item: (item.obligation_kind, item.subject_ref),
+        )),
+    )
+    tampered_artifact = replace(
+        schema8_artifact,
+        obligation_witness_manifest=tampered_manifest,
+        artifact_ref="",
+    )
+    assert tampered_artifact.validate()
+
     import pytest
 
     # A root builder must not allow one unrelated source proof to be reused
