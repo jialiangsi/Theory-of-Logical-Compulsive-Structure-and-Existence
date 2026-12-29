@@ -1123,6 +1123,197 @@ def test_ecological_proof_reference_role_subject_binding_is_typed_and_fail_close
     )
 
 
+def test_r01_element_denial_reads_record_from_canonical_contract_record_pair():
+    import json
+    from lcse_nextgen.ecological_relation_semantics import (
+        _verify_r01_element_denial_source,
+    )
+    from lcse_nextgen.proof_certificate_v2 import (
+        FINITE_RULE_NODE_KIND, P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+    )
+
+    participant = "object:a"
+    relation_ref = "relation:r01:identity-pair-regression"
+    proof_ref = "proof:r01:element-p-id-denial:object-a"
+    source_scope_digest = digest({"scope": "source"})
+    source_certificate_digest = "a" * 64
+    source_contract_ref = "proof-target-contract:r01-element-denial"
+    source_receipt_ref = "p-id-receipt-sha256:" + "b" * 64
+    identity_proof_ref = "proof:p-id:" + "b" * 64
+    identity_scope_digest = digest({"scope": "identity"})
+    identity_certificate_digest = "c" * 64
+    identity_contract_ref = "ps-identity-contract-sha256:" + "d" * 64
+    candidate_language_digest = "e" * 64
+    replay_bundle_digest = digest({"bundle": "replayed"})
+
+    identity_binding = SimpleNamespace(
+        proof_ref=identity_proof_ref,
+        identity_scope_digest=identity_scope_digest,
+        certificate_digest=identity_certificate_digest,
+        identity_contract_ref=identity_contract_ref,
+        receipt_ref=source_receipt_ref,
+        candidate_language_digest=candidate_language_digest,
+    )
+    selected_predicates = ("predicate:participant-core",)
+    identity_record = SimpleNamespace(
+        certificate_payload={"selected": selected_predicates},
+    )
+    # The public contract is first and the independently produced identity
+    # record is second, exactly as _participant_extension receives it.
+    identity_contract = SimpleNamespace(contract_ref=identity_contract_ref)
+
+    counterfactual_scope_digest = digest({"scope": "counterfactual"})
+    counterfactual_evidence_digest = digest({"evidence": "counterfactual"})
+    counterfactual_object_domain_digest = digest({"objects": [participant]})
+    counterfactual_constraint_basis_digest = digest({"constraint": "denied"})
+    counterfactual_relation_basis_digest = digest({"relation": "denied"})
+    constraint_ref = "constraint:r01:element:alpha"
+    constraint = SimpleNamespace(
+        proof_target_assignment_digest=digest({"assignment": "r01"}),
+    )
+    element = SimpleNamespace(
+        constraint_ref=constraint_ref,
+        counterfactual_scope_digest=counterfactual_scope_digest,
+        counterfactual_evidence_snapshot_digest=counterfactual_evidence_digest,
+        counterfactual_object_domain_digest=counterfactual_object_domain_digest,
+        counterfactual_relation_constraint_basis_digest=counterfactual_constraint_basis_digest,
+        counterfactual_relation_basis_digest=counterfactual_relation_basis_digest,
+    )
+
+    contract_payload = json.dumps({
+        "target_structure_ref": participant,
+        "scope_digest": counterfactual_scope_digest,
+        "source_evidence_snapshot_digest": counterfactual_evidence_digest,
+        "scope_evidence_snapshot_digest": counterfactual_evidence_digest,
+        "object_domain_digest": counterfactual_object_domain_digest,
+        "target_extension": [participant],
+    }, sort_keys=True, separators=(",", ":"))
+    assignment = {
+        "source_ref": participant,
+        "denied_target_ref": participant,
+        "relation_ref": relation_ref,
+        "denied_constraint_ref": constraint_ref,
+        "counterfactual_scope_digest": counterfactual_scope_digest,
+        "counterfactual_evidence_snapshot_digest": counterfactual_evidence_digest,
+        "counterfactual_relation_constraint_basis_digest": counterfactual_constraint_basis_digest,
+        "counterfactual_relation_basis_digest": counterfactual_relation_basis_digest,
+        "source_identity_proof_ref": identity_proof_ref,
+        "source_identity_scope_digest": identity_scope_digest,
+        "source_identity_certificate_digest": identity_certificate_digest,
+        "source_identity_contract_ref": identity_contract_ref,
+        "source_identity_receipt_ref": source_receipt_ref,
+        "counterfactual_candidate_language_digest": candidate_language_digest,
+        "counterfactual_projection_digest": digest({"projection": 1}),
+        "counterfactual_selected_predicate_refs_digest": digest(list(selected_predicates)),
+        "counterfactual_truth_table_digest": digest({"truth": 1}),
+        "denial_evidence_refs_digest": digest(["evidence:denial"]),
+        "environment_denial_witness_digest": digest({"environment": "denial"}),
+        "witness_digest": digest({"witness": "denial"}),
+        "counterfactual_contract_payload": contract_payload,
+        "counterfactual_contract_payload_digest": digest(contract_payload),
+    }
+    root_output = {
+        "structure_ref": "structure:" + participant,
+        "assignment": assignment,
+        "effect": "P_ID_COUNTERFACTUAL_DENIAL_PROVEN",
+    }
+    root = SimpleNamespace(
+        node_ref="proof-node:r01:denial-root",
+        node_kind=P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+        rule_ref="rule:r01:denial",
+        rule_version="1.0.0",
+        rule_digest=digest({"rule": "denial"}),
+        input_node_refs=("proof-node:r01:identity-source",),
+        input_slot_refs=("slot:p-id-counterfactual-denial:source-identity",),
+        output_structure=root_output,
+        output_digest=digest(root_output),
+    )
+    parent_output = {
+        "structure_ref": "structure:proof-reference",
+        "assignment": {
+            "source_kind": "P_ID_RECEIPT",
+            "proof_ref": identity_proof_ref,
+            "participant_ref": participant,
+            "source_certificate_digest": identity_certificate_digest,
+            "source_contract_ref": identity_contract_ref,
+            "source_receipt_ref": source_receipt_ref,
+            "source_scope_digest": identity_scope_digest,
+        },
+        "effect": "P_ID_IDENTITY_PROVEN",
+    }
+    parent = SimpleNamespace(
+        node_ref="proof-node:r01:identity-source",
+        node_kind=FINITE_RULE_NODE_KIND,
+        rule_ref="rule:lcse.ecological.proof_reference.p_id",
+        output_structure=parent_output,
+    )
+    certificate = SimpleNamespace(
+        root_node_ref=root.node_ref,
+        nodes=(parent, root),
+        scope_digest=source_scope_digest,
+        certificate_digest=source_certificate_digest,
+        validate=lambda: (),
+    )
+    proof = SimpleNamespace(
+        proof_ref=proof_ref,
+        scope=SimpleNamespace(scope_digest=source_scope_digest),
+    )
+    source_contract = SimpleNamespace(
+        contract_ref=source_contract_ref,
+        validate=lambda: (),
+        expected_structure_ref=root_output["structure_ref"],
+        expected_effect=root_output["effect"],
+        expected_assignment_digest=digest(assignment),
+        relation_constraint_assignment_digest=constraint.proof_target_assignment_digest,
+        required_identity_target_refs=(participant,),
+    )
+    replay_receipt = SimpleNamespace(
+        status="PASS",
+        input_bundle_digest=replay_bundle_digest,
+        certificate_digest=source_certificate_digest,
+    )
+    binding = SimpleNamespace(
+        proof_ref=proof_ref,
+        source_kind="LOCAL_PROOF_CERTIFICATE",
+        semantic_role="R01_PARTICIPANT_P_ID_DENIAL",
+        subject_ref=participant,
+        source_scope_digest=source_scope_digest,
+        source_certificate_digest=source_certificate_digest,
+        source_contract_ref=source_contract_ref,
+        certificate_node_ref=root.node_ref,
+        rule_ref=root.rule_ref,
+        rule_version=root.rule_version,
+        rule_digest=root.rule_digest,
+        expected_output_digest=root.output_digest,
+    )
+    attestation = SimpleNamespace(
+        relation_ref=relation_ref,
+        parent_proof_ref="",
+        binding=binding,
+        validate=lambda: (),
+        source_certificate=certificate,
+        source_proof=proof,
+        source_target_contract=source_contract,
+        source_revalidation_receipt=replay_receipt,
+        source_replay_bundle_digest=replay_bundle_digest,
+    )
+
+    verified, issue = _verify_r01_element_denial_source(
+        proof_ref=proof_ref,
+        participant_ref=participant,
+        element=element,
+        relation_ref=relation_ref,
+        constraint=constraint,
+        direct_attestations={proof_ref: attestation},
+        verified_proof_refs={proof_ref},
+        participant_identity_bindings={participant: identity_binding},
+        participant_identity_evidence={
+            participant: (identity_contract, identity_record),
+        },
+    )
+    assert (verified, issue) == (True, "")
+
+
 def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
     from types import SimpleNamespace
     from lcse_nextgen.ecological_relation_replay import (
