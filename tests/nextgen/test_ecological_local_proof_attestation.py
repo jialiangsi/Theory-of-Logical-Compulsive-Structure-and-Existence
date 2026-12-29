@@ -2747,7 +2747,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         ("R01_PARTICIPANT_P_ID_DENIAL", "object:a"),
         ("R01_RSN_ELEMENT_NON_SUBSTITUTION", "constraint:two-pid-r01"),
         ("R01_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING", scope.scope_id),
-        ("R01_ENVIRONMENT_PARAMETER_ANCHOR", "parameter:two-pid-r01"),
+        ("R01_ENVIRONMENT_PARAMETER_ANCHOR", "parameter:environment:delegated-agency"),
         ("R01_SOURCE_CORE_PRESERVATION", "object:a"),
         ("R01_SOURCE_NON_ALIENATION", "object:a"),
         ("R01_TARGET_IDENTITY_INDEPENDENCE", "object:a"),
@@ -6349,9 +6349,15 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                 source_certificate_digest=source_binding.source_certificate_digest,
                 source_contract_ref=source_binding.source_contract_ref,
                 source_receipt_ref=source_binding.source_receipt_ref,
-                semantic_role=source_binding.semantic_role,
-                subject_ref=source_binding.subject_ref,
-                semantic_fact_digest=source_binding.semantic_fact_digest,
+                **(
+                    {
+                        "semantic_role": source_binding.semantic_role,
+                        "subject_ref": source_binding.subject_ref,
+                        "semantic_fact_digest": source_binding.semantic_fact_digest,
+                    }
+                    if source_binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
+                    else {}
+                ),
             )
             provisional = replace(
                 item,
