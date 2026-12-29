@@ -2405,7 +2405,17 @@ class EcologicalRelationProofArtifact:
                                         if ref in proof_node_by_ref
                                     ))
                                     if self.schema_version != "lcse-ecological-relation-proof/8"
-                                    else not set(node.input_node_refs).issubset(set(proof_node_by_ref.values()))
+                                    else not set(node.input_node_refs).issubset({
+                                        proof_node_by_ref[proof_ref]
+                                        for proof_ref in (
+                                            set(binding.required_proof_refs)
+                                            | {
+                                                item.proof_ref
+                                                for item in self.participant_identity_bindings
+                                            }
+                                        )
+                                        if proof_ref in proof_node_by_ref
+                                    })
                                 )
                                 if self.schema_version in {"lcse-ecological-relation-proof/5", "lcse-ecological-relation-proof/6", "lcse-ecological-relation-proof/7", "lcse-ecological-relation-proof/8"}
                                 else not set(
