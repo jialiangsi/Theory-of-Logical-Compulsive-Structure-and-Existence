@@ -5561,6 +5561,15 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         )
         assert integrated_manifest.validate() == ()
 
+        source_core_attestation = next(
+            (
+                item for item in state["attestations"]
+                if item.proof_ref == baseline_parent_proof_ref
+                and not item.parent_proof_ref
+            ),
+            None,
+        )
+        assert source_core_attestation is not None
         participant_bindings_digest = digest([
             item.body() for item in participant_identity_bindings
         ])
@@ -5575,6 +5584,14 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                     source_certificate_digest=denial_certificate.certificate_digest,
                     source_contract_ref=source_target_contract.contract_ref,
                     source_receipt_ref="",
+                )
+            elif item.proof_ref == baseline_parent_proof_ref:
+                item = replace(
+                    item,
+                    source_scope_digest=source_core_attestation.binding.source_scope_digest,
+                    source_certificate_digest=source_core_attestation.binding.source_certificate_digest,
+                    source_contract_ref=source_core_attestation.binding.source_contract_ref,
+                    source_receipt_ref=source_core_attestation.binding.source_receipt_ref,
                 )
             provisional = replace(
                 item,
