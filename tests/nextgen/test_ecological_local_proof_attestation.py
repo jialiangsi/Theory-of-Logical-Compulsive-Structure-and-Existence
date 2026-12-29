@@ -1908,6 +1908,16 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             scope_id=scope.scope_id,
         ),
     )
+    if include_environment_parameter_binding:
+        baseline_scope = replace(
+            baseline_scope,
+            evidence_domain=EvidenceDomainSnapshot.from_evidence_store_snapshot(
+                bundle_evidence_snapshot,
+                claim_ids=baseline_scope.claim_refs,
+                scope_id=baseline_scope.scope_id,
+            ),
+        )
+        assert baseline_scope.validate() == ()
     assert scope.validate() == ()
 
     source_root_rule_refs = {
