@@ -2013,6 +2013,42 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     scope = replace(scope, parameter_digests=tuple(sorted(scope_params.items())))
     assert scope.validate() == ()
 
+    # Freeze a genuine pre-expansion identity scope, then derive the expanded
+    # environment by changing the anchored constraint value and identity target
+    # set. The baseline P_ID receipt below is issued against this frozen scope.
+    environment_parameter_ref = "predicate:delegated-agency-boundary"
+    baseline_parameter_binding = next(
+        item for item in scope.semantic_domain.bindings
+        if item.semantic_ref == environment_parameter_ref
+        and item.kind == "CONSTRAINT"
+    )
+    baseline_scope = replace(scope, identity_target_refs=("object:a",))
+    baseline_parameter_value_digest = baseline_parameter_binding.signature_digest
+    expanded_parameter_value_digest = digest({
+        "parameter_ref": environment_parameter_ref,
+        "environment_state": "expanded",
+        "evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
+        "object_domain_digest": scope.object_domain.snapshot_digest,
+        "rule_snapshot_digest": rule_snapshot_digest,
+    })
+    expanded_semantic_domain = replace(
+        scope.semantic_domain,
+        bindings=tuple(
+            replace(item, signature_digest=expanded_parameter_value_digest)
+            if item.semantic_ref == environment_parameter_ref else item
+            for item in scope.semantic_domain.bindings
+        ),
+    )
+    scope = replace(
+        scope,
+        semantic_domain=expanded_semantic_domain,
+        identity_target_refs=participants,
+    )
+    assert baseline_scope.validate() == ()
+    assert scope.validate() == ()
+    assert baseline_scope.relation_basis_digest != scope.relation_basis_digest
+    assert baseline_parameter_value_digest != expanded_parameter_value_digest
+
     contracts = {}
     for participant in participants:
         body = {
@@ -2120,6 +2156,14 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         key: value for key, value in contracts["object:a"].body().items()
         if key not in {"issuer_ref", "verifier_id"}
     }
+    baseline_contract_body.update({
+        "scope_digest": baseline_scope.to_identity_local_scope("object:a").scope_digest,
+        "target_structure_ref": "object:a",
+        "target_extension": ("object:a",),
+        "rule_snapshot_digest": rule_snapshot_digest,
+        "source_evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
+        "scope_evidence_snapshot_digest": baseline_scope.evidence_domain.snapshot_digest,
+    })
     baseline_contract_body["issued_at"] = (NOW - timedelta(minutes=2)).isoformat()
     baseline_contract_body["expires_at"] = (NOW + timedelta(hours=1)).isoformat()
     baseline_contract = contract_signer.sign(baseline_contract_body)
@@ -2141,7 +2185,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         checker_version=identity_service.checker_version,
     )
     baseline_result = baseline_identity_service.reduce(
-        scope, evidence_snapshot, target_structure_ref="object:a", now=NOW,
+        baseline_scope, evidence_snapshot, target_structure_ref="object:a", now=NOW,
     )
     assert baseline_result.locked is True, baseline_result.issues
     baseline_record = baseline_identity_store.get(baseline_result.receipt_ref)
@@ -3454,8 +3498,8 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         identity_contract=baseline_contract,
         identity_record=baseline_record,
         identity_revocation_snapshot=active_revocation_snapshot,
-        source_scope_snapshot=scope,
-        source_evidence_snapshot=bundle_evidence_snapshot,
+        source_scope_snapshot=baseline_scope,
+        source_evidence_snapshot=evidence_snapshot,
         schema_version="lcse-ecological-proof-reference-attestation/2",
     )
     p_id_attestations = tuple(
@@ -4168,7 +4212,15 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     ) is False
 
     if integration_callback is not None:
-        integration_callback({**locals(), "NOW": NOW})
+        integration_callback({
+        **locals(),
+        "scope": baseline_scope,
+        "expanded_scope": scope,
+        "environment_parameter_ref": environment_parameter_ref,
+        "baseline_parameter_value_digest": baseline_parameter_value_digest,
+        "expanded_parameter_value_digest": expanded_parameter_value_digest,
+        "NOW": NOW,
+    })
 
 
 def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_path):
