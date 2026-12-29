@@ -757,8 +757,14 @@ def derive_ecological_proof_obligation_bindings_v2(
         obligation_kind = effect[len(prefix):-len(suffix)]
         if not _ref(obligation_kind):
             raise ValueError("ECOLOGICAL_PROOF_OBLIGATION_KIND_INVALID")
+        # Node/slot pairs are positional proof inputs. For witness-bearing
+        # obligations the witness source is intentionally placed in the first
+        # canonical slot; sorting node refs independently would destroy that
+        # binding. The builder provides deterministic witness-first ordering,
+        # while this boundary enforces uniqueness, canonical slot order and
+        # exact membership in the declared proof-reference leaves.
         if (
-            node.input_node_refs != tuple(sorted(set(node.input_node_refs)))
+            len(node.input_node_refs) != len(set(node.input_node_refs))
             or node.input_slot_refs != tuple(sorted(set(node.input_slot_refs)))
             or len(node.input_node_refs) != len(node.input_slot_refs)
             or any(ref not in proof_binding_by_node_ref for ref in node.input_node_refs)
