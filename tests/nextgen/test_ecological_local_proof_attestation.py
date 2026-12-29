@@ -6745,6 +6745,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         assert integrated_semantic_result.status is EcologicalRelationSemanticStatus.PROVEN, (
             integrated_semantic_result.status,
             integrated_semantic_result.issues,
+            integrated_semantic_result.extensions,
         )
         assert integrated_semantic_result.issues == ()
 
