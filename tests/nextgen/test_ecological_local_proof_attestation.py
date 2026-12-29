@@ -5745,6 +5745,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             relation_constraint_element_bindings=(element_binding,),
             environment_derivation_binding=environment_binding,
             obligation_specs=integrated_obligation_specs,
+            obligation_witness_manifest=integrated_manifest,
             root_rule_ref=state["r01_schema8_root_rule_ref"],
             root_rule_version="1.0.0",
             root_node_ref="proof-node:two-pid:r01:schema8:integrated-a10-3-root",
