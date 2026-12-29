@@ -898,12 +898,24 @@ def _verify_environment_denial_witness(
         frame_validator = getattr(counterfactual_frame, "validate", None)
         counterfactual_scope = getattr(counterfactual_frame, "scope_snapshot", None)
         counterfactual_evidence = getattr(counterfactual_frame, "evidence_snapshot", None)
+        source_revalidation_scope = getattr(
+            attestation, "source_revalidation_scope", None,
+        )
+        expected_frame_base_scope_digest = getattr(
+            source_revalidation_scope, "scope_digest",
+            getattr(expanded_scope, "scope_digest", None),
+        )
         if (
             not callable(frame_validator) or frame_validator()
             or getattr(counterfactual_frame, "relation_ref", None) != relation_ref
             or getattr(counterfactual_frame, "denied_target_ref", None) != target_ref
             or getattr(counterfactual_frame, "base_scope_digest", None)
-                != getattr(expanded_scope, "scope_digest", None)
+                != expected_frame_base_scope_digest
+            or (
+                source_revalidation_scope is not None
+                and getattr(source_revalidation_scope, "relation_basis_digest", None)
+                    != getattr(expanded_scope, "relation_basis_digest", None)
+            )
         ):
             return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_FRAME_BINDING_INVALID"
     else:
