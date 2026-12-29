@@ -4277,13 +4277,13 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         # The expanded environment must alter an anchored parameter in the
         # scope basis itself. A boundary whose value labels differ while both
         # scope-basis digests are identical is not an environment transition.
-        from lcse_nextgen.open_domain_scope import SemanticBinding
-        environment_parameter_ref = "parameter:r01:element-replay"
-        baseline_environment_value_digest = digest({
-            "parameter_ref": environment_parameter_ref,
-            "environment_state": "baseline",
-            "scope_basis_digest": state["scope"].relation_basis_digest,
-        })
+        environment_parameter_ref = "predicate:delegated-agency-boundary"
+        baseline_environment_binding = next(
+            item for item in state["scope"].semantic_domain.bindings
+            if item.semantic_ref == environment_parameter_ref
+            and item.kind == "PREDICATE"
+        )
+        baseline_environment_value_digest = baseline_environment_binding.signature_digest
         expanded_environment_value_digest = digest({
             "parameter_ref": environment_parameter_ref,
             "environment_state": "expanded",
@@ -4291,24 +4291,15 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             "object_domain_digest": base_scope_template.object_domain.snapshot_digest,
             "rule_snapshot_digest": state["builder"].rule_store.snapshot().snapshot_digest,
         })
-        expanded_semantic_domain = replace(
-            base_scope_template.semantic_domain,
-            bindings=tuple(sorted((
-                *base_scope_template.semantic_domain.bindings,
-                SemanticBinding(
-                    environment_parameter_ref,
-                    "CONSTRAINT",
-                    "v1",
-                    expanded_environment_value_digest,
-                ),
-            ), key=lambda item: item.semantic_ref)),
+        baseline_environment_scope = replace(
+            state["scope"],
+            identity_target_refs=("object:a",),
         )
-        base_scope_template = replace(
-            base_scope_template,
-            semantic_domain=expanded_semantic_domain,
+        assert baseline_environment_scope.validate() == ()
+        assert (
+            baseline_environment_scope.relation_basis_digest
+            != base_scope_template.relation_basis_digest
         )
-        assert base_scope_template.validate() == ()
-        assert state["scope"].relation_basis_digest != base_scope_template.relation_basis_digest
         counterfactual_scope = support["denial_scope"]
         counterfactual_snapshot = support["counterfactual_snapshot"]
         if (
@@ -4339,7 +4330,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             parameter_ref=environment_parameter_ref,
             baseline_value_digest=baseline_environment_value_digest,
             expanded_value_digest=expanded_environment_value_digest,
-            baseline_scope_basis_digest=state["scope"].relation_basis_digest,
+            baseline_scope_basis_digest=baseline_environment_scope.relation_basis_digest,
             expanded_scope_basis_digest=base_scope_template.relation_basis_digest,
             baseline_object_domain_digest=state["scope"].object_domain.snapshot_digest,
             expanded_object_domain_digest=base_scope_template.object_domain.snapshot_digest,
