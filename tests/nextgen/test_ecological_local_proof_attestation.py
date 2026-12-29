@@ -1081,7 +1081,7 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
     )
     assert profile.verify_ecological_artifacts(SimpleNamespace(
         **{**vars(bundle), "ecological_proof_reference_attestations": tuple(
-            forged_c if item is attestation_c else item for item in attestations
+            forged_c if item is attestation_c else item for item in root_attestations
         )},
     )) is False
 
@@ -1100,7 +1100,7 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
         )},
     )) is False
 
-    missing_leaf = tuple(item for item in attestations if item is not attestation_c)
+    missing_leaf = tuple(item for item in root_attestations if item is not attestation_c)
     assert profile.verify_ecological_artifacts(SimpleNamespace(
         **{**vars(bundle), "ecological_proof_reference_attestations": missing_leaf},
     )) is False
@@ -3682,6 +3682,19 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
     )))
     assert all(item.validate() == () for item in attestations)
+    # The V4 relation artifact declares participant P_ID receipts and source A
+    # as direct inputs. B/C and the baseline receipt are nested under A/B.
+    # D-G are independent role proofs reserved for the later schema/8 callback.
+    root_source_refs = {
+        source_a["proof"].proof_ref,
+        source_b["proof"].proof_ref,
+        source_c["proof"].proof_ref,
+    }
+    root_attestations = tuple(
+        item for item in attestations
+        if item.binding.source_kind == "P_ID_RECEIPT"
+        or item.binding.proof_ref in root_source_refs
+    )
 
     profile = object.__new__(HMACReferenceTrustProfile)
     profile.ecological_rule_profiles = {
@@ -3727,39 +3740,39 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     profile._proof_revalidation_checker_version = source_checker_version
     profile.target_contract_verifier = local_authority
     profile.now = lambda: NOW
-    source_bundle = SimpleNamespace(
+    artifact_source_bundle = SimpleNamespace(
         new_scope_snapshot=relation_scope,
         evidence_snapshot=bundle_evidence_snapshot,
         plan=source_plan,
         ecological_relation_artifacts=(p_id_artifact,),
-        ecological_proof_reference_attestations=attestations,
+        ecological_proof_reference_attestations=root_attestations,
     )
     from lcse_nextgen.ecological_proof_reference_attestations import (
         validate_proof_source_closure_graph,
     )
     closure_issues = validate_proof_source_closure_graph(
-        attestations,
+        root_attestations,
         {item.proof_ref: item for item in p_id_artifact.proof_reference_bindings},
         relation_artifact_ref,
     )
     assert closure_issues == (), closure_issues
     baseline_attestation_verified = profile._verify_p_id_attestation(
-        source_bundle, baseline_attestation, NOW,
+        artifact_source_bundle, baseline_attestation, NOW,
     )
     assert baseline_attestation_verified is True, getattr(
         profile, "_last_p_id_attestation_error", "NO_DIAGNOSTIC",
     )
     assert profile._verify_local_proof_attestation(
-        source_bundle, attestation_a, NOW,
+        artifact_source_bundle, attestation_a, NOW,
     ) is True
     assert profile._verify_local_proof_attestation(
-        source_bundle, attestation_b, NOW,
+        artifact_source_bundle, attestation_b, NOW,
     ) is True
     for local_attestation in local_source_attestations.values():
         assert profile._verify_local_proof_attestation(
-            source_bundle, local_attestation, NOW,
+            artifact_source_bundle, local_attestation, NOW,
         ) is True
-    assert profile.verify_ecological_artifacts(source_bundle) is True
+    assert profile.verify_ecological_artifacts(artifact_source_bundle) is True
 
     # Build the same actual V4 + two-P_id + A→B→C graph as a complete
     # V6 replay bundle. Every store below exposes content-addressed snapshots;
@@ -3926,7 +3939,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         source_tasks[root_proof.proof_ref],
         root_proof,
         relation_certificate,
-        ecological_proof_reference_attestations=attestations,
+        ecological_proof_reference_attestations=root_attestations,
     )
     assert replay_bundle.source_proof_target_contract is None
     assert replay_bundle.schema_version == "lcse-proof-replay-input/6"
@@ -4142,7 +4155,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         source_tasks[root_proof.proof_ref],
         root_proof,
         relation_certificate,
-        ecological_proof_reference_attestations=attestations,
+        ecological_proof_reference_attestations=root_attestations,
     )
     assert replay_bundle.validate() == ()
     replay_payload = replay_bundle.to_payload()
@@ -4321,7 +4334,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     def bundle_with_attestations(items):
         return SimpleNamespace(
             **{
-                **vars(source_bundle),
+                **vars(artifact_source_bundle),
                 "ecological_proof_reference_attestations": items,
             },
         )
@@ -4342,7 +4355,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     )
     forged_set = tuple(
         forged_attestation if item is target_attestation else item
-        for item in attestations
+        for item in root_attestations
     )
     assert profile.verify_ecological_artifacts(
         bundle_with_attestations(forged_set),
@@ -4359,7 +4372,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     )
     revoked_set = tuple(
         revoked_attestation if item is target_attestation else item
-        for item in attestations
+        for item in root_attestations
     )
     assert profile.verify_ecological_artifacts(
         bundle_with_attestations(revoked_set),
