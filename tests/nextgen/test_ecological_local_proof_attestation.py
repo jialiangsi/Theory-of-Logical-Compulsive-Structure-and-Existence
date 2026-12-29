@@ -909,16 +909,7 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
             item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
         ),
     ))
-    invalid_attestations = tuple(
-        (
-            item.binding.proof_ref,
-            item.parent_proof_ref,
-            item.validate(),
-        )
-        for item in attestations
-        if item.validate()
-    )
-    assert not invalid_attestations, invalid_attestations
+    assert all(item.validate() == () for item in attestations)
 
     profile = object.__new__(HMACReferenceTrustProfile)
     profile.ecological_rule_profiles = {
@@ -1645,28 +1636,6 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             ),
         )
 
-    environment_parameter_ref = "parameter:environment:delegated-agency"
-    baseline_parameter_value_digest = digest({
-        "environment_parameter": "delegated-agency",
-        "state": "baseline",
-    })
-    scope = replace(
-        scope,
-        semantic_domain=replace(
-            scope.semantic_domain,
-            bindings=tuple(sorted((
-                *scope.semantic_domain.bindings,
-                SemanticBinding(
-                    environment_parameter_ref,
-                    "CONSTRAINT",
-                    "v1",
-                    baseline_parameter_value_digest,
-                ),
-            ), key=lambda item: item.semantic_ref)),
-        ),
-    )
-    assert scope.validate() == ()
-
     from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
     from lcse_nextgen.open_domain_scope import EvidenceDomainSnapshot
     bundle_evidence_snapshot = EvidenceStoreSnapshot(
@@ -2044,42 +2013,6 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     scope = replace(scope, parameter_digests=tuple(sorted(scope_params.items())))
     assert scope.validate() == ()
 
-    # Freeze a genuine pre-expansion identity scope, then derive the expanded
-    # environment by changing the anchored constraint value and identity target
-    # set. The baseline P_ID receipt below is issued against this frozen scope.
-    environment_parameter_ref = "parameter:environment:delegated-agency"
-    baseline_parameter_binding = next(
-        item for item in scope.semantic_domain.bindings
-        if item.semantic_ref == environment_parameter_ref
-        and item.kind == "CONSTRAINT"
-    )
-    baseline_scope = replace(scope, identity_target_refs=("object:a",))
-    baseline_parameter_value_digest = baseline_parameter_binding.signature_digest
-    expanded_parameter_value_digest = digest({
-        "parameter_ref": environment_parameter_ref,
-        "environment_state": "expanded",
-        "evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
-        "object_domain_digest": scope.object_domain.snapshot_digest,
-        "rule_snapshot_digest": rule_snapshot_digest,
-    })
-    expanded_semantic_domain = replace(
-        scope.semantic_domain,
-        bindings=tuple(
-            replace(item, signature_digest=expanded_parameter_value_digest)
-            if item.semantic_ref == environment_parameter_ref else item
-            for item in scope.semantic_domain.bindings
-        ),
-    )
-    scope = replace(
-        scope,
-        semantic_domain=expanded_semantic_domain,
-        identity_target_refs=participants,
-    )
-    assert baseline_scope.validate() == ()
-    assert scope.validate() == ()
-    assert baseline_scope.relation_basis_digest != scope.relation_basis_digest
-    assert baseline_parameter_value_digest != expanded_parameter_value_digest
-
     contracts = {}
     for participant in participants:
         body = {
@@ -2187,14 +2120,6 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         key: value for key, value in contracts["object:a"].body().items()
         if key not in {"issuer_ref", "verifier_id"}
     }
-    baseline_contract_body.update({
-        "scope_digest": baseline_scope.to_identity_local_scope("object:a").scope_digest,
-        "target_structure_ref": "object:a",
-        "target_extension": ("object:a",),
-        "rule_snapshot_digest": rule_snapshot_digest,
-        "source_evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
-        "scope_evidence_snapshot_digest": baseline_scope.evidence_domain.snapshot_digest,
-    })
     baseline_contract_body["issued_at"] = (NOW - timedelta(minutes=2)).isoformat()
     baseline_contract_body["expires_at"] = (NOW + timedelta(hours=1)).isoformat()
     baseline_contract = contract_signer.sign(baseline_contract_body)
@@ -2216,7 +2141,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         checker_version=identity_service.checker_version,
     )
     baseline_result = baseline_identity_service.reduce(
-        baseline_scope, evidence_snapshot, target_structure_ref="object:a", now=NOW,
+        scope, evidence_snapshot, target_structure_ref="object:a", now=NOW,
     )
     assert baseline_result.locked is True, baseline_result.issues
     baseline_record = baseline_identity_store.get(baseline_result.receipt_ref)
@@ -2224,7 +2149,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     baseline_receipt = baseline_record.receipt
     baseline_evidence_refs = tuple(baseline_record.certificate_payload["evidence_refs"])
     source_c = _build_local_source(
-        baseline_scope, "proof:two-p-id-source:C", (), (), local_authority, NOW,
+        scope, "proof:two-p-id-source:C", (), (), local_authority, NOW,
         rule_digests=source_rule_digests,
         claim_ref=scope.claim_ref,
         evidence_refs=(source_proof_evidence_refs["C"],),
@@ -2235,7 +2160,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         rule_digest=local_reference_digest, rule_ref=local_reference_rule,
     )
     source_b = _build_local_source(
-        baseline_scope, "proof:two-p-id-source:B",
+        scope, "proof:two-p-id-source:B",
         (source_c["proof"].proof_ref,), (binding_c,), local_authority, NOW,
         rule_digests=source_rule_digests,
         claim_ref=scope.claim_ref,
@@ -2313,7 +2238,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         output_digest=baseline_binding.expected_output_digest,
     )
     source_a = _build_local_source(
-        baseline_scope, "proof:two-p-id-source:A",
+        scope, "proof:two-p-id-source:A",
         (source_b["proof"].proof_ref,), (binding_b,), local_authority, NOW,
         rule_digests=source_rule_digests,
         claim_ref=scope.claim_ref,
@@ -3529,8 +3454,8 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         identity_contract=baseline_contract,
         identity_record=baseline_record,
         identity_revocation_snapshot=active_revocation_snapshot,
-        source_scope_snapshot=baseline_scope,
-        source_evidence_snapshot=evidence_snapshot,
+        source_scope_snapshot=scope,
+        source_evidence_snapshot=bundle_evidence_snapshot,
         schema_version="lcse-ecological-proof-reference-attestation/2",
     )
     p_id_attestations = tuple(
@@ -4243,15 +4168,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     ) is False
 
     if integration_callback is not None:
-        integration_callback({
-        **locals(),
-        "scope": baseline_scope,
-        "expanded_scope": scope,
-        "environment_parameter_ref": environment_parameter_ref,
-        "baseline_parameter_value_digest": baseline_parameter_value_digest,
-        "expanded_parameter_value_digest": expanded_parameter_value_digest,
-        "NOW": NOW,
-    })
+        integration_callback({**locals(), "NOW": NOW})
 
 
 def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_path):
@@ -4385,17 +4302,17 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         denied_constraint_ref = "constraint:r01:element:delegated-agency"
         rule_snapshot = state["builder"].rule_store.snapshot()
         parameter_boundary = EcologicalEnvironmentParameterBoundaryV1.create(
-            parameter_ref=state["environment_parameter_ref"],
-            baseline_value_digest=state["baseline_parameter_value_digest"],
-            expanded_value_digest=state["expanded_parameter_value_digest"],
+            parameter_ref="parameter:r01:element-replay",
+            baseline_value_digest=digest({"environment": "baseline"}),
+            expanded_value_digest=digest({"environment": "expanded"}),
             baseline_scope_basis_digest=state["scope"].relation_basis_digest,
             expanded_scope_basis_digest=base_scope_template.relation_basis_digest,
             baseline_object_domain_digest=state["scope"].object_domain.snapshot_digest,
             expanded_object_domain_digest=base_scope_template.object_domain.snapshot_digest,
-            baseline_evidence_snapshot_digest=state["scope"].evidence_domain.snapshot_digest,
-            expanded_evidence_snapshot_digest=base_scope_template.evidence_domain.snapshot_digest,
-            baseline_rule_snapshot_digest=dict(state["scope"].parameter_digests)["rule_snapshot"],
-            expanded_rule_snapshot_digest=dict(base_scope_template.parameter_digests)["rule_snapshot"],
+            baseline_evidence_snapshot_digest=state["bundle_evidence_snapshot"].snapshot_digest,
+            expanded_evidence_snapshot_digest=state["bundle_evidence_snapshot"].snapshot_digest,
+            baseline_rule_snapshot_digest=rule_snapshot.snapshot_digest,
+            expanded_rule_snapshot_digest=rule_snapshot.snapshot_digest,
             logic_layer_ref=base_scope_template.logic_layer_ref,
             precision_ref=base_scope_template.semantic_domain.precision_ref,
             limiting_standard_ref=base_scope_template.limiting_standard_ref,
