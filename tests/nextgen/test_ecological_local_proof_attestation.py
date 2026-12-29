@@ -4595,7 +4595,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
 
         element_denial_proof_ref = "proof:counterfactual-denial:v6-element"
         element_constraint_proof_ref = "proof:rsn:element:derived:delegated-agency"
-        element_minimality_proof_ref = "proof:rsn:element:minimal:delegated-agency"
+        element_minimality_proof_ref = "proof:00-rsn:element:minimal:delegated-agency"
         element_non_substitution_proof_ref = "proof:rsn:element:non-substitutable:delegated-agency"
         environment_parameter_proof_ref = "proof:environment-parameter:v6-element-replay"
         environment_target_denial_proof_ref = "proof:environment-target-denial:v6-element-replay"
