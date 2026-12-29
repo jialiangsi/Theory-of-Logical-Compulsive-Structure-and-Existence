@@ -6343,16 +6343,16 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             source_binding = source_attestation_binding_by_ref[item.proof_ref]
             item = replace(
                 item,
+                source_kind=source_binding.source_kind,
+                participant_ref=source_binding.participant_ref,
                 source_scope_digest=source_binding.source_scope_digest,
                 source_certificate_digest=source_binding.source_certificate_digest,
                 source_contract_ref=source_binding.source_contract_ref,
                 source_receipt_ref=source_binding.source_receipt_ref,
+                semantic_role=source_binding.semantic_role,
+                subject_ref=source_binding.subject_ref,
+                semantic_fact_digest=source_binding.semantic_fact_digest,
             )
-            if item.proof_ref == environment_parameter_proof_ref:
-                item = replace(
-                    item,
-                    semantic_fact_digest=parameter_boundary.boundary_digest,
-                )
             provisional = replace(
                 item,
                 relation_scope_basis_digest=base_scope_template.relation_basis_digest,
