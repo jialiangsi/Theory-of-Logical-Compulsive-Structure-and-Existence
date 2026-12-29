@@ -301,6 +301,16 @@ class EcologicalProofReferenceAttestation:
                     root_output.get("assignment", {})
                     if isinstance(root_output, Mapping) else None
                 )
+                source_root_output_digest = getattr(
+                    self.binding, "source_root_output_digest", ""
+                )
+                if (
+                    source_root_output_digest
+                    and source_root_output_digest != getattr(root_node, "output_digest", "")
+                ):
+                    issues.append(
+                        "ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_SOURCE_ROOT_OUTPUT_DIGEST_MISMATCH"
+                    )
                 role_subject_bound = (
                     isinstance(root_assignment, Mapping)
                     and root_assignment.get("semantic_role") == self.binding.semantic_role
