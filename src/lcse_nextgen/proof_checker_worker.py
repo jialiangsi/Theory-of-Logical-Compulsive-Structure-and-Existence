@@ -835,6 +835,51 @@ class HMACReferenceTrustProfile:
         assignment = root.output_structure.get("assignment", {})
         if not isinstance(assignment, dict):
             return fail("SOURCE_CERTIFICATE_ASSIGNMENT_INVALID")
+        role_subject_bound = (
+            not attestation.binding.semantic_role
+            or (
+                assignment.get("semantic_role") == attestation.binding.semantic_role
+                and assignment.get("subject_ref") == attestation.binding.subject_ref
+            )
+        )
+        if (
+            not role_subject_bound
+            and attestation.binding.semantic_role in {
+                "R01_PARTICIPANT_P_ID_DENIAL",
+                "R01_DERIVED_TARGET_P_ID_DENIAL",
+            }
+        ):
+            # P_ID_COUNTERFACTUAL_DENIAL nodes have a closed, canonical
+            # assignment schema. Their typed source_ref / denied_target_ref
+            # fields carry the subject binding; adding role fields to the
+            # node would change the proof protocol and invalidate its replay.
+            source_ref = assignment.get("source_ref")
+            target_ref = assignment.get("denied_target_ref")
+            relation_matches = assignment.get("relation_ref") == attestation.relation_ref
+            identity_targets_match = (
+                isinstance(source_ref, str)
+                and tuple(contract.required_identity_target_refs) == (source_ref,)
+            )
+            if attestation.binding.semantic_role == "R01_PARTICIPANT_P_ID_DENIAL":
+                role_subject_bound = (
+                    root.output_structure.get("effect") == "P_ID_COUNTERFACTUAL_DENIAL_PROVEN"
+                    and source_ref == attestation.binding.subject_ref
+                    and target_ref == attestation.binding.subject_ref
+                    and relation_matches
+                    and isinstance(assignment.get("denied_constraint_ref"), str)
+                    and assignment["denied_constraint_ref"].startswith("constraint:")
+                    and identity_targets_match
+                )
+            else:
+                role_subject_bound = (
+                    root.output_structure.get("effect") == "P_ID_COUNTERFACTUAL_DENIAL_PROVEN"
+                    and isinstance(source_ref, str)
+                    and source_ref.startswith("object:")
+                    and source_ref != attestation.binding.subject_ref
+                    and target_ref == attestation.binding.subject_ref
+                    and relation_matches
+                    and identity_targets_match
+                )
         if (
             contract.tenant_ref != proof.scope.tenant_ref
             or contract.scope_id != proof.scope.scope_id
@@ -843,13 +888,7 @@ class HMACReferenceTrustProfile:
             or contract.expected_structure_ref != root.output_structure.get("structure_ref")
             or contract.expected_effect != root.output_structure.get("effect")
             or contract.expected_assignment_digest != digest(assignment)
-            or (
-                bool(attestation.binding.semantic_role)
-                and (
-                    assignment.get("semantic_role") != attestation.binding.semantic_role
-                    or assignment.get("subject_ref") != attestation.binding.subject_ref
-                )
-            )
+            or (bool(attestation.binding.semantic_role) and not role_subject_bound)
             or tuple(contract.required_assumption_refs) != tuple(certificate.assumption_refs)
             or not self.target_contract_verifier.verify(contract, now=now)
         ):
