@@ -663,23 +663,24 @@ def build_r01_obligation_witness_manifest(
     element_refs = tuple(sorted(item.constraint_ref for item in elements))
     if (
         constraint.relation_kind is not EcologicalRelationKind.ENVIRONMENT_DERIVATION
-        or not isinstance(scope_snapshot, object)
-        or not isinstance(baseline_projection, _ParticipantProjection)
+        not isinstance(baseline_projection, _ParticipantProjection)
         or not isinstance(expanded_source_projection, _ParticipantProjection)
         or not isinstance(target_projections, Mapping)
         or set(target_projections) != set(targets)
         or source_ref not in participants
         or set(participants) != {source_ref, *targets}
         or set(participant_receipt_refs) != set(participants)
+        or any(not isinstance(value, str) or not value for value in participant_receipt_refs.values())
         or not baseline_receipt_ref
         or not evidence_snapshot_digest
         or not rule_snapshot_digest
     ):
         raise ValueError("ECOLOGICAL_R01_WITNESS_MANIFEST_INPUT_INVALID")
+    scope_basis_digest = getattr(scope_snapshot, "relation_basis_digest", "")
     if (
-        getattr(scope_snapshot, "relation_basis_digest", "")
-        != getattr(scope_snapshot, "relation_basis_digest", None)
-        or not getattr(scope_snapshot, "relation_basis_digest", "")
+        not isinstance(scope_basis_digest, str)
+        or len(scope_basis_digest) != 64
+        or any(char not in "0123456789abcdef" for char in scope_basis_digest)
     ):
         raise ValueError("ECOLOGICAL_R01_WITNESS_MANIFEST_SCOPE_INVALID")
 
@@ -818,7 +819,7 @@ def build_r01_obligation_witness_manifest(
     manifest = EcologicalRelationObligationWitnessManifestV1(
         relation_ref=constraint.relation_ref,
         relation_kind=constraint.relation_kind,
-        scope_basis_digest=scope_snapshot.relation_basis_digest,
+        scope_basis_digest=scope_basis_digest,
         evidence_snapshot_digest=evidence_snapshot_digest,
         rule_snapshot_digest=rule_snapshot_digest,
         relation_constraint_basis_digest=constraint.relation_constraint_basis_digest,
