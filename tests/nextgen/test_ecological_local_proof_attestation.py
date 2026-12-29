@@ -524,7 +524,7 @@ def _build_local_source(
     rule_digests=None, claim_ref=None, evidence_refs=(),
     certificate_evidence_refs=None,
     root_rule_ref="rule:source-proof:root", extra_nodes=(),
-    semantic_role="", subject_ref="",
+    semantic_role="", subject_ref="", semantic_fact_kind="", semantic_fact_ref="",
 ):
     assignment = {
         "proof_ref": proof_ref,
@@ -533,6 +533,9 @@ def _build_local_source(
     if semantic_role:
         assignment["semantic_role"] = semantic_role
         assignment["subject_ref"] = subject_ref
+    if semantic_fact_kind:
+        assignment["semantic_fact_kind"] = semantic_fact_kind
+        assignment["semantic_fact_ref"] = semantic_fact_ref
     output = {
         "structure_ref": "structure:" + proof_ref.removeprefix("proof:").replace(":", "-"),
         "assignment": assignment,
@@ -1851,6 +1854,44 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                 "semantic_role": semantic_role,
                 "subject_ref": subject_ref,
             }
+        source_root_specs.update({
+            "H": {
+                "proof_ref": "proof:rsn:element:derived:delegated-agency",
+                "dependencies": (),
+                "input_effects": (),
+                "semantic_role": "R01_RSN_ELEMENT_ESTABLISHMENT",
+                "subject_ref": "constraint:r01:element:delegated-agency",
+                "semantic_fact_kind": "R01_RSN_ELEMENT",
+                "semantic_fact_ref": "constraint:r01:element:delegated-agency",
+            },
+            "I": {
+                "proof_ref": "proof:00-rsn:element:minimal:delegated-agency",
+                "dependencies": (),
+                "input_effects": (),
+                "semantic_role": "R01_RSN_ELEMENT_DENIAL_COLLAPSE",
+                "subject_ref": "constraint:r01:element:delegated-agency",
+                "semantic_fact_kind": "R01_ELEMENT_DENIAL_COLLAPSE",
+                "semantic_fact_ref": "proof:counterfactual-denial:v6-element",
+            },
+            "J": {
+                "proof_ref": "proof:rsn:element:non-substitutable:delegated-agency",
+                "dependencies": (),
+                "input_effects": (),
+                "semantic_role": "R01_RSN_ELEMENT_NON_SUBSTITUTION",
+                "subject_ref": "constraint:r01:element:delegated-agency",
+                "semantic_fact_kind": "R01_CANDIDATE_LANGUAGE_NON_SUBSTITUTION",
+                "semantic_fact_ref": "candidate-language:r01:delegated-agency",
+            },
+            "K": {
+                "proof_ref": "proof:environment-parameter:v6-element-replay",
+                "dependencies": (),
+                "input_effects": (),
+                "semantic_role": "R01_ENVIRONMENT_PARAMETER_ANCHOR",
+                "subject_ref": "parameter:environment:delegated-agency",
+                "semantic_fact_kind": "R01_ENVIRONMENT_PARAMETER_BOUNDARY",
+                "semantic_fact_ref": "parameter:environment:delegated-agency",
+            },
+        })
 
     # Source-task certificates need evidence that actually supports each
     # root output. Reusing the participant P_id claim evidence here would
@@ -1872,6 +1913,9 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         if spec.get("semantic_role"):
             output_assignment["semantic_role"] = spec["semantic_role"]
             output_assignment["subject_ref"] = spec["subject_ref"]
+        if spec.get("semantic_fact_kind"):
+            output_assignment["semantic_fact_kind"] = spec["semantic_fact_kind"]
+            output_assignment["semantic_fact_ref"] = spec["semantic_fact_ref"]
         output = {
             "structure_ref": "structure:" + proof_ref.removeprefix("proof:").replace(":", "-"),
             "assignment": output_assignment,
@@ -1975,6 +2019,9 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         if spec.get("semantic_role"):
             output_assignment["semantic_role"] = spec["semantic_role"]
             output_assignment["subject_ref"] = spec["subject_ref"]
+        if spec.get("semantic_fact_kind"):
+            output_assignment["semantic_fact_kind"] = spec["semantic_fact_kind"]
+            output_assignment["semantic_fact_ref"] = spec["semantic_fact_ref"]
         output = {
             "structure_ref": "structure:" + proof_ref.removeprefix("proof:").replace(":", "-"),
             "assignment": output_assignment,
@@ -2514,7 +2561,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     extra_sources = {}
     extra_bindings = {}
     if include_environment_parameter_binding:
-        for letter in "DEFG":
+        for letter in "DEFGHIJK":
             spec = source_root_specs[letter]
             extra_sources[letter] = _build_local_source(
                 scope, spec["proof_ref"], (), (), local_authority, NOW,
@@ -2524,6 +2571,8 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                 root_rule_ref=source_root_rule_refs[letter],
                 semantic_role=spec["semantic_role"],
                 subject_ref=spec["subject_ref"],
+                semantic_fact_kind=spec.get("semantic_fact_kind", ""),
+                semantic_fact_ref=spec.get("semantic_fact_ref", ""),
             )
             extra_bindings[letter] = _local_source_binding(
                 extra_sources[letter],
@@ -2697,6 +2746,14 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             ("R01_PARTICIPANT_IDENTITY_INDEPENDENCE", "object:b"): extra_bindings["E"],
             ("R01_TARGET_IDENTITY_INDEPENDENCE", "object:a"): extra_bindings["F"],
             ("R01_TARGET_IDENTITY_INDEPENDENCE", "object:b"): extra_bindings["G"],
+            ("R01_RSN_ELEMENT_ESTABLISHMENT", "constraint:r01:element:delegated-agency"):
+                extra_bindings["H"],
+            ("R01_RSN_ELEMENT_DENIAL_COLLAPSE", "constraint:r01:element:delegated-agency"):
+                extra_bindings["I"],
+            ("R01_RSN_ELEMENT_NON_SUBSTITUTION", "constraint:r01:element:delegated-agency"):
+                extra_bindings["J"],
+            ("R01_ENVIRONMENT_PARAMETER_ANCHOR", "parameter:environment:delegated-agency"):
+                extra_bindings["K"],
         })
     local_bindings = []
     local_refs_by_role_subject = {}
@@ -4104,7 +4161,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     # bundle may be turned into a signed source-task receipt.
     source_worker_decisions = {}
     source_execution_order = (
-        ("G", "F", "E", "D", "C", "B", "A")
+        ("K", "J", "I", "H", "G", "F", "E", "D", "C", "B", "A")
         if include_environment_parameter_binding else ("C", "B", "A")
     )
     for letter in source_execution_order:
@@ -6518,7 +6575,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             for proof_ref, decision in state["source_worker_decisions"].items()
             if decision.status is ProofRevalidationStatus.PASS
         ))
-        assert len(verified_source_proof_refs) == 7
+        assert len(verified_source_proof_refs) == 11
         verified_proof_refs = tuple(sorted({
             *verified_source_proof_refs,
             element_denial_proof_ref,
@@ -6527,12 +6584,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         missing_verified_proof_refs = tuple(sorted(
             set(required_proof_refs) - set(verified_proof_refs)
         ))
-        assert missing_verified_proof_refs == tuple(sorted({
-            element_constraint_proof_ref,
-            element_minimality_proof_ref,
-            element_non_substitution_proof_ref,
-            environment_parameter_proof_ref,
-        }))
+        assert missing_verified_proof_refs == ()
         integrated_semantic_result = _environment_derivation_semantics(
             constraint=relation_constraint,
             scope_snapshot=base_scope_template,
@@ -6560,10 +6612,11 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             })),
             relation_certificate=schema8_root_build.certificate,
         )
-        assert integrated_semantic_result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
-        assert integrated_semantic_result.issues == (
-            "ECOLOGICAL_ENVIRONMENT_REQUIRED_PROOF_NOT_REPLAYED",
+        assert integrated_semantic_result.status is EcologicalRelationSemanticStatus.PROVEN, (
+            integrated_semantic_result.status,
+            integrated_semantic_result.issues,
         )
+        assert integrated_semantic_result.issues == ()
         observed["schema8_integrated_artifact"] = integrated_schema8_artifact
         observed["schema8_integrated_semantic_result"] = integrated_semantic_result
         observed["schema8_verified_source_proof_refs"] = verified_proof_refs
