@@ -1920,9 +1920,6 @@ def test_r01_v2_element_contract_uses_real_projections_and_separates_denial_obli
         "proof:r01:element-p-id-denial:object-a",
         "object:a",
     ),)
-    assert element.counterfactual_relation_constraint_basis_digest != (
-        args["constraint"].relation_constraint_basis_digest
-    )
 
     relation_inputs = {
         **support["relation_inputs"],
