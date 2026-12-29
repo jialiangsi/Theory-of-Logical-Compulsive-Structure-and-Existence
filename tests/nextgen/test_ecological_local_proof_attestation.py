@@ -1966,12 +1966,16 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     source_root_expressions = {}
     for letter, spec in source_root_specs.items():
         proof_ref = spec["proof_ref"]
+        output_assignment = {
+            "proof_ref": proof_ref,
+            "dependency_refs_digest": digest(list(spec["dependencies"])),
+        }
+        if spec.get("semantic_role"):
+            output_assignment["semantic_role"] = spec["semantic_role"]
+            output_assignment["subject_ref"] = spec["subject_ref"]
         output = {
             "structure_ref": "structure:" + proof_ref.removeprefix("proof:").replace(":", "-"),
-            "assignment": {
-                "proof_ref": proof_ref,
-                "dependency_refs_digest": digest(list(spec["dependencies"])),
-            },
+            "assignment": output_assignment,
             "effect": "LOCAL_PROOF:PROVEN",
         }
         input_slots = tuple(
