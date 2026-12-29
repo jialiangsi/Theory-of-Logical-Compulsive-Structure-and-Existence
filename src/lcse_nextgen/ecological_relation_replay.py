@@ -3031,6 +3031,7 @@ def build_ecological_relation_root_node_v3(
 
     nodes_by_kind: dict[str, list[ProofCertificateNodeV2]] = {}
     frame_assignment = None
+    witness_manifest_digest = None
     for node in obligation_nodes:
         output = node.output_structure
         assignment = output.get("assignment") if isinstance(output, Mapping) else None
@@ -3070,12 +3071,19 @@ def build_ecological_relation_root_node_v3(
             frame_assignment = current_frame
         elif current_frame != frame_assignment:
             raise ValueError("ECOLOGICAL_RELATION_ROOT_NODE_V3_FRAME_DISAGREEMENT")
+        if include_witness_manifest:
+            current_manifest_digest = assignment.get("obligation_witness_manifest_digest")
+            if not _sha(current_manifest_digest):
+                raise ValueError("ECOLOGICAL_RELATION_ROOT_NODE_V3_WITNESS_MANIFEST_BINDING_MISSING")
+            if witness_manifest_digest is None:
+                witness_manifest_digest = current_manifest_digest
+            elif current_manifest_digest != witness_manifest_digest:
+                raise ValueError("ECOLOGICAL_RELATION_ROOT_NODE_V3_WITNESS_MANIFEST_FRAME_DISAGREEMENT")
         nodes_by_kind.setdefault(kind, []).append(node)
 
     if tuple(sorted(nodes_by_kind)) != tuple(sorted(expected_kinds)):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_NODE_V3_CANONICAL_OBLIGATION_SET_INCOMPLETE")
 
-    expression = build_ecological_relation_root_expression_v3()
     inputs = {
         expression.input_slots[index].slot_ref: node.output_structure
         for index, node in enumerate(obligation_nodes)
