@@ -4277,14 +4277,31 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         # The expanded environment must alter an anchored parameter in the
         # scope basis itself. A boundary whose value labels differ while both
         # scope-basis digests are identical is not an environment transition.
-        environment_parameter_ref = "parameter:r01:element-replay"
-        baseline_environment_value_digest = digest({"environment": "baseline"})
-        expanded_environment_value_digest = digest({"environment": "expanded"})
-        expanded_parameters = dict(base_scope_template.parameter_digests)
-        expanded_parameters[environment_parameter_ref] = expanded_environment_value_digest
+        environment_parameter_ref = "predicate:delegated-agency-boundary"
+        baseline_environment_binding = next(
+            item for item in state["scope"].semantic_domain.bindings
+            if item.semantic_ref == environment_parameter_ref
+            and item.kind == "PREDICATE"
+        )
+        baseline_environment_value_digest = baseline_environment_binding.signature_digest
+        expanded_environment_value_digest = digest({
+            "parameter_ref": environment_parameter_ref,
+            "environment_state": "expanded",
+            "evidence_snapshot_digest": state["bundle_evidence_snapshot"].snapshot_digest,
+            "object_domain_digest": base_scope_template.object_domain.snapshot_digest,
+            "rule_snapshot_digest": state["builder"].rule_store.snapshot().snapshot_digest,
+        })
+        expanded_semantic_domain = replace(
+            base_scope_template.semantic_domain,
+            bindings=tuple(
+                replace(item, signature_digest=expanded_environment_value_digest)
+                if item.semantic_ref == environment_parameter_ref else item
+                for item in base_scope_template.semantic_domain.bindings
+            ),
+        )
         base_scope_template = replace(
             base_scope_template,
-            parameter_digests=tuple(sorted(expanded_parameters.items())),
+            semantic_domain=expanded_semantic_domain,
         )
         assert base_scope_template.validate() == ()
         assert state["scope"].relation_basis_digest != base_scope_template.relation_basis_digest
