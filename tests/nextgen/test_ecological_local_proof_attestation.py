@@ -1760,7 +1760,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     rule_authority_id = "authority:two-pid-v6-rule-publication"
     rule_authority = HMACRuleAuthorityVerifier(rule_authority_key, rule_authority_id)
     extra_source_root_rule_refs = (
-        tuple("rule:source-proof:root:" + letter for letter in "DEFG")
+        tuple("rule:source-proof:root:" + letter for letter in "DEFGHIJK")
         if include_environment_parameter_binding else ()
     )
     rule_refs = (
