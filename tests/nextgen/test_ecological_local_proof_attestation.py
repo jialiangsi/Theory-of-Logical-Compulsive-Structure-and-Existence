@@ -1626,6 +1626,15 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                     "v1",
                     digest({"predicate": "delegated-agency-boundary"}),
                 ),
+                SemanticBinding(
+                    "parameter:environment:delegated-agency",
+                    "CONSTRAINT",
+                    "v1",
+                    digest({
+                        "environment_parameter": "delegated-agency",
+                        "state": "baseline",
+                    }),
+                ),
             ),
             key=lambda item: item.semantic_ref,
         ))
@@ -2016,7 +2025,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     # Freeze a genuine pre-expansion identity scope, then derive the expanded
     # environment by changing the anchored constraint value and identity target
     # set. The baseline P_ID receipt below is issued against this frozen scope.
-    environment_parameter_ref = "predicate:delegated-agency-boundary"
+    environment_parameter_ref = "parameter:environment:delegated-agency"
     baseline_parameter_binding = next(
         item for item in scope.semantic_domain.bindings
         if item.semantic_ref == environment_parameter_ref
