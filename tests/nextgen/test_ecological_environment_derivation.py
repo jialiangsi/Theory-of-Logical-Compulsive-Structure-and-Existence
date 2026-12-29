@@ -2001,10 +2001,15 @@ def test_schema8_witness_manifest_verifier_binds_each_subject_to_its_proof_node(
         }
     )
     fully_rebound_certificate = SimpleNamespace(nodes=tuple(tampered_nodes))
+    tampered_expected_witness = next(
+        item for item in raw_witnesses
+        if item["obligation_kind"] == first_entry.obligation_kind
+        and item["subject_ref"] == first_entry.subject_ref
+    )
     assert _verify_environment_obligation_witness(
         fully_rebound_artifact,
         fully_rebound_certificate,
-        raw_witnesses[0],
+        tampered_expected_witness,
     ) is False
 
 
