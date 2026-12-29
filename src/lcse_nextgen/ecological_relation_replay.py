@@ -378,6 +378,8 @@ def build_ecological_relation_obligation_expression_v3(
     witness_assignment: Mapping[str, Any],
     max_input_slots: int = 128,
     frame_from_first_input: bool = False,
+    include_witness_manifest: bool = False,
+    witness_subject_from_first_input: bool = False,
 ):
     """Build a bounded finite-rule/3 expression for one typed obligation kind.
 
@@ -396,7 +398,11 @@ def build_ecological_relation_obligation_expression_v3(
         or type(max_input_slots) is not int
         or not 0 <= max_input_slots <= 128
         or type(frame_from_first_input) is not bool
+        or type(include_witness_manifest) is not bool
+        or type(witness_subject_from_first_input) is not bool
         or (frame_from_first_input and max_input_slots < 1)
+        or (include_witness_manifest and not frame_from_first_input)
+        or (witness_subject_from_first_input and not include_witness_manifest)
         or any(
             not _ref(field) or field in {
                 "condition_gate", "member_proof_refs", "member_proof_refs_digest",
@@ -486,6 +492,8 @@ def build_ecological_relation_obligation_expression_v3(
             "relation_constraint_element_refs_digest": "relation_constraint_element_refs_digest",
             "relation_constraint_element_bindings_digest": "relation_constraint_element_bindings_digest",
         }
+        if include_witness_manifest:
+            frame_sources["obligation_witness_manifest_digest"] = "obligation_witness_manifest_digest"
         output_bindings.extend(
             FiniteRuleOutputBindingV3(
                 field, "string",
@@ -493,6 +501,17 @@ def build_ecological_relation_obligation_expression_v3(
             )
             for field, source_field in frame_sources.items()
         )
+        if witness_subject_from_first_input:
+            output_bindings.extend((
+                FiniteRuleOutputBindingV3(
+                    "environment_obligation_witness_manifest_digest", "string",
+                    {"op": "input", "slot_ref": first_slot, "path": "assignment.obligation_witness_manifest_digest"},
+                ),
+                FiniteRuleOutputBindingV3(
+                    "environment_obligation_witness_subject_ref", "string",
+                    {"op": "input", "slot_ref": first_slot, "path": "assignment.subject_ref"},
+                ),
+            ))
         output_bindings.append(FiniteRuleOutputBindingV3(
             "required_proof_refs_digest", "string",
             {
@@ -529,6 +548,7 @@ def build_ecological_relation_obligation_node_v2(
     proof_refs: tuple[str, ...],
     proof_reference_bindings: tuple[EcologicalProofReferenceBinding, ...],
     proof_reference_nodes: tuple[ProofCertificateNodeV2, ...],
+    witness_source_proof_ref: str = "",
 ) -> ProofCertificateNodeV2:
     """Instantiate one relation obligation node from typed proof-reference leaves."""
     from .finite_rule_v2 import (
@@ -547,6 +567,7 @@ def build_ecological_relation_obligation_node_v2(
         or any(not (_ref(item) and item.startswith("proof:")) for item in proof_refs)
         or not isinstance(proof_reference_bindings, tuple)
         or not isinstance(proof_reference_nodes, tuple)
+        or (witness_source_proof_ref and (not _ref(witness_source_proof_ref) or witness_source_proof_ref not in proof_refs))
     ):
         raise ValueError("ECOLOGICAL_OBLIGATION_NODE_BUILD_INPUT_INVALID")
 
@@ -566,7 +587,7 @@ def build_ecological_relation_obligation_node_v2(
     ):
         raise ValueError("ECOLOGICAL_OBLIGATION_NODE_PROOF_REFERENCE_SET_INVALID")
 
-    selected = tuple(sorted(
+    selected_sorted = tuple(sorted(
         (
             (
                 binding_by_proof_ref[proof_ref],
@@ -576,6 +597,18 @@ def build_ecological_relation_obligation_node_v2(
         ),
         key=lambda item: item[0].certificate_node_ref,
     ))
+    if any(node is None for _binding, node in selected_sorted):
+        raise ValueError("ECOLOGICAL_OBLIGATION_NODE_PROOF_REFERENCE_NODE_MISSING")
+    if witness_source_proof_ref:
+        witness_item = next(
+            (item for item in selected_sorted if item[0].proof_ref == witness_source_proof_ref),
+            None,
+        )
+        if witness_item is None:
+            raise ValueError("ECOLOGICAL_OBLIGATION_NODE_WITNESS_SOURCE_MISSING")
+        selected = (witness_item,) + tuple(item for item in selected_sorted if item != witness_item)
+    else:
+        selected = selected_sorted
     if any(node is None for _binding, node in selected):
         raise ValueError("ECOLOGICAL_OBLIGATION_NODE_PROOF_REFERENCE_NODE_MISSING")
 
@@ -2787,7 +2820,7 @@ _R01_ROOT_FRAME_ASSIGNMENT_FIELDS = (
 )
 
 
-def build_ecological_relation_root_expression_v3():
+def build_ecological_relation_root_expression_v3(*, include_witness_manifest: bool = False):
     """Return the reusable finite-rule/3 root expression for canonical R01.
 
     The expression copies the frozen relation frame from the first typed
@@ -2801,6 +2834,8 @@ def build_ecological_relation_root_expression_v3():
         FiniteRuleOutputBindingV3, validate_finite_rule_v3,
     )
 
+    if type(include_witness_manifest) is not bool:
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_RULE_V3_INPUT_INVALID")
     kinds = ecological_relation_proof_obligation_kinds(
         EcologicalRelationKind.ENVIRONMENT_DERIVATION,
     )
@@ -2843,6 +2878,11 @@ def build_ecological_relation_root_expression_v3():
         )
         for field in _R01_ROOT_FRAME_ASSIGNMENT_FIELDS
     )
+    if include_witness_manifest:
+        outputs.append(FiniteRuleOutputBindingV3(
+            "obligation_witness_manifest_digest", "string",
+            {"op": "input", "slot_ref": first_slot, "path": "assignment.obligation_witness_manifest_digest"},
+        ))
     expression = FiniteRuleExpressionV3(
         schema_version="finite-rule/3",
         input_slots=slots,
@@ -2985,6 +3025,7 @@ class EcologicalRelationObligationNodeSpecV1:
     rule_ref: str
     rule_version: str
     proof_refs: tuple[str, ...]
+    witness_source_proof_ref: str = ""
 
     def validate(self) -> tuple[str, ...]:
         issues = []
@@ -3006,6 +3047,11 @@ class EcologicalRelationObligationNodeSpecV1:
             or any(not _ref(item) or not item.startswith("proof:") for item in self.proof_refs)
         ):
             issues.append("R01_OBLIGATION_SPEC_PROOF_REFS_INVALID")
+        if self.witness_source_proof_ref and (
+            not _ref(self.witness_source_proof_ref)
+            or self.witness_source_proof_ref not in self.proof_refs
+        ):
+            issues.append("R01_OBLIGATION_SPEC_WITNESS_SOURCE_INVALID")
         return tuple(issues)
 
 
@@ -3031,6 +3077,7 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
     relation_constraint_element_bindings: tuple[EcologicalRelationConstraintElementProofInputV2, ...],
     environment_derivation_binding: EcologicalEnvironmentDerivationArtifactBinding,
     obligation_specs: tuple[EcologicalRelationObligationNodeSpecV1, ...],
+    obligation_witness_manifest: EcologicalRelationObligationWitnessManifestV1 | None = None,
     root_rule_ref: str,
     root_rule_version: str,
     root_node_ref: str,
@@ -3082,6 +3129,11 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
         or len({item.constraint_ref for item in relation_constraint_element_bindings})
             != len(relation_constraint_element_bindings)
         or not isinstance(environment_derivation_binding, EcologicalEnvironmentDerivationArtifactBinding)
+        or (obligation_witness_manifest is not None and (
+            not isinstance(obligation_witness_manifest, EcologicalRelationObligationWitnessManifestV1)
+            or obligation_witness_manifest.validate()
+            or obligation_witness_manifest.validate_r01_coverage()
+        ))
         or not isinstance(obligation_specs, tuple)
         or not obligation_specs
         or obligation_specs != tuple(sorted(
@@ -3149,6 +3201,7 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
             "environment_parameter_boundary_digest": binding.environment_parameter_boundary_digest,
             "relation_constraint_element_refs_digest": binding.relation_constraint_element_refs_digest,
             "relation_constraint_element_bindings_digest": binding.relation_constraint_element_bindings_digest,
+            "obligation_witness_manifest_digest": binding.obligation_witness_manifest_digest,
         }
         frame_by_binding.append(frame)
     expected_frame = frame_by_binding[0]
@@ -3186,6 +3239,20 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
             != expected_element_refs_digest
         or expected_frame["relation_constraint_element_bindings_digest"]
             != expected_element_bindings_digest
+        or (obligation_witness_manifest is None and expected_frame["obligation_witness_manifest_digest"])
+        or (obligation_witness_manifest is not None and (
+            expected_frame["obligation_witness_manifest_digest"] != obligation_witness_manifest.content_digest
+            or obligation_witness_manifest.relation_ref != relation_ref
+            or obligation_witness_manifest.relation_kind is not EcologicalRelationKind.ENVIRONMENT_DERIVATION
+            or obligation_witness_manifest.scope_basis_digest != scope_snapshot.relation_basis_digest
+            or obligation_witness_manifest.evidence_snapshot_digest != expected_frame["evidence_snapshot_digest"]
+            or obligation_witness_manifest.rule_snapshot_digest != rule_snapshot.snapshot_digest
+            or obligation_witness_manifest.relation_constraint_basis_digest != expected_frame["relation_constraint_basis_digest"]
+            or obligation_witness_manifest.parameter_boundary_digest != environment_derivation_binding.parameter_boundary_digest
+            or obligation_witness_manifest.source_ref != environment_derivation_binding.source_ref
+            or obligation_witness_manifest.participant_refs != participants
+            or obligation_witness_manifest.element_refs != expected_element_refs
+        ))
     ):
         raise ValueError(
             "ECOLOGICAL_RELATION_ROOT_V3_PROOF_REFERENCE_FRAME_MISMATCH"
@@ -3232,6 +3299,18 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
     obligation_nodes = []
     seen_node_refs = set()
     seen_kinds = set()
+    seen_witness_subjects = set()
+    witness_roles = {
+        "PARTICIPANT_IDENTITY_INDEPENDENCE": "R01_PARTICIPANT_IDENTITY_INDEPENDENCE",
+        "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": "R01_RSN_ELEMENT_ESTABLISHMENT",
+        "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": "R01_RSN_ELEMENT_ESTABLISHMENT",
+        "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": "R01_RSN_ELEMENT_DENIAL_COLLAPSE",
+        "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": "R01_RSN_ELEMENT_NON_SUBSTITUTION",
+        "SOURCE_CORE_PRESERVED": "R01_SOURCE_CORE_PRESERVATION",
+        "SOURCE_NON_ALIENATION": "R01_SOURCE_NON_ALIENATION",
+        "TARGETS_INDEPENDENT": "R01_TARGET_IDENTITY_INDEPENDENCE",
+    }
+    binding_by_ref = {item.proof_ref: item for item in proof_reference_bindings}
     for spec in obligation_specs:
         if (
             not isinstance(spec, EcologicalRelationObligationNodeSpecV1)
@@ -3242,6 +3321,28 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
             raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_OBLIGATION_SPEC_INVALID")
         seen_node_refs.add(spec.node_ref)
         seen_kinds.add(spec.obligation_kind)
+        if obligation_witness_manifest is None:
+            if spec.witness_source_proof_ref:
+                raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_UNEXPECTED_WITNESS_SOURCE")
+        else:
+            required_role = witness_roles.get(spec.obligation_kind)
+            if required_role is None:
+                if spec.witness_source_proof_ref:
+                    raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_UNEXPECTED_WITNESS_SOURCE")
+            else:
+                witness_binding = binding_by_ref.get(spec.witness_source_proof_ref)
+                if (
+                    witness_binding is None
+                    or witness_binding.semantic_role != required_role
+                    or not witness_binding.subject_ref
+                    or (spec.obligation_kind, witness_binding.subject_ref) not in {
+                        (entry.obligation_kind, entry.subject_ref)
+                        for entry in obligation_witness_manifest.entries
+                    }
+                    or (spec.obligation_kind, witness_binding.subject_ref) in seen_witness_subjects
+                ):
+                    raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_WITNESS_SOURCE_ROLE_SUBJECT_INVALID")
+                seen_witness_subjects.add((spec.obligation_kind, witness_binding.subject_ref))
         rule, expression = resolve_published_expression(
             spec.rule_ref, spec.rule_version,
         )
@@ -3249,6 +3350,8 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
             obligation_kind=spec.obligation_kind,
             witness_assignment={},
             frame_from_first_input=True,
+            include_witness_manifest=obligation_witness_manifest is not None,
+            witness_subject_from_first_input=bool(spec.witness_source_proof_ref),
         )
         if finite_rule_v3_digest(expression) != finite_rule_v3_digest(canonical_expression):
             raise ValueError(
@@ -3265,6 +3368,7 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
             proof_refs=spec.proof_refs,
             proof_reference_bindings=proof_reference_bindings,
             proof_reference_nodes=proof_reference_nodes,
+            witness_source_proof_ref=spec.witness_source_proof_ref,
         ))
     if tuple(sorted(seen_kinds)) != tuple(sorted(expected_kinds)):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_CANONICAL_OBLIGATION_SET_INCOMPLETE")
@@ -3296,10 +3400,19 @@ def build_ecological_relation_root_certificate_from_published_rules_v3(
             "ECOLOGICAL_RELATION_ROOT_V3_ROLE_SUBJECT_COVERAGE_INVALID|"
             + "|".join(role_issues)
         )
+    if obligation_witness_manifest is not None:
+        manifest_pairs = {
+            (entry.obligation_kind, entry.subject_ref)
+            for entry in obligation_witness_manifest.entries
+        }
+        if seen_witness_subjects != manifest_pairs:
+            raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_WITNESS_COVERAGE_INCOMPLETE")
     root_rule, root_expression = resolve_published_expression(
         root_rule_ref, root_rule_version,
     )
-    canonical_root_expression = build_ecological_relation_root_expression_v3()
+    canonical_root_expression = build_ecological_relation_root_expression_v3(
+        include_witness_manifest=obligation_witness_manifest is not None,
+    )
     if finite_rule_v3_digest(root_expression) != finite_rule_v3_digest(canonical_root_expression):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_V3_ROOT_EXPRESSION_NOT_CANONICAL")
     root_node = build_ecological_relation_root_node_v3(
