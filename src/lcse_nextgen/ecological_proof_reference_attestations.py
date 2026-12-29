@@ -329,6 +329,27 @@ class EcologicalProofReferenceAttestation:
                             == (self.binding.subject_ref,)
                     )
                 if (
+                    not role_subject_bound
+                    and self.binding.semantic_role == "R01_DERIVED_TARGET_P_ID_DENIAL"
+                    and isinstance(root_assignment, Mapping)
+                    and root_output is not None
+                ):
+                    # Environment derivation denies the expanded target's P_id
+                    # while preserving the distinct source participant's P_id.
+                    # The role subject is therefore the denied target, whereas
+                    # the certificate's source_ref and signed target contract
+                    # identify the independently verified source participant.
+                    source_ref = root_assignment.get("source_ref")
+                    role_subject_bound = (
+                        root_output.get("effect") == "P_ID_COUNTERFACTUAL_DENIAL_PROVEN"
+                        and isinstance(source_ref, str)
+                        and source_ref.startswith("object:")
+                        and source_ref != self.binding.subject_ref
+                        and root_assignment.get("denied_target_ref") == self.binding.subject_ref
+                        and root_assignment.get("relation_ref") == self.relation_ref
+                        and tuple(contract.required_identity_target_refs) == (source_ref,)
+                    )
+                if (
                     root_output is None
                     or not isinstance(root_assignment, Mapping)
                     or root_output.get("structure_ref") != contract.expected_structure_ref
