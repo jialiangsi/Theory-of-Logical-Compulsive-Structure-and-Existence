@@ -138,3 +138,23 @@ Recovery commit 51d789fee3b51b63a305ae9604a0def1490576942c641a9ec542647c8c823a57
 - This is not a full R01 acceptance: the structural root-builder fixture still uses synthetic proof-reference leaves; full semantic evaluator recomputation against a schema/8 artifact with the V2 R(S_n) element contract, source-attestation closure, full-root V6 PASS, actual PostgreSQL write/readback, coordinator/admission/SIR and the frozen adversarial matrix remain OPEN.
 
 **Next single unit:** replace synthetic proof-reference leaves in the existing schema/8 root-builder path with the real source-attested proof DAG/participant P_id receipts, then pass that exact schema/8 root bundle through the existing V6 worker. Do not rebuild the manifest/root builder or create another test harness. The full semantic evaluator/V2 element conformance is a required subgate within this integration, not a new engine.
+
+
+## 11. R01 next integration boundary — do not conflate the existing fixtures
+
+The repository currently contains three complementary but not yet unified fixtures:
+
+1. tests/nextgen/test_ecological_environment_derivation.py: actual evidence-backed P_id projections/receipts, source-baseline comparison, counterfactual denial witness/certificate and the R01 semantic evaluator. It exercises the semantic evaluator with the existing inline-witness artifact, not the final schema/8 artifact.
+2. tests/nextgen/test_ecological_local_proof_attestation.py, helper _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding: two real participant P_id receipts and a real A→B→C local-source proof DAG; the source tasks pass the existing isolated V6 worker. Its root integration remains the legacy schema/4 two-obligation artifact.
+3. The same local-proof test's schema/8 root-builder section: complete twelve-kind/14-node witness-bearing root and schema/8 artifact, but its R01 local role/subject proof refs, V2 element counterfactual fields and environment projection/denial binding are synthetic structural inputs. They are not the A→B→C source-attested DAG.
+
+**Do not claim the A→B→C source DAG already attests the 13 local R01 role/subject refs. It does not.** The schema/8 root fixture declares 13 unique local role/subject proof refs in local_role_subjects; two participant P_id receipt refs are separate and already real. The existing attestation set covers participant/baseline P_id plus A/B/C, not those 13 R01 local refs.
+
+**Next single integration unit:** unify the three existing fixtures under one frozen tenant/scope/evidence/rule snapshot, without creating a new harness or engine:
+- Replace synthetic V2 R(S_n) projection/counterfactual fields with the actual baseline/expanded participant projections and verified P_id denial certificate/witness from the environment-derivation fixture.
+- Build the typed environment binding and schema/8 witness manifest from those exact inputs; run the existing full semantic evaluator against the schema/8 artifact and require recomputed facts to match.
+- Resolve every required R01 proof ref through the existing source proof DAG/attestation provider. Provide a role/subject-correct source attestation for each of the 13 local role/subject refs, or prove an exact valid reuse mapping; do not silently count A/B/C as covering them. Reuse the two real participant P_id receipt attestations.
+- Put the exact schema/8 artifact and root certificate into the existing ProofReplayInputBundle; run the existing isolated V6 worker and require PASS for that exact bundle digest. Preserve the schema/4 fixture only as a negative regression.
+- Carry the same artifact digest through existing PostgreSQL store write/readback, coordinator relation PROVEN, admission SATISFIED and authorized SIR handoff; then run the frozen invalidation matrix.
+
+This is R01.3.4 integration work, not another root/manifest implementation. The already accepted schema/8 structure, manifest builder, root assembler, source provider, V6 worker and artifact store must be reused. Do not add a parallel proof engine, V6 harness, or database path.
