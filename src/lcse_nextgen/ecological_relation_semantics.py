@@ -986,8 +986,23 @@ def _verify_environment_denial_witness(
     denial_evidence_domain_refs = {
         item.evidence_ref for item in getattr(counterfactual_scope.evidence_domain, "entries", ())
     }
-    if not expanded_evidence_refs.issubset(denial_evidence_domain_refs):
-        return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_EVIDENCE_DOMAIN_SHRANK"
+    source_proof_evidence_refs = set(
+        getattr(source_proof, "evidence_refs", ())
+    )
+    # A target-denial frame is a source-local counterfactual projection, not
+    # a byte-for-byte copy of every unrelated expanded-environment evidence
+    # item. It must retain the exact evidence closure used by the independently
+    # replayed source proof and denial witness, and may not introduce evidence
+    # outside the expanded frame plus those explicit proof-bound refs.
+    if not source_proof_evidence_refs.issubset(denial_evidence_domain_refs):
+        return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_SOURCE_PROOF_EVIDENCE_OUT_OF_SCOPE"
+    allowed_counterfactual_evidence_refs = (
+        expanded_evidence_refs
+        | source_proof_evidence_refs
+        | set(witness.denial_evidence_refs)
+    )
+    if not denial_evidence_domain_refs.issubset(allowed_counterfactual_evidence_refs):
+        return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_EVIDENCE_OUTSIDE_BOUND_SCOPE"
     for name in (
         "tenant_ref", "scope_id", "anchor_ref", "target_ref",
         "logic_layer_ref", "limiting_standard_ref", "application_range_ref",
@@ -1029,6 +1044,7 @@ def _verify_environment_denial_witness(
             getattr(counterfactual_evidence, "snapshot_digest", None)
                 != witness.counterfactual_evidence_snapshot_digest
             or not set(witness.denial_evidence_refs).issubset(snapshot_refs)
+            or not source_proof_evidence_refs.issubset(snapshot_refs)
         ):
             return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_DENIAL_EVIDENCE_OUT_OF_SCOPE"
     if source_evidence is None:
