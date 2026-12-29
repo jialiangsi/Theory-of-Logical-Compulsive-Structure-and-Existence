@@ -10,6 +10,7 @@ from lcse_nextgen.ecological_relation_semantics import (
     _participant_projection,
     _projection_digest,
     _verify_environment_denial_witness,
+    build_r01_obligation_witness_manifest,
 )
 from lcse_nextgen.ecological_relation_replay import (
     EcologicalEnvironmentDenialProofBinding,
@@ -18,6 +19,7 @@ from lcse_nextgen.ecological_relation_replay import (
     EcologicalProofObligationBinding,
     EcologicalProofReferenceBinding,
     EcologicalRelationProofArtifact,
+    ecological_proof_reference_output_v2,
     seal_ecological_relation_proof_artifact,
 )
 from lcse_nextgen.postgres_ecological_relation_proof_artifact_store import (
@@ -941,6 +943,11 @@ def _world(*, with_test_support=False, tenant_ref=None):
         "proof_reference_attestations": attestations,
         "verified_proof_refs": constraint.required_proof_refs,
         "verified_p_id_receipt_refs": verified_receipts,
+        "baseline_projection": baseline_projection,
+        "expanded_source_projection": expanded_source_projection,
+        "expanded_target_projection": expanded_target_projection,
+        "baseline_receipt_ref": baseline_identity_record.receipt.receipt_ref,
+        "environment_derivation_binding": environment_binding,
         "relation_certificate": relation_certificate,
     }
     if with_test_support:
