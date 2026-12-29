@@ -3623,7 +3623,11 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             source_revalidation_receipt=receipt,
             source_revalidation_scope=source_plan.new_scope,
             source_replay_bundle_digest=replay_digest,
-            schema_version="lcse-ecological-proof-reference-attestation/3",
+            schema_version=(
+                "lcse-ecological-proof-reference-attestation/4"
+                if binding.semantic_role or binding.subject_ref
+                else "lcse-ecological-proof-reference-attestation/3"
+            ),
         )
 
     local_source_attestations = {
