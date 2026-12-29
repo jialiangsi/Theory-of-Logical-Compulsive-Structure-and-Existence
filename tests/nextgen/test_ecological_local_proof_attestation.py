@@ -6736,6 +6736,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                 ),
             })),
             relation_certificate=schema8_root_build.certificate,
+            counterfactual_frames=(target_denial_frame,),
         )
         assert integrated_semantic_result.status is EcologicalRelationSemanticStatus.PROVEN, (
             integrated_semantic_result.status,
