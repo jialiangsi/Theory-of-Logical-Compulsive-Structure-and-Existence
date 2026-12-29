@@ -5465,6 +5465,364 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         assert denial_verified is True, denial_issue
         observed["element_denial_attestation"] = local_denial_attestation
 
+        # Assemble the same real V2 element + environment binding + witness
+        # manifest into the existing schema/8 root path. The other local role
+        # refs remain deliberately unverified; this is a same-artifact
+        # integration checkpoint, not final R01 acceptance.
+        from lcse_nextgen.ecological_relation_replay import (
+            EcologicalRelationObligationNodeSpecV1,
+            build_ecological_relation_root_certificate_from_published_rules_v3,
+            build_ecological_relation_proof_artifact,
+            ecological_proof_reference_output_v2,
+        )
+        from lcse_nextgen.ecological_relation_semantics import (
+            _participant_projection,
+            _verify_environment_obligation_witness,
+            _environment_derivation_semantics,
+            build_r01_obligation_witness_manifest,
+        )
+        from lcse_nextgen.relation_semantics import (
+            EcologicalRelationPreconditionResult,
+            EcologicalRelationPreconditionStatus,
+        )
+        from lcse_nextgen.postgres_ecological_relation_proof_artifact_store import (
+            PostgresEcologicalRelationProofArtifactStore,
+        )
+
+        integrated_evidence_digest = state["bundle_evidence_snapshot"].snapshot_digest
+        integrated_rule_snapshot = state["rule_snapshot"]
+        integrated_participants = tuple(sorted(base_scope_template.identity_target_refs))
+        integrated_universe = tuple(sorted(state["participants"]))
+        baseline_projection = _participant_projection(
+            participant_ref,
+            state["baseline_contract"],
+            state["baseline_record"],
+            state["scope"],
+            integrated_universe,
+            integrated_evidence_digest,
+        )
+        expanded_source_projection = _participant_projection(
+            participant_ref,
+            state["participant_contracts"][participant_ref],
+            state["participant_records"][participant_ref],
+            base_scope_template,
+            integrated_universe,
+            integrated_evidence_digest,
+        )
+        expanded_target_projection = _participant_projection(
+            denied_target_ref,
+            state["participant_contracts"][denied_target_ref],
+            state["participant_records"][denied_target_ref],
+            base_scope_template,
+            integrated_universe,
+            integrated_evidence_digest,
+        )
+        assert baseline_projection is not None
+        assert expanded_source_projection is not None
+        assert expanded_target_projection is not None
+        assert baseline_projection.projection_digest == (
+            state["baseline_record"].receipt.projection_digest
+        )
+        assert expanded_source_projection.projection_digest == (
+            state["participant_records"][participant_ref].receipt.projection_digest
+        )
+        assert expanded_target_projection.projection_digest == (
+            state["participant_records"][denied_target_ref].receipt.projection_digest
+        )
+        integrated_manifest = build_r01_obligation_witness_manifest(
+            relation_ref=relation_constraint.relation_ref,
+            scope_snapshot=base_scope_template,
+            constraint=relation_constraint,
+            evidence_snapshot_digest=integrated_evidence_digest,
+            rule_snapshot_digest=integrated_rule_snapshot.snapshot_digest,
+            environment_derivation_binding=environment_binding,
+            baseline_projection=baseline_projection,
+            expanded_source_projection=expanded_source_projection,
+            target_projections={denied_target_ref: expanded_target_projection},
+            baseline_receipt_ref=state["baseline_record"].receipt.receipt_ref,
+            participant_receipt_refs={
+                ref: state["participant_records"][ref].receipt.receipt_ref
+                for ref in integrated_participants
+            },
+        )
+        assert integrated_manifest.validate() == ()
+
+        participant_bindings_digest = digest([
+            item.body() for item in participant_identity_bindings
+        ])
+        element_refs_digest = digest([element_binding.constraint_ref])
+        element_bindings_digest = digest([element_binding.body()])
+        integrated_reference_bindings = []
+        for item in proof_reference_bindings:
+            if item.proof_ref == element_denial_proof_ref:
+                item = replace(
+                    item,
+                    source_scope_digest=proof.scope.scope_digest,
+                    source_certificate_digest=denial_certificate.certificate_digest,
+                    source_contract_ref=source_target_contract.contract_ref,
+                    source_receipt_ref="",
+                )
+            provisional = replace(
+                item,
+                relation_scope_basis_digest=base_scope_template.relation_basis_digest,
+                relation_evidence_snapshot_digest=integrated_evidence_digest,
+                relation_rule_snapshot_digest=integrated_rule_snapshot.snapshot_digest,
+                relation_ref=relation_constraint.relation_ref,
+                relation_constraint_basis_digest=relation_constraint.relation_constraint_basis_digest,
+                proof_target_assignment_digest=relation_constraint.proof_target_assignment_digest,
+                participant_refs_digest=digest(list(integrated_participants)),
+                participant_identity_bindings_digest=participant_bindings_digest,
+                environment_derivation_binding_digest=environment_binding.content_digest,
+                environment_source_ref=environment_binding.source_ref,
+                environment_target_refs_digest=digest(list(environment_binding.target_refs)),
+                environment_parameter_boundary_digest=environment_binding.parameter_boundary_digest,
+                relation_constraint_element_refs_digest=element_refs_digest,
+                relation_constraint_element_bindings_digest=element_bindings_digest,
+                obligation_witness_manifest_digest=integrated_manifest.content_digest,
+                expected_output_digest="0" * 64,
+            )
+            integrated_reference_bindings.append(replace(
+                provisional,
+                expected_output_digest=digest(
+                    ecological_proof_reference_output_v2(provisional)
+                ),
+            ))
+        integrated_reference_bindings = tuple(sorted(
+            integrated_reference_bindings, key=lambda item: item.proof_ref,
+        ))
+        assert len(integrated_reference_bindings) == 15
+        assert len({
+            item.semantic_role for item in integrated_reference_bindings
+            if item.source_kind != "P_ID_RECEIPT"
+        }) == 13
+
+        integrated_role_refs = r01_role_subject_refs
+        integrated_refs_for = dict(state["refs_for"])
+        integrated_refs_for.update({
+            "PARTICIPANT_IDENTITY_INDEPENDENCE": tuple(sorted(
+                integrated_role_refs[("R01_PARTICIPANT_IDENTITY_INDEPENDENCE", ref)]
+                for ref in integrated_participants
+            )),
+            "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": (element_constraint_proof_ref,),
+            "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING": (
+                integrated_role_refs[(
+                    "R01_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING",
+                    base_scope_template.scope_id,
+                )],
+            ),
+            "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": (element_constraint_proof_ref,),
+            "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": tuple(sorted((
+                element_minimality_proof_ref, element_denial_proof_ref,
+            ))),
+            "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": (
+                element_non_substitution_proof_ref,
+            ),
+            "ENVIRONMENT_PARAMETER_ANCHORED": (environment_parameter_proof_ref,),
+            "SOURCE_CORE_PRESERVED": (
+                integrated_role_refs[("R01_SOURCE_CORE_PRESERVATION", participant_ref)],
+            ),
+            "SOURCE_NON_ALIENATION": (
+                integrated_role_refs[("R01_SOURCE_NON_ALIENATION", participant_ref)],
+            ),
+            "TARGETS_INDEPENDENT": tuple(sorted(
+                integrated_role_refs[("R01_TARGET_IDENTITY_INDEPENDENCE", ref)]
+                for ref in integrated_participants
+            )),
+            "TARGET_DENIAL_COLLAPSES_SOURCE_CORE": (
+                environment_target_denial_proof_ref,
+            ),
+        })
+        witness_source_refs = {
+            "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": element_constraint_proof_ref,
+            "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": element_constraint_proof_ref,
+            "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": element_minimality_proof_ref,
+            "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": element_non_substitution_proof_ref,
+            "SOURCE_CORE_PRESERVED": integrated_role_refs[(
+                "R01_SOURCE_CORE_PRESERVATION", participant_ref,
+            )],
+            "SOURCE_NON_ALIENATION": integrated_role_refs[(
+                "R01_SOURCE_NON_ALIENATION", participant_ref,
+            )],
+        }
+        integrated_obligation_specs = []
+        for index, kind in enumerate(state["r01_obligation_kinds"]):
+            rule_ref = state["r01_schema8_obligation_rule_refs"][kind]
+            if kind in {"PARTICIPANT_IDENTITY_INDEPENDENCE", "TARGETS_INDEPENDENT"}:
+                role = (
+                    "R01_PARTICIPANT_IDENTITY_INDEPENDENCE"
+                    if kind == "PARTICIPANT_IDENTITY_INDEPENDENCE"
+                    else "R01_TARGET_IDENTITY_INDEPENDENCE"
+                )
+                for subject in integrated_participants:
+                    proof_ref = integrated_role_refs[(role, subject)]
+                    integrated_obligation_specs.append(
+                        EcologicalRelationObligationNodeSpecV1(
+                            node_ref=(
+                                "proof-node:two-pid:r01:schema8:integrated:"
+                                + kind.lower() + ":" + subject
+                            ),
+                            claim_ref=base_scope_template.claim_ref,
+                            relation_ref=relation_constraint.relation_ref,
+                            obligation_kind=kind,
+                            subject_ref=subject,
+                            rule_ref=rule_ref,
+                            rule_version="1.0.0",
+                            proof_refs=(proof_ref,),
+                            witness_source_proof_ref=proof_ref,
+                        )
+                    )
+            elif kind in witness_source_refs:
+                for entry in integrated_manifest.entries:
+                    if entry.obligation_kind != kind:
+                        continue
+                    source_ref = witness_source_refs[kind]
+                    proof_refs = (
+                        tuple(sorted((element_minimality_proof_ref, element_denial_proof_ref)))
+                        if kind == "RELATION_CONSTRAINT_ELEMENTS_MINIMAL"
+                        else (source_ref,)
+                    )
+                    integrated_obligation_specs.append(
+                        EcologicalRelationObligationNodeSpecV1(
+                            node_ref=(
+                                "proof-node:two-pid:r01:schema8:integrated:"
+                                + kind.lower() + ":" + entry.subject_ref
+                            ),
+                            claim_ref=base_scope_template.claim_ref,
+                            relation_ref=relation_constraint.relation_ref,
+                            obligation_kind=kind,
+                            subject_ref=entry.subject_ref,
+                            rule_ref=rule_ref,
+                            rule_version="1.0.0",
+                            proof_refs=proof_refs,
+                            witness_source_proof_ref=source_ref,
+                        )
+                    )
+            else:
+                integrated_obligation_specs.append(
+                    EcologicalRelationObligationNodeSpecV1(
+                        node_ref=(
+                            "proof-node:two-pid:r01:schema8:integrated:"
+                            + kind.lower()
+                        ),
+                        claim_ref=base_scope_template.claim_ref,
+                        relation_ref=relation_constraint.relation_ref,
+                        obligation_kind=kind,
+                        subject_ref="scope",
+                        rule_ref=rule_ref,
+                        rule_version="1.0.0",
+                        proof_refs=integrated_refs_for[kind],
+                    )
+                )
+        integrated_obligation_specs = tuple(sorted(
+            integrated_obligation_specs, key=lambda item: item.node_ref,
+        ))
+        schema8_root_build = build_ecological_relation_root_certificate_from_published_rules_v3(
+            proof_ref="proof:relation:two-pid:r01:schema8-integrated-a10-3",
+            relation_ref=relation_constraint.relation_ref,
+            scope_snapshot=base_scope_template,
+            claim_ref=base_scope_template.claim_ref,
+            rule_snapshot=integrated_rule_snapshot,
+            expression_provider=state["published_expression_provider"],
+            proof_reference_bindings=integrated_reference_bindings,
+            participant_identity_bindings=participant_identity_bindings,
+            relation_constraint_element_bindings=(element_binding,),
+            environment_derivation_binding=environment_binding,
+            obligation_specs=integrated_obligation_specs,
+            root_rule_ref=state["r01_schema8_root_rule_ref"],
+            root_rule_version="1.0.0",
+            root_node_ref="proof-node:two-pid:r01:schema8:integrated-a10-3-root",
+            created_at=now.isoformat(),
+        )
+        assert schema8_root_build.certificate.validate() == ()
+        assert len(schema8_root_build.obligation_nodes) == 14
+        assert len(schema8_root_build.obligation_bindings) == 12
+        assert schema8_root_build.root_node.output_structure["assignment"][
+            "obligation_witness_manifest_digest"
+        ] == integrated_manifest.content_digest
+
+        schema8_preconditions = EcologicalRelationPreconditionResult(
+            status=EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK,
+            relation_constraint_basis_digest=relation_constraint.relation_constraint_basis_digest,
+            required_proof_refs=required_proof_refs,
+            issues=(),
+            relation_kind=relation_constraint.relation_kind,
+            proof_obligation_kinds=relation_constraint.proof_obligation_kinds,
+            relation_constraint_element_bindings=(element_binding,),
+            environment_parameter_ref=parameter_boundary.parameter_ref,
+            environment_parameter_proof_ref=environment_parameter_proof_ref,
+            parameter_boundary_digest=parameter_boundary.boundary_digest,
+            environment_parameter_boundary=parameter_boundary,
+        )
+        assert (
+            schema8_preconditions.proof_target_assignment_digest
+            == relation_constraint.proof_target_assignment_digest
+        )
+        integrated_schema8_artifact = build_ecological_relation_proof_artifact(
+            schema8_preconditions,
+            tenant_ref=base_scope_template.tenant_ref,
+            scope_id=base_scope_template.scope_id,
+            relation_ref=relation_constraint.relation_ref,
+            participant_refs=integrated_participants,
+            scope_basis_digest=base_scope_template.relation_basis_digest,
+            evidence_snapshot_digest=integrated_evidence_digest,
+            rule_snapshot_digest=integrated_rule_snapshot.snapshot_digest,
+            certificate=schema8_root_build.certificate,
+            obligation_bindings=schema8_root_build.obligation_bindings,
+            participant_identity_bindings=participant_identity_bindings,
+            proof_reference_bindings=integrated_reference_bindings,
+            schema_version="lcse-ecological-relation-proof/8",
+            environment_derivation_binding=environment_binding,
+            obligation_witness_manifest=integrated_manifest,
+        )
+        assert integrated_schema8_artifact.validate() == ()
+        hydrated_schema8_artifact = (
+            PostgresEcologicalRelationProofArtifactStore._artifact_from_payload({
+                **integrated_schema8_artifact.body(),
+                "artifact_ref": integrated_schema8_artifact.artifact_ref,
+            })
+        )
+        assert hydrated_schema8_artifact.validate() == ()
+        assert hydrated_schema8_artifact.content_digest == integrated_schema8_artifact.content_digest
+        for entry in integrated_manifest.entries:
+            expected_witness = {
+                "relation_ref": relation_constraint.relation_ref,
+                "scope_basis_digest": base_scope_template.relation_basis_digest,
+                "evidence_snapshot_digest": integrated_evidence_digest,
+                "rule_snapshot_digest": integrated_rule_snapshot.snapshot_digest,
+                "parameter_boundary_digest": environment_binding.parameter_boundary_digest,
+                "source_ref": environment_binding.source_ref,
+                "obligation_kind": entry.obligation_kind,
+                "subject_ref": entry.subject_ref,
+                **dict(entry.facts),
+            }
+            assert _verify_environment_obligation_witness(
+                integrated_schema8_artifact,
+                schema8_root_build.certificate,
+                expected_witness,
+            )
+        integrated_semantic_result = _environment_derivation_semantics(
+            constraint=relation_constraint,
+            scope_snapshot=base_scope_template,
+            evidence_snapshot_digest=integrated_evidence_digest,
+            participant_identity_evidence={
+                ref: (
+                    state["participant_contracts"][ref],
+                    state["participant_records"][ref],
+                )
+                for ref in integrated_participants
+            },
+            artifact=integrated_schema8_artifact,
+            proof_reference_attestations=(local_denial_attestation,),
+            verified_proof_refs=(element_denial_proof_ref,),
+            verified_p_id_receipt_refs=tuple(
+                item.proof_ref for item in participant_identity_bindings
+            ),
+            relation_certificate=schema8_root_build.certificate,
+        )
+        assert integrated_semantic_result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+        observed["schema8_integrated_artifact"] = integrated_schema8_artifact
+        observed["schema8_integrated_semantic_result"] = integrated_semantic_result
+
     _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
         tmp_path,
         integration_callback=replay_counterfactual_source_task,
