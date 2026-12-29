@@ -1894,6 +1894,7 @@ def test_r01_v2_element_contract_uses_real_participant_projections_and_denial_ce
 
     relation_inputs = {
         **support["relation_inputs"],
+        "relation_ref": args["constraint"].relation_ref,
         "relation_constraint_element_bindings": (element,),
         "relation_constraint_proof_refs": (element.constraint_proof_ref,),
     }
