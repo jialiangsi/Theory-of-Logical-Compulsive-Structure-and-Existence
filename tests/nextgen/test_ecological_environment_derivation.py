@@ -1816,19 +1816,38 @@ def _build_evidence_backed_r01_v2_element(args, support):
         for participant_ref, projection in participant_projections.items()
         for predicate_ref in projection.selected
     }))
-    denial_scope = support["denial_scope"]
-    counterfactual_constraint_basis_digest = digest({
-        "schema": "lcse-rsn-counterfactual-constraint-basis/1",
-        "scope_basis_digest": denial_scope.relation_basis_digest,
-        "relation_constraints": [
-            item.constraint_ref for item in denial_scope.relation_constraints
-        ],
+    # Neither the existing target-removal frame nor its denial certificate is
+    # an element-denial frame. Keep explicit, domain-separated pending digests
+    # until the A10-3 counterfactual frame and its independent P_id replay exist.
+    # These placeholders are structural inputs only and cannot satisfy semantic
+    # recomputation or source-attestation closure.
+    element_denial_frame_ref = digest({
+        "schema": "r01-element-denial-frame-pending/1",
+        "relation_ref": constraint.relation_ref,
+        "constraint_ref": original_element.constraint_ref,
+        "ca_participant_refs": ["object:a"],
+        "participant_projection_digests": list(projection_digests),
     })
-    # The environment-transition denial (A denies the derived target B)
-    # is not the A10-3 participant P_id denial (which must independently
-    # establish that denying this exact R(S_n) element collapses participant A).
-    # Keep the latter as an unresolved source-proof reference until its own
-    # counterfactual frame and V6 source attestation are integrated.
+    counterfactual_scope_digest = digest({
+        "schema": "r01-element-denial-scope-pending/1",
+        "frame_ref": element_denial_frame_ref,
+    })
+    counterfactual_evidence_digest = digest({
+        "schema": "r01-element-denial-evidence-pending/1",
+        "frame_ref": element_denial_frame_ref,
+    })
+    counterfactual_object_domain_digest = digest({
+        "schema": "r01-element-denial-object-domain-pending/1",
+        "frame_ref": element_denial_frame_ref,
+    })
+    counterfactual_constraint_basis_digest = digest({
+        "schema": "r01-element-denial-constraint-basis-pending/1",
+        "frame_ref": element_denial_frame_ref,
+    })
+    # The environment-transition denial (A denies derived target B) is a
+    # separate obligation from A10-3 element denial (deny this exact R(S_n)
+    # element and independently collapse participant A's P_id identity).
+    element_p_id_denial_proof_ref = "proof:r01:element-p-id-denial:object-a"
     element_p_id_denial_proof_ref = "proof:r01:element-p-id-denial:object-a"
     return EcologicalRelationConstraintElementProofInputV2.create(
         relation_ref=constraint.relation_ref,
@@ -1845,13 +1864,9 @@ def _build_evidence_backed_r01_v2_element(args, support):
         minimality_proof_ref=original_element.minimality_proof_ref,
         non_substitution_proof_ref=original_element.non_substitution_proof_ref,
         candidate_language_digest=support["denial_language_digest"],
-        counterfactual_scope_digest=denial_scope.scope_digest,
-        counterfactual_evidence_snapshot_digest=support[
-            "counterfactual_snapshot"
-        ].snapshot_digest,
-        counterfactual_object_domain_digest=args[
-            "scope_snapshot"
-        ].object_domain.snapshot_digest,
+        counterfactual_scope_digest=counterfactual_scope_digest,
+        counterfactual_evidence_snapshot_digest=counterfactual_evidence_digest,
+        counterfactual_object_domain_digest=counterfactual_object_domain_digest,
         counterfactual_relation_constraint_basis_digest=(
             counterfactual_constraint_basis_digest
         ),
