@@ -6203,6 +6203,26 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                 schema8_root_build.certificate,
                 expected_witness,
             )
+        verified_source_proof_refs = tuple(sorted(
+            state["sources_by_letter"][letter]["proof"].proof_ref
+            for letter, decision in state["source_worker_decisions"].items()
+            if decision.status is ProofRevalidationStatus.PASS
+        ))
+        assert len(verified_source_proof_refs) == 7
+        verified_proof_refs = tuple(sorted({
+            *verified_source_proof_refs,
+            element_denial_proof_ref,
+        }))
+        missing_verified_proof_refs = tuple(sorted(
+            set(required_proof_refs) - set(verified_proof_refs)
+        ))
+        assert missing_verified_proof_refs == tuple(sorted({
+            element_constraint_proof_ref,
+            element_minimality_proof_ref,
+            element_non_substitution_proof_ref,
+            environment_parameter_proof_ref,
+            environment_target_denial_proof_ref,
+        }))
         integrated_semantic_result = _environment_derivation_semantics(
             constraint=relation_constraint,
             scope_snapshot=base_scope_template,
@@ -6219,7 +6239,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                 *state["attestations"],
                 local_denial_attestation,
             )),
-            verified_proof_refs=(element_denial_proof_ref,),
+            verified_proof_refs=verified_proof_refs,
             verified_p_id_receipt_refs=tuple(sorted({
                 state["baseline_record"].receipt.receipt_ref,
                 *(
@@ -6230,8 +6250,13 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             relation_certificate=schema8_root_build.certificate,
         )
         assert integrated_semantic_result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+        assert integrated_semantic_result.issues == (
+            "ECOLOGICAL_ENVIRONMENT_REQUIRED_PROOF_NOT_REPLAYED",
+        )
         observed["schema8_integrated_artifact"] = integrated_schema8_artifact
         observed["schema8_integrated_semantic_result"] = integrated_semantic_result
+        observed["schema8_verified_source_proof_refs"] = verified_proof_refs
+        observed["schema8_missing_source_proof_refs"] = missing_verified_proof_refs
 
     _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
         tmp_path,
