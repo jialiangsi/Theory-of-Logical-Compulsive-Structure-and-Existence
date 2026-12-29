@@ -4974,55 +4974,63 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             ),
         )
 
+        from lcse_nextgen.ecological_relation_replay import (
+            ecological_proof_reference_output_v2,
+        )
         proof_reference_bindings = list(
             state["p_id_artifact"].proof_reference_bindings
         )
         existing_proof_refs = {
             item.proof_ref for item in proof_reference_bindings
         }
+        role_subject_by_ref = {
+            proof_ref: (role, subject)
+            for (role, subject), proof_ref in r01_role_subject_refs.items()
+        }
         for required_ref in required_proof_refs:
             if required_ref in existing_proof_refs:
                 continue
-            source_certificate_digest = (
-                denial_certificate.certificate_digest
-                if required_ref == element_denial_proof_ref
-                else digest({
-                    "proof_ref": required_ref,
-                    "scope": base_scope_template.scope_digest,
-                })
-            )
+            # The environment A→B denial is not the A10-3 element-denial
+            # proof. Until the latter is independently built and replayed,
+            # its relation-artifact reference stays explicitly pending.
+            source_certificate_digest = digest({
+                "proof_ref": required_ref,
+                "scope": base_scope_template.scope_digest,
+                "source_state": (
+                    "pending-a10-3-element-denial"
+                    if required_ref == element_denial_proof_ref
+                    else "synthetic-local-role-fixture"
+                ),
+            })
             source_contract_ref = "proof-target-contract:" + digest({
                 "proof_ref": required_ref,
                 "scope": base_scope_template.scope_digest,
+                "source_state": "pending-or-synthetic-test-binding",
             })
-            node_ref = "proof-node:ecological-proof-reference:" + digest(required_ref)
-            output = {
-                "structure_ref": "structure:ecological-proof-reference:" + digest(required_ref),
-                "assignment": {
-                    "proof_ref": required_ref,
-                    "source_kind": "LOCAL_PROOF_CERTIFICATE",
-                    "participant_ref": "",
-                    "source_scope_digest": base_scope_template.scope_digest,
-                    "source_certificate_digest": source_certificate_digest,
-                    "source_contract_ref": source_contract_ref,
-                    "source_receipt_ref": "",
-                    "member_proof_refs": [required_ref],
-                },
-                "effect": "ECOLOGICAL_PROOF_REFERENCE:" + required_ref + ":PROVEN",
-            }
-            proof_reference_bindings.append(EcologicalProofReferenceBinding(
+            role_subject = role_subject_by_ref.get(required_ref, ("", ""))
+            provisional = EcologicalProofReferenceBinding(
                 proof_ref=required_ref,
                 source_kind="LOCAL_PROOF_CERTIFICATE",
                 participant_ref="",
-                source_scope_digest=base_scope_template.scope_digest,
+                source_scope_digest=base_scope_template.to_local_scope().scope_digest,
                 source_certificate_digest=source_certificate_digest,
                 source_contract_ref=source_contract_ref,
                 source_receipt_ref="",
-                certificate_node_ref=node_ref,
+                certificate_node_ref=(
+                    "proof-node:ecological-proof-reference:" + digest(required_ref)
+                ),
                 rule_ref=local_rule_ref,
                 rule_version=local_rule.version,
                 rule_digest=local_rule_digest,
-                expected_output_digest=digest(output),
+                expected_output_digest="0" * 64,
+                semantic_role=role_subject[0],
+                subject_ref=role_subject[1],
+            )
+            proof_reference_bindings.append(replace(
+                provisional,
+                expected_output_digest=digest(
+                    ecological_proof_reference_output_v2(provisional)
+                ),
             ))
         proof_reference_bindings = tuple(sorted(
             proof_reference_bindings, key=lambda item: item.proof_ref,
