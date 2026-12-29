@@ -3047,7 +3047,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         ),
         "ENVIRONMENT_PARAMETER_ANCHORED": (
             local_refs_by_role_subject[("R01_ENVIRONMENT_PARAMETER_ANCHOR",
-                                         "parameter:two-pid-r01")],
+                                         "parameter:environment:delegated-agency")],
         ),
         "SOURCE_CORE_PRESERVED": (
             local_refs_by_role_subject[("R01_SOURCE_CORE_PRESERVATION", "object:a")],
