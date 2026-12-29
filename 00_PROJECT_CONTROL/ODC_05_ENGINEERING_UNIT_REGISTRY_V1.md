@@ -117,3 +117,12 @@ The thirteen-relation aggregate gate checks registration, shared interfaces, mul
 Schema/7 is the current structural root-to-artifact baseline and is not accepted as a complete semantic proof. The next witness-complete candidate is artifact schema/8 with one typed obligation-witness manifest, a digest bound into the existing ProofCertificateV2 relation frame/root, and per-subject witness nodes. The manifest excludes proof_target_assignment_digest to avoid circularity; that digest remains bound and checked in the proof frame. This is a data-contract extension in the existing artifact/replay path, not a new witness engine.
 
 The eight witness families and subject coverage are defined in section 17 of the ODC-05 guardrail plan. The semantic verifier must independently recompute them. Source proof refs remain subject to the existing source-attestation closure.
+
+
+## 9. Recovery note — schema/8 prototype rollback (2026-12-29)
+
+An attempted schema/8 implementation was pushed through a fragmented series of commits and failed CI run 52415848132 (run 4460): 22 Python failures, 1003 passed, 7 skipped; all five workflow jobs failed. The dominant causes were an inconsistent edit to the existing semantic fixture (extra keyword arguments not supported by the canonical evaluator), a V1/V2 R(S_n) fixture mismatch, and a schema/8 root-expression digest that did not match the canonical root-node builder. These failures showed the prototype was not a valid production integration.
+
+Recovery commit 51d789fee3b51b63a305ae9604a0def1490576942c641a9ec542647c8c823a57 restored the six affected owners/tests to the coherent pre-prototype schema/7 versions while preserving the finite-scope guardrails, registry and schema/8 design freeze. CI run 52426957230 passed all five jobs. No schema/8 prototype code from the failed attempt should be assumed to exist.
+
+**Next implementation rule:** derive manifest facts only from the canonical R01 semantic verifier's expected witness payloads and the actual P_id projection/receipt inputs; use the V2 element contract, never the V1 semantic-input fixture. Build schema/8 through the existing artifact, proof-reference, finite-rule/3, ProofCertificateV2, V6 and PostgreSQL owners. Before changing the root builder, freeze and test the exact schema/8 root-expression contract against the existing root builder. No synthetic projections may be represented as evidence-backed P_id results, and no helper may mutate the existing semantic fixture's function signature.

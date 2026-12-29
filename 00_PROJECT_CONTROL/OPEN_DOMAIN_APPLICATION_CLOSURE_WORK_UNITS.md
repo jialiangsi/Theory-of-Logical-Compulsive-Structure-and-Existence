@@ -1161,3 +1161,16 @@ Next exact child unit: create the typed obligation-witness manifest and per-subj
 The next R01 unit is now bounded as follows: schema/7 remains the structural root-to-artifact baseline; witness-complete artifact candidate is schema/8 with one typed `EcologicalRelationObligationWitnessManifestV1`. Entries are keyed by `(obligation_kind, subject_ref)`, contain subject-specific facts/digest, and bind the relation/scope/evidence/rule/relation-basis/parameter/source/participant/element frame. Exclude `proof_target_assignment_digest` from the manifest to avoid circularity; it remains in the ProofCertificateV2 frame and is independently checked.
 
 The ProofCertificateV2 obligation nodes bind the manifest digest and witness subject through the designated witness-source proof ref. The semantic verifier independently recomputes the manifest facts. No witness data is represented as if it were attested by a source proof; the existing source proof DAG/attestation closure remains a separate mandatory gate. Eight witness families only; the other four R01 obligations remain bound through P_id, scope/evidence, parameter and target-denial typed records. This design uses the existing finite-rule/3, ProofCertificateV2, V6, artifact store, and semantic verifier; no new engine or worker.
+
+
+## 2026-12-29 recovery checkpoint — schema/8 prototype removed
+
+- Active branch: research/r01-current-recovery-2026-12-29.
+- Current HEAD: 51d789fee3b51b63a305ae9604a0def1490576942c641a9ec542647c8c823a57.
+- Repository API pushed_at=2026-12-29T01:40:27Z.
+- CI 52426957230 SUCCESS, all five jobs; Python 3.11/3.12/3.13 each 1024 passed, 7 skipped, 1 warning; PostgreSQL 16 and Alpha Compose/API image validation passed.
+- A schema/8 prototype attempt failed CI run 52415848132 (22 Python failures) because test-fixture edits passed unsupported parameters to the existing semantic evaluator, mixed V1 and V2 R(S_n) contracts, and built a root expression inconsistent with the canonical root-node expression.
+- Recovery commit 51d789f restored six affected code/test files to the coherent schema/7 baseline; no schema/8 implementation code remains. Normative schema/8 design in the ODC-05 guardrail section 17 is retained.
+- R01 remains PARTIAL / DECLARED_NOT_FORMALIZED. No relation-root V6 PASS, full PostgreSQL artifact readback, coordinator/admission SATISFIED or authorized SIR handoff is claimed.
+
+**Next exact unit:** implement the frozen schema/8 witness-manifest contract inside the existing owners. Derive the eight witness families from the existing semantic verifier's expected payloads; use actual independently computed P_id projections/receipts and V2 R(S_n) element contracts; bind one manifest digest and one exact subject to each witness-bearing ProofCertificateV2 obligation node; independently recompute the manifest facts in the existing semantic verifier. Keep this work in the existing replay/semantics/test owners; do not add a parallel engine or test harness. Do not touch the existing _world() function signature to accommodate a new test helper.
