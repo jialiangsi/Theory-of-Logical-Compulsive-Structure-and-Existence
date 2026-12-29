@@ -6412,11 +6412,20 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             environment_target_denial_attestation,
             binding=integrated_binding_by_ref[environment_target_denial_proof_ref],
         )
-        assert all(item.validate() == () for item in (
-            *state["attestations"],
-            local_denial_attestation,
-            environment_target_denial_attestation,
-        ))
+        invalid_integrated_attestations = tuple(
+            (
+                item.binding.proof_ref,
+                item.parent_proof_ref,
+                item.validate(),
+            )
+            for item in (
+                *state["attestations"],
+                local_denial_attestation,
+                environment_target_denial_attestation,
+            )
+            if item.validate()
+        )
+        assert not invalid_integrated_attestations, invalid_integrated_attestations
         assert len(integrated_reference_bindings) == 15
         integrated_local_role_bindings = tuple(
             item for item in integrated_reference_bindings
