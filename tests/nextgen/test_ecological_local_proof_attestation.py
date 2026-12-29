@@ -5828,6 +5828,20 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         assert schema8_root_build.certificate.validate() == ()
         assert len(schema8_root_build.obligation_nodes) == 14
         assert len(schema8_root_build.obligation_bindings) == 12
+        integrated_obligation_bindings_by_kind = {
+            item.obligation_kind: item
+            for item in schema8_root_build.obligation_bindings
+        }
+        assert set(integrated_obligation_bindings_by_kind) == set(
+            relation_constraint.proof_obligation_kinds
+        )
+        integrated_obligation_bindings = tuple(
+            integrated_obligation_bindings_by_kind[kind]
+            for kind in relation_constraint.proof_obligation_kinds
+        )
+        assert tuple(
+            item.obligation_kind for item in integrated_obligation_bindings
+        ) == relation_constraint.proof_obligation_kinds
         assert schema8_root_build.root_node.output_structure["assignment"][
             "obligation_witness_manifest_digest"
         ] == integrated_manifest.content_digest
@@ -5859,7 +5873,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             evidence_snapshot_digest=integrated_evidence_digest,
             rule_snapshot_digest=integrated_rule_snapshot.snapshot_digest,
             certificate=schema8_root_build.certificate,
-            obligation_bindings=schema8_root_build.obligation_bindings,
+            obligation_bindings=integrated_obligation_bindings,
             participant_identity_bindings=participant_identity_bindings,
             proof_reference_bindings=integrated_reference_bindings,
             schema_version="lcse-ecological-relation-proof/8",
