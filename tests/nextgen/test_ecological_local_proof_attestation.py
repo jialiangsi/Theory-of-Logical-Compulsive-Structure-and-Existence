@@ -6204,8 +6204,8 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                 expected_witness,
             )
         verified_source_proof_refs = tuple(sorted(
-            state["sources_by_letter"][letter]["proof"].proof_ref
-            for letter, decision in state["source_worker_decisions"].items()
+            proof_ref
+            for proof_ref, decision in state["source_worker_decisions"].items()
             if decision.status is ProofRevalidationStatus.PASS
         ))
         assert len(verified_source_proof_refs) == 7
