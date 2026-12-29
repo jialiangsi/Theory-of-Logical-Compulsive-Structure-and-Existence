@@ -4642,13 +4642,17 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             verified_at=(now - timedelta(seconds=20)).isoformat(),
             expires_at=(now + timedelta(hours=1)).isoformat(),
         )
-        trusted_denial_revocations = tuple(
+        # The revocation receipt targets the original source evidence
+        # removed by the counterfactual scope, not the newly added denial
+        # record. Re-sign every revocation receipt in this isolated snapshot
+        # under the exact verifier pinned by the V6 checker.
+        trusted_counterfactual_revocations = tuple(
             state["pinned_profile"].revocation_verifier.sign(
                 item.evidence_id,
                 item.reason_code,
                 item.revoker_ref,
                 item.revoked_at,
-            ) if item.evidence_id == denial_evidence_ref else item
+            )
             for item in counterfactual_snapshot.revocation_receipts
         )
         counterfactual_snapshot = replace(
@@ -4663,7 +4667,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                 ),
                 key=lambda item: item.evidence_id,
             )),
-            revocation_receipts=trusted_denial_revocations,
+            revocation_receipts=trusted_counterfactual_revocations,
             snapshot_digest="",
         )
         counterfactual_snapshot = replace(
