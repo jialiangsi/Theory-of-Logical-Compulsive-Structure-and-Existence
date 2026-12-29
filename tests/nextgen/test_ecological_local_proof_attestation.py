@@ -4678,9 +4678,20 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             relation_constraint.relation_kind,
         )
         r01_role_subject_refs = dict(state["local_refs_by_role_subject"])
-        r01_role_subject_refs[(
-            "R01_PARTICIPANT_P_ID_DENIAL", participant_ref,
-        )] = element_denial_proof_ref
+        r01_role_subject_refs.update({
+            ("R01_RSN_ELEMENT_ESTABLISHMENT", relation_constraint.constraint_ref):
+                element_constraint_proof_ref,
+            ("R01_RSN_ELEMENT_DENIAL_COLLAPSE", relation_constraint.constraint_ref):
+                element_minimality_proof_ref,
+            ("R01_PARTICIPANT_P_ID_DENIAL", participant_ref):
+                element_denial_proof_ref,
+            ("R01_RSN_ELEMENT_NON_SUBSTITUTION", relation_constraint.constraint_ref):
+                element_non_substitution_proof_ref,
+            ("R01_ENVIRONMENT_PARAMETER_ANCHOR", parameter_boundary.parameter_ref):
+                environment_parameter_proof_ref,
+            ("R01_DERIVED_TARGET_P_ID_DENIAL", denied_target_ref):
+                environment_target_denial_proof_ref,
+        })
         required_proof_refs = tuple(sorted(set(
             relation_constraint.required_proof_refs
             + (
