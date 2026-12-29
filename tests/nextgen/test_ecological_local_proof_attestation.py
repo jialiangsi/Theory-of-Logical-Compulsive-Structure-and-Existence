@@ -6389,6 +6389,34 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         integrated_reference_bindings = tuple(sorted(
             integrated_reference_bindings, key=lambda item: item.proof_ref,
         ))
+        integrated_binding_by_ref = {
+            item.proof_ref: item for item in integrated_reference_bindings
+        }
+        # The root artifact and its direct source attestations must commit to
+        # exactly the same relation frame and parameter-boundary digest.
+        state["attestations"] = tuple(sorted((
+            replace(item, binding=integrated_binding_by_ref[item.binding.proof_ref])
+            if (
+                not item.parent_proof_ref
+                and item.binding.proof_ref in integrated_binding_by_ref
+            ) else item
+            for item in state["attestations"]
+        ), key=lambda item: (
+            item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
+        )))
+        local_denial_attestation = replace(
+            local_denial_attestation,
+            binding=integrated_binding_by_ref[element_denial_proof_ref],
+        )
+        environment_target_denial_attestation = replace(
+            environment_target_denial_attestation,
+            binding=integrated_binding_by_ref[environment_target_denial_proof_ref],
+        )
+        assert all(item.validate() == () for item in (
+            *state["attestations"],
+            local_denial_attestation,
+            environment_target_denial_attestation,
+        ))
         assert len(integrated_reference_bindings) == 15
         integrated_local_role_bindings = tuple(
             item for item in integrated_reference_bindings
@@ -6688,6 +6716,120 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             integrated_semantic_result.issues,
         )
         assert integrated_semantic_result.issues == ()
+
+        # Revalidate the exact schema/8 root certificate through the existing
+        # independent V6 worker. The target contract and artifact store resolve
+        # this same content-addressed artifact; no parallel checker is created.
+        from lcse_nextgen.locality import LocalProofRecord, ProofKind
+        from lcse_nextgen.proof_revalidation import (
+            ScopeExpansionDelta, build_proof_revalidation_plan,
+            ProofRevalidationStatus,
+        )
+        schema8_root_certificate = schema8_root_build.certificate
+        schema8_root_proof = LocalProofRecord(
+            proof_ref=schema8_root_certificate.proof_ref,
+            scope=base_scope_template.to_local_scope(),
+            proof_kind=ProofKind.INSTANCE,
+            dependency_refs=(),
+            evidence_refs=schema8_root_certificate.evidence_refs,
+            assumption_refs=schema8_root_certificate.assumption_refs,
+            certificate_digest=schema8_root_certificate.certificate_digest,
+            checker_version=state["source_checker_version"],
+            instance_ref=base_scope_template.target_ref,
+        )
+        assert schema8_root_proof.validate() == ()
+        schema8_root_node = schema8_root_build.root_node
+        schema8_root_target_contract = state["local_authority"].sign(
+            tenant_ref=base_scope_template.tenant_ref,
+            scope_id=base_scope_template.scope_id,
+            target_ref=base_scope_template.target_ref,
+            semantic_version=base_scope_template.semantic_domain.semantic_version,
+            expected_structure_ref=schema8_root_node.output_structure["structure_ref"],
+            expected_effect=schema8_root_node.output_structure["effect"],
+            expected_assignment_digest=digest(
+                schema8_root_node.output_structure["assignment"]
+            ),
+            required_assumption_refs=tuple(schema8_root_certificate.assumption_refs),
+            required_proof_refs=tuple(integrated_schema8_artifact.required_proof_refs),
+            required_identity_target_refs=integrated_participants,
+            relation_constraint_assignment_digest=(
+                relation_constraint.proof_target_assignment_digest
+            ),
+            ecological_relation_artifact_digest=integrated_schema8_artifact.content_digest,
+            issued_at=(now - timedelta(minutes=1)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+        schema8_root_parameters = dict(base_scope_template.parameter_digests)
+        schema8_root_parameters["target_contract"] = digest(
+            schema8_root_target_contract.contract_ref
+        )
+        schema8_root_scope_snapshot = replace(
+            base_scope_template,
+            target_contract_ref=schema8_root_target_contract.contract_ref,
+            parameter_digests=tuple(sorted(schema8_root_parameters.items())),
+        )
+        schema8_root_scope = schema8_root_scope_snapshot.to_local_scope()
+        schema8_root_plan = build_proof_revalidation_plan(
+            (schema8_root_proof,),
+            ScopeExpansionDelta(schema8_root_scope),
+            now=now,
+            force_revalidate_refs=(schema8_root_proof.proof_ref,),
+        )
+        schema8_root_task = schema8_root_plan.tasks[0]
+        schema8_builder = state["builder"]
+        schema8_builder.target_contract_store.contracts[
+            schema8_root_target_contract.contract_ref
+        ] = schema8_root_target_contract
+        schema8_builder.scope_snapshot_provider.snapshots[
+            "open-domain-scope-sha256:" + base_scope_template.scope_digest
+        ] = base_scope_template
+        schema8_builder.scope_snapshot_provider.snapshots[
+            "open-domain-scope-sha256:" + schema8_root_scope_snapshot.scope_digest
+        ] = schema8_root_scope_snapshot
+        schema8_builder.evidence_store.scoped_snapshots[
+            (schema8_root_scope_snapshot.scope_id, schema8_root_scope_snapshot.claim_refs)
+        ] = state["bundle_evidence_snapshot"]
+        schema8_builder.ecological_relation_artifact_store = type(
+            "Schema8ArtifactStore",
+            (),
+            {"get_by_digest": lambda self, value: (
+                integrated_schema8_artifact
+                if value == integrated_schema8_artifact.content_digest else None
+            )},
+        )()
+        schema8_root_attestations = tuple(sorted((
+            *state["attestations"],
+            local_denial_attestation,
+            environment_target_denial_attestation,
+        ), key=lambda item: (
+            item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
+        )))
+        assert all(item.validate() == () for item in schema8_root_attestations)
+        schema8_root_bundle = schema8_builder.build(
+            schema8_root_plan,
+            schema8_root_task,
+            schema8_root_proof,
+            schema8_root_certificate,
+            ecological_proof_reference_attestations=schema8_root_attestations,
+            ecological_counterfactual_frames=(frame, target_denial_frame),
+        )
+        assert schema8_root_bundle.validate() == ()
+        schema8_root_decision = state["worker"].check_with_bundle(
+            schema8_root_plan,
+            schema8_root_task,
+            schema8_root_proof,
+            schema8_root_certificate,
+            schema8_root_bundle,
+            idempotency_key=schema8_root_task.task_id,
+            heartbeat=lambda: None,
+        )
+        assert schema8_root_decision.status is ProofRevalidationStatus.PASS, (
+            schema8_root_decision,
+        )
+        assert schema8_root_decision.input_bundle_digest == schema8_root_bundle.bundle_digest
+        observed["schema8_full_root_v6"] = schema8_root_decision
+        observed["schema8_full_root_bundle_digest"] = schema8_root_bundle.bundle_digest
+
         observed["schema8_integrated_artifact"] = integrated_schema8_artifact
         observed["schema8_integrated_semantic_result"] = integrated_semantic_result
         observed["schema8_verified_source_proof_refs"] = verified_proof_refs
@@ -6700,6 +6842,8 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         include_environment_parameter_binding=True,
     )
     assert observed["decision"].status is ProofRevalidationStatus.PASS
+    assert observed["schema8_full_root_v6"].status is ProofRevalidationStatus.PASS
+    assert len(observed["schema8_full_root_bundle_digest"]) == 64
 
 
 def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(tmp_path):
