@@ -1893,18 +1893,20 @@ def _environment_derivation_semantics(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
             "ECOLOGICAL_ENVIRONMENT_PARAMETER_PROOF_CERTIFICATE_MISSING",
         )
-    root_node = next(
-        (node for node in parameter_certificate.nodes
-         if node.node_ref == parameter_certificate.root_node_ref),
-        None,
-    )
-    output = getattr(root_node, "output_structure", None)
-    assignment = output.get("assignment") if isinstance(output, Mapping) else None
+    parameter_binding = getattr(parameter_proof, "binding", None)
+    # The relation artifact carries the full canonical boundary body. The
+    # source proof-reference binding commits to its digest, avoiding a
+    # self-referential rule-snapshot commitment inside the source certificate.
     if (
-        not isinstance(assignment, Mapping)
-        or assignment.get("environment_parameter_ref") != boundary.parameter_ref
-        or assignment.get("parameter_boundary_digest") != boundary.boundary_digest
-        or assignment.get("environment_parameter_boundary") != boundary.body()
+        getattr(parameter_binding, "semantic_role", "")
+            != "R01_ENVIRONMENT_PARAMETER_ANCHOR"
+        or getattr(parameter_binding, "subject_ref", "") != boundary.parameter_ref
+        or getattr(parameter_binding, "semantic_fact_digest", "")
+            != boundary.boundary_digest
+        or artifact.environment_derivation_binding.parameter_boundary_body
+            != boundary.body()
+        or artifact.environment_derivation_binding.parameter_boundary_digest
+            != boundary.boundary_digest
     ):
         return result(
             EcologicalRelationSemanticStatus.REJECTED,
