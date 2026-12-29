@@ -160,10 +160,23 @@ The repository currently contains three complementary but not yet unified fixtur
 This is R01.3.4 integration work, not another root/manifest implementation. The already accepted schema/8 structure, manifest builder, root assembler, source provider, V6 worker and artifact store must be reused. Do not add a parallel proof engine, V6 harness, or database path.
 
 
-## 12. Evidence-backed V2 R(S_n) element input — 2026-12-29
+## 12. Candidate V2 R(S_n) element input with real projections — 2026-12-29
 
 CI checkpoint 52430942199 SUCCESS, 5/5 jobs: Python 3.11/3.12/3.13 each 1027 passed, 7 skipped, 1 warning; PostgreSQL 16 84 passed; Alpha Compose/API validation passed. Code/test checkpoint HEAD 128b3f9638cab7b05e596ca4c42fabe8a2bd4c6ba7ce4d6fed71d2f0fa438c4f; repository API pushed_at at checkpoint 2026-12-29T02:10:17Z.
 
-The existing evidence-backed environment-derivation fixture now exposes its actual baseline/expanded source/target P_id projections, identity receipts, counterfactual scope/evidence snapshot and denial certificate as test support. The V2 element test constructs participant projection digests and typed source-boundary refs from those projections, binds the actual denial certificate proof_ref to its CA participant, supplies the exact relation_ref, resolves preconditions to READY_FOR_PROOF_CHECK, builds the upgraded constraint and validates the updated scope. This closes the V2 element-input construction substep; it does not yet test the full semantic evaluator with the V2 element inside a schema/8 artifact.
+The environment-derivation fixture exposes actual baseline/expanded source/target P_id projections, identity receipts, a counterfactual scope/evidence snapshot and an environment-transition denial certificate. The candidate V2 element test constructs participant projection digests and typed source-boundary refs from those real projections, but binds an explicitly pending A10-3 proof ref to its CA participant and uses domain-separated pending element-denial frame digests. The A→B environment-transition denial certificate is kept separate and is not reused as the participant's A10-3 denial proof. The test supplies the exact relation_ref, resolves preconditions to READY_FOR_PROOF_CHECK, builds the upgraded constraint and validates the updated scope. This is candidate input-structure validation only; it does not establish the element-denial proof or full semantic evaluation inside a schema/8 artifact.
 
 **Next exact substep:** compose this evidence-backed V2 element and the actual environment binding into the existing schema/8 root-builder/artifact path, construct the manifest from those actual P_id inputs, and run the full semantic evaluator against that same schema/8 artifact. Do not use the synthetic V2 element/projections from the structural root-builder test as evidence. After semantic acceptance, resolve all 13 local R01 role/subject proof refs through source attestations and run the exact full-root V6 replay.
+
+
+## 13. 2026-12-29 A10-3 denial-source and scope-binding checkpoint
+
+Code/test checkpoint HEAD 4e45365a31b709fd1c77d9d8be9a7ff8a8445df10e19147d7ef3ef43c630aca9; repository API pushed_at=2026-12-29T04:54:33Z; CI 52452289212 SUCCESS, 5/5 jobs. Python 3.11/3.12/3.13 each 1028 passed, 7 skipped, 1 warning; PostgreSQL 16 84 passed; Alpha Compose/API validation passed.
+
+The candidate V2 element fixture now explicitly keeps its pending A10-3 element-denial frame/proof separate from the real environment-transition A→B denial. The real participant projections and boundary predicates remain evidence-backed, but the candidate element's counterfactual frame/proof refs are not accepted evidence.
+
+Separately, the existing V6 element-counterfactual source-task fixture now proves one real A10-3 participant-denial certificate through V6 PASS, role/subject local attestation and the production _verify_r01_element_denial_source helper. This closes an isolated source-proof subgate only; it is not yet joined to the schema/8 root artifact.
+
+The semantic verifier now reads participant identity evidence in canonical (contract, record) order. It also distinguishes full relation counterfactual scope from participant-local P_id scope, and source evidence snapshot from scope evidence-domain snapshot. The P_id V6 replay verifies these projections; they must not be conflated.
+
+**Next single unit:** integrate the real A10-3 denial proof and actual environment binding into the existing schema/8 manifest/root artifact together with the candidate V2 element, then run full semantic recomputation on that same artifact. The 13 local role/subject source refs and all full-root V6/PostgreSQL/coordinator/admission/SIR gates remain open. R01 remains PARTIAL.

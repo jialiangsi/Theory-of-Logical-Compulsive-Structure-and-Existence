@@ -425,3 +425,33 @@ The existing environment-derivation fixture now exposes actual baseline/expanded
 Code/test checkpoint HEAD 128b3f9638cab7b05e596ca4c42fabe8a2bd4c6ba7ce4d6fed71d2f0fa438c4f; CI 52430942199 SUCCESS, 5/5 jobs: Python 3.11/3.12/3.13 each 1027 passed, 7 skipped, 1 warning; PostgreSQL 16 84 passed; Alpha Compose/API validation passed.
 
 **Next exact substep:** use the evidence-backed V2 element, actual environment binding and actual P_id projections/denial proof to build the existing schema/8 root artifact and manifest; run the full semantic evaluator on that same artifact and require independently recomputed witness facts to match. Only after this succeeds should source-attestation closure for all 13 local R01 role/subject refs be integrated, followed by exact full-root V6 PASS, PostgreSQL digest readback, coordinator/admission/SIR and adversarial closure. Do not repeat the schema/8 structural assembler or V2 input builder.
+
+
+## 22. 2026-12-29 A10-3 denial-source separation and canonical scope semantics
+
+This addendum supersedes any overstatement in §21 about the V2 element fixture. It also clarifies the historical wording in §18: §18 records the rollback of the first failed schema/8 prototype; it does **not** mean that the later schema/8 structural implementation is absent. The later structural implementation is recorded in the unit registry §10 and remains the canonical implementation to reuse.
+
+**Theory boundary.** A10-3 applies to every retained R(S_n) element: absolute denial of that exact element must collapse the relation and independently cause at least one participant's P(S) identity collapse/category alienation or a specifically evidenced category-boundary misalignment. Relation collapse and participant identity/category impact are separate findings. The relation's own definition cannot be used to generate its constraint elements.
+
+**Corrected denial distinction.** The prior candidate V2 fixture incorrectly reused the environment-transition denial (source A denies derived target B) as if it were the A10-3 participant identity denial (deny this exact R(S_n) element and collapse participant A's P_id). Those are distinct proof obligations. The candidate V2 fixture now:
+- uses the actual participant P_id projections and their selected source-boundary predicates;
+- binds the A10-3 denial proof ref to the intended participant subject;
+- uses domain-separated, explicitly pending digests for the not-yet-built element-denial counterfactual frame, evidence frame, object domain and relation-constraint basis;
+- retains an explicitly pending local proof ref rather than mislabelling the environment A→B denial certificate as the A10-3 proof.
+
+This fixture validates only candidate V2 input structure and precondition readiness. It is **not** a completed element-denial proof, full semantic acceptance or schema/8 artifact acceptance.
+
+**New isolated source-proof subgate.** The existing test_v6_worker_replays_element_counterfactual_denial_from_bound_frame fixture now also constructs a role/subject-bound local attestation over its real element-denial certificate and passes it through the production _verify_r01_element_denial_source helper. The same exact denial proof is replayed by the existing V6 worker and its signed PASS receipt/bundle digest are checked. The attestation validator binds R01_PARTICIPANT_P_ID_DENIAL to the canonical P_ID_COUNTERFACTUAL_DENIAL root shape (source participant = denied participant = role subject, exact relation/constraint, signed target contract); it deliberately does not add non-canonical role fields to the closed ProofCertificateV2 assignment schema. This is one independently verified source-proof fixture, not yet the same schema/8 relation artifact.
+
+A regression fix also corrected the canonical participant identity evidence tuple: call sites provide (contract, record); the R01 element-denial verifier had named these in reverse order and consequently attempted to read selected predicates from the contract rather than the P_id identity record. The verifier now reads the record from the second tuple position, with a focused regression test.
+
+**Scope/evidence distinctions are normative:**
+- the relation element binds the full counterfactual scope snapshot digest;
+- the P_id target contract binds the participant-local identity scope derived from that full scope; these digests are not equal by definition, and the V6 source replay validates the projection;
+- the element's source evidence snapshot digest and the scope's evidence-domain snapshot digest are separate typed values; the V6 source replay validates the latter against the scope frame. Do not force either pair into one digest field or compare them as identical.
+
+**Verified code/test checkpoint:** HEAD 4e45365a31b709fd1c77d9d8be9a7ff8a8445df10e19147d7ef3ef43c630aca9 on research/r01-current-recovery-2026-12-29; repository API pushed_at=2026-12-29T04:54:33Z. CI run [52452289212](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52452289212) SUCCESS, 5/5 jobs: Python 3.11/3.12/3.13 each 1028 passed, 7 skipped, 1 warning; PostgreSQL 16 tenant/RLS/store integration 84 passed; Alpha Compose/API acceptance succeeded.
+
+**R01 remains PARTIAL / public availability DECLARED_NOT_FORMALIZED.** This checkpoint does not claim that the actual A10-3 denial proof is integrated into the schema/8 artifact. The 13 local R01 role/subject refs are not all source-attested; the same-artifact schema/8 semantic recomputation, full-root V6 PASS, PostgreSQL artifact digest readback, coordinator PROVEN, admission SATISFIED, authorized SIR handoff and frozen adversarial matrix remain open.
+
+**Next exact unit:** join the actual V2 candidate element, its real A10-3 denial source attestation, the actual environment-derivation binding and the existing schema/8 manifest/root path under one frozen tenant/scope/evidence/rule frame. Run the full semantic evaluator against that exact artifact. Then close all 13 local role/subject source refs (or prove exact valid reuse), run full-root V6, same-artifact PostgreSQL readback, coordinator/admission/SIR and the frozen invalidation matrix. Do not rebuild the existing schema/8 manifest/root assembler or create a parallel proof path.

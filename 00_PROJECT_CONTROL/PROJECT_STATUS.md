@@ -819,3 +819,18 @@ Next exact milestone: typed witness manifest + per-subject witness-bearing oblig
 
 
 R01 witness-complete candidate design is frozen for implementation: schema/8 typed obligation-witness manifest, digest bound into the existing ProofCertificateV2 relation frame/root, per-subject witness-source refs, and independent semantic recomputation. Schema/7 remains structural only. Source attestation remains a separate required gate. No parallel witness engine or worker.
+
+
+## 2026-12-29 current verified checkpoint — A10-3 denial-source semantics
+
+Active branch: research/r01-current-recovery-2026-12-29; code/test HEAD 4e45365a31b709fd1c77d9d8be9a7ff8a8445df10e19147d7ef3ef43c630aca9; repository API pushed_at=2026-12-29T04:54:33Z. CI [run 52452289212](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52452289212) SUCCESS, 5/5 jobs. Python 3.11/3.12/3.13 each report 1028 passed, 7 skipped, 1 warning; PostgreSQL 16 tenant/RLS/store integration 84 passed; Alpha Compose/API acceptance succeeded.
+
+The A10-3 denial path is now correctly separated from the environment-transition denial:
+- the candidate V2 element fixture uses actual participant projections and source-boundary predicates, but explicitly pending/domain-separated element-denial frame digests and a pending local proof ref; it no longer treats the A→B environment denial certificate as the A10-3 participant-denial proof;
+- the existing local proof/V6 fixture independently replays a real participant A denial of the exact element frame, creates the role/subject-bound local source attestation and passes it through the production R01 element-denial verifier;
+- the verifier's participant identity evidence pair is now read in canonical (contract, record) order;
+- source evidence snapshot vs scope evidence-domain snapshot, and full relation counterfactual scope vs participant-local P_id scope, remain distinct and are validated through the V6 source frame rather than forced to be equal.
+
+This is an isolated A10-3 source-proof subgate. It is **not** a completed R01 relation-root acceptance: the actual source attestation and V2 element are not yet joined with the actual environment binding and schema/8 manifest/root into one artifact; the 13 local R01 role/subject refs are not all source-attested; full same-artifact semantic recomputation, full-root V6 PASS, PostgreSQL artifact readback, coordinator PROVEN, admission SATISFIED, authorized SIR handoff and adversarial matrix remain open. R01 remains PARTIAL and public availability remains DECLARED_NOT_FORMALIZED. ODC-05 remains OPEN; SCO has not started.
+
+**Next exact engineering unit:** integrate the actual A10-3 denial proof, actual environment binding and candidate V2 element into the existing schema/8 artifact/manifest/root path under one frozen frame; run the full semantic evaluator against that same artifact. Then close the 13 local role/subject source refs and the existing V6 → PostgreSQL → coordinator/admission → authorized SIR → adversarial acceptance path. Reuse existing canonical owners; do not rebuild the schema/8 assembler or create parallel infrastructure.
