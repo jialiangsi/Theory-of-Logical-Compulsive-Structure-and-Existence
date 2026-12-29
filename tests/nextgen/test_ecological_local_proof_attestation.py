@@ -4656,7 +4656,9 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         target_denial_resolver = EvidenceBackedPSReductionSourceResolver(
             contract_store=target_denial_store,
             contract_verifier=source_resolver.contract_verifier,
-            evidence_verifier=source_resolver.evidence_verifier,
+            evidence_verifier=(
+                support["denial_service"].projector.resolver.evidence_verifier
+            ),
             revocation_verifier=support["denial_revocation_verifier"],
             predicate_proposal_provider=getattr(
                 source_resolver, "predicate_proposal_provider", None,
@@ -5965,17 +5967,15 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             ]
         )
         # Preserve the independently verified participant receipt store and
-        # receipt verifier, but use the exact contract/evidence/revocation
-        # verifier context that signed the counterfactual target-denial frame.
-        # A different revocation authority must remain an INCONCLUSIVE/REJECTED
-        # result; do not weaken revocation checks to make the fixture pass.
+        # receipt verifier. Rebind only its projector to the exact target-denial
+        # resolver assembled above: the target contract's authority, the signer
+        # of the frozen counterfactual evidence, and that frame's revocation
+        # authority are each explicit and independently verified.
         from copy import copy as copy_identity_service
         target_denial_identity_service = copy_identity_service(
             target_denial_identity_service,
         )
-        target_denial_identity_service.projector = (
-            support["denial_service"].projector
-        )
+        target_denial_identity_service.projector = target_denial_projector
         target_denial_claim_for_replay = next(
             item for item in target_denial_frame.evidence_snapshot.claims
             if item.claim_id == target_denial_node.claim_ref
