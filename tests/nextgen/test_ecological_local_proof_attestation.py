@@ -4180,6 +4180,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         ProofCertificateV2,
         build_p_id_identity_certificate_v2,
         build_p_id_counterfactual_denial_certificate_v2,
+        rule_protocol_digest_v2,
     )
     from lcse_nextgen.proof_revalidation import (
         build_proof_revalidation_plan, ProofRevalidationStatus,
@@ -4886,6 +4887,31 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             item for item in preliminary_certificate.nodes
             if item.node_ref == preliminary_certificate.root_node_ref
         )
+        # A role-bound local attestation must commit its semantic role and
+        # exact participant subject in the source certificate root itself.
+        role_bound_output = dict(root_node.output_structure)
+        role_bound_assignment = dict(role_bound_output["assignment"])
+        role_bound_assignment.update({
+            "semantic_role": "R01_PARTICIPANT_P_ID_DENIAL",
+            "subject_ref": participant_ref,
+        })
+        role_bound_output["assignment"] = role_bound_assignment
+        role_bound_root = replace(
+            root_node,
+            output_structure=role_bound_output,
+            output_digest=digest(role_bound_output),
+        )
+        role_bound_nodes = tuple(
+            role_bound_root if item.node_ref == root_node.node_ref else item
+            for item in preliminary_certificate.nodes
+        )
+        preliminary_certificate = replace(
+            preliminary_certificate,
+            nodes=role_bound_nodes,
+            rule_protocol_digest=rule_protocol_digest_v2(role_bound_nodes),
+        )
+        assert preliminary_certificate.validate() == ()
+        root_node = role_bound_root
         source_target_contract = state["local_authority"].sign(
             tenant_ref=base_scope_template.tenant_ref,
             scope_id=base_scope_template.scope_id,
@@ -5370,6 +5396,85 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         assert decision.status is ProofRevalidationStatus.PASS, decision
         assert decision.input_bundle_digest == bundle.bundle_digest
         observed["decision"] = decision
+
+        # Turn this exact independently replayed A10-3 participant-denial
+        # certificate into a role/subject-bound source attestation, then feed
+        # it through the production R01 element-denial verifier.
+        from lcse_nextgen.ecological_proof_reference_attestations import (
+            EcologicalProofReferenceAttestation,
+        )
+        from lcse_nextgen.ecological_relation_semantics import (
+            _verify_r01_element_denial_source,
+        )
+        denial_root = next(
+            item for item in denial_certificate.nodes
+            if item.node_ref == denial_certificate.root_node_ref
+        )
+        local_denial_binding = EcologicalProofReferenceBinding(
+            proof_ref=proof.proof_ref,
+            source_kind="LOCAL_PROOF_CERTIFICATE",
+            participant_ref="",
+            source_scope_digest=proof.scope.scope_digest,
+            source_certificate_digest=denial_certificate.certificate_digest,
+            source_contract_ref=source_target_contract.contract_ref,
+            source_receipt_ref="",
+            certificate_node_ref=denial_root.node_ref,
+            rule_ref=denial_root.rule_ref,
+            rule_version=denial_root.rule_version,
+            rule_digest=denial_root.rule_digest,
+            expected_output_digest=denial_root.output_digest,
+            semantic_role="R01_PARTICIPANT_P_ID_DENIAL",
+            subject_ref=participant_ref,
+        )
+        source_replay_receipt = state["source_signer"].sign(
+            task,
+            status=decision.status,
+            checker_version=state["source_checker_version"],
+            issued_at=(now - timedelta(minutes=1)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+            certificate_digest=proof.certificate_digest,
+            dependency_refs=proof.dependency_refs,
+            evidence_refs=proof.evidence_refs,
+            assumption_refs=proof.assumption_refs,
+            checker_ref=state["source_checker_ref"],
+            input_bundle_digest=bundle.bundle_digest,
+        )
+        local_denial_attestation = EcologicalProofReferenceAttestation(
+            relation_ref=relation_constraint.relation_ref,
+            binding=local_denial_binding,
+            parent_proof_ref="",
+            source_proof=proof,
+            source_certificate=denial_certificate,
+            source_scope_snapshot=source_scope_snapshot,
+            source_target_contract=source_target_contract,
+            source_revalidation_task=task,
+            source_revalidation_receipt=source_replay_receipt,
+            source_revalidation_scope=plan.new_scope,
+            source_replay_bundle_digest=bundle.bundle_digest,
+            schema_version="lcse-ecological-proof-reference-attestation/4",
+        )
+        assert local_denial_attestation.validate() == ()
+        identity_bindings_by_participant = {
+            item.participant_ref: item for item in participant_identity_bindings
+        }
+        denial_verified, denial_issue = _verify_r01_element_denial_source(
+            proof_ref=proof.proof_ref,
+            participant_ref=participant_ref,
+            element=element_binding,
+            relation_ref=relation_constraint.relation_ref,
+            constraint=relation_constraint,
+            direct_attestations={proof.proof_ref: local_denial_attestation},
+            verified_proof_refs={proof.proof_ref},
+            participant_identity_bindings=identity_bindings_by_participant,
+            participant_identity_evidence={
+                participant_ref: (
+                    state["participant_contracts"][participant_ref],
+                    identity_record,
+                ),
+            },
+        )
+        assert denial_verified is True, denial_issue
+        observed["element_denial_attestation"] = local_denial_attestation
 
     _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
         tmp_path,
