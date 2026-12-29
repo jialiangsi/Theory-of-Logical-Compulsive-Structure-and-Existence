@@ -5964,7 +5964,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             ]
         )
         target_denial_claim_for_replay = next(
-            item for item in target_denial_bundle.evidence_snapshot.claims
+            item for item in target_denial_frame.evidence_snapshot.claims
             if item.claim_id == target_denial_node.claim_ref
         )
         target_denial_verification = PIdIdentityProofNodeVerifier(
