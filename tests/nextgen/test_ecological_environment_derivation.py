@@ -971,6 +971,19 @@ def _world(*, with_test_support=False, tenant_ref=None):
             "denial_contract": denial_contract,
             "denial_revocation_verifier": denial_revocation_verifier,
             "selected_predicate_refs": selected_predicates,
+            "baseline_projection": baseline_projection,
+            "expanded_source_projection": expanded_source_projection,
+            "expanded_target_projection": expanded_target_projection,
+            "baseline_identity_record": baseline_identity_record,
+            "expanded_identity_record_a": expanded_identity_record_a,
+            "expanded_identity_record_b": expanded_identity_record_b,
+            "baseline_scope": baseline_scope,
+            "expanded_scope": expanded_scope,
+            "environment_binding": environment_binding,
+            "relation_inputs": relation_inputs,
+            "preconditions": preconditions,
+            "denial_language_digest": denial_language_digest,
+            "rule_snapshot_digest": rule_digest,
         }
     return result
 
@@ -1776,6 +1789,128 @@ def test_environment_denial_witness_uses_v6_source_receipt_without_embedded_snap
     assert (verified, issue) == (True, "")
 
 
+
+
+
+
+def _build_evidence_backed_r01_v2_element(args, support):
+    from lcse_nextgen.ecological_relation_semantics import _projection_digest
+    from lcse_nextgen.relation_semantics import EcologicalRelationConstraintElementProofInputV2
+
+    constraint = args["constraint"]
+    original_element = constraint.relation_constraint_element_bindings[0]
+    participant_projections = {
+        "object:a": support["expanded_source_projection"],
+        "object:b": support["expanded_target_projection"],
+    }
+    projection_digests = tuple(sorted(
+        (participant_ref, _projection_digest(projection))
+        for participant_ref, projection in participant_projections.items()
+    ))
+    boundary_bindings = tuple(sorted({
+        (participant_ref, predicate_ref)
+        for participant_ref, projection in participant_projections.items()
+        for predicate_ref in projection.selected
+    }))
+    denial_scope = support["denial_scope"]
+    counterfactual_constraint_basis_digest = digest({
+        "schema": "lcse-rsn-counterfactual-constraint-basis/1",
+        "scope_basis_digest": denial_scope.relation_basis_digest,
+        "relation_constraints": [
+            item.constraint_ref for item in denial_scope.relation_constraints
+        ],
+    })
+    denial_certificate = support["denial_certificate"]
+    return EcologicalRelationConstraintElementProofInputV2.create(
+        relation_ref=constraint.relation_ref,
+        constraint_ref=original_element.constraint_ref,
+        constraint_rule_ref="rule:lcse.r01.environment-derivation.element",
+        constraint_rule_version="1.0.0",
+        constraint_rule_digest=digest({
+            "rule_ref": "rule:lcse.r01.environment-derivation.element",
+            "rule_snapshot_digest": support["rule_snapshot_digest"],
+        }),
+        participant_projection_digests=projection_digests,
+        source_boundary_bindings=boundary_bindings,
+        constraint_proof_ref=original_element.constraint_proof_ref,
+        minimality_proof_ref=original_element.minimality_proof_ref,
+        non_substitution_proof_ref=original_element.non_substitution_proof_ref,
+        candidate_language_digest=support["denial_language_digest"],
+        counterfactual_scope_digest=denial_scope.scope_digest,
+        counterfactual_evidence_snapshot_digest=support[
+            "counterfactual_snapshot"
+        ].snapshot_digest,
+        counterfactual_object_domain_digest=args[
+            "scope_snapshot"
+        ].object_domain.snapshot_digest,
+        counterfactual_relation_constraint_basis_digest=(
+            counterfactual_constraint_basis_digest
+        ),
+        remaining_element_refs=(),
+        ca_participant_refs=(support["denial_witness"].source_ref,),
+        p_id_denial_proof_refs=(denial_certificate.proof_ref,),
+        substitute_candidate_refs=(),
+        p_id_denial_subject_bindings=((
+            denial_certificate.proof_ref,
+            support["denial_witness"].source_ref,
+        ),),
+    )
+
+
+def test_r01_v2_element_contract_uses_real_participant_projections_and_denial_certificate():
+    from lcse_nextgen.relation_semantics import (
+        EcologicalRelationProofInputs,
+        EcologicalRelationPreconditionStatus,
+        build_ecological_relation_constraint,
+        resolve_ecological_relation_preconditions,
+    )
+
+    args, support = _world(with_test_support=True)
+    element = _build_evidence_backed_r01_v2_element(args, support)
+    assert element.validate() == ()
+    assert element.participant_projection_digests == tuple(sorted((
+        ("object:a", _projection_digest(support["expanded_source_projection"])),
+        ("object:b", _projection_digest(support["expanded_target_projection"])),
+    )))
+    assert element.counterfactual_scope_digest == support["denial_scope"].scope_digest
+    assert element.counterfactual_evidence_snapshot_digest == (
+        support["counterfactual_snapshot"].snapshot_digest
+    )
+    assert element.p_id_denial_proof_refs == (
+        support["denial_certificate"].proof_ref,
+    )
+    assert element.p_id_denial_subject_bindings == ((
+        support["denial_certificate"].proof_ref,
+        support["denial_witness"].source_ref,
+    ),)
+    assert element.counterfactual_relation_constraint_basis_digest != (
+        args["constraint"].relation_constraint_basis_digest
+    )
+
+    relation_inputs = {
+        **support["relation_inputs"],
+        "relation_constraint_element_bindings": (element,),
+        "relation_constraint_proof_refs": (element.constraint_proof_ref,),
+    }
+    preconditions = resolve_ecological_relation_preconditions(
+        EcologicalRelationProofInputs(**relation_inputs)
+    )
+    assert preconditions.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK, (
+        preconditions.issues,
+    )
+    upgraded_constraint = build_ecological_relation_constraint(
+        preconditions,
+        constraint_ref=args["constraint"].constraint_ref,
+        relation_ref=args["constraint"].relation_ref,
+        participant_refs=args["constraint"].participant_refs,
+        proof_target_contract_ref=args["constraint"].proof_target_contract_ref,
+    )
+    assert upgraded_constraint.validate() == ()
+    upgraded_scope = replace(
+        args["scope_snapshot"],
+        relation_constraints=(upgraded_constraint,),
+    )
+    assert upgraded_scope.validate() == ()
 
 
 def test_schema8_witness_manifest_verifier_binds_each_subject_to_its_proof_node():
