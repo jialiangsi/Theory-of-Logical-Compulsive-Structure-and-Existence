@@ -834,3 +834,25 @@ The A10-3 denial path is now correctly separated from the environment-transition
 This is an isolated A10-3 source-proof subgate. It is **not** a completed R01 relation-root acceptance: the actual source attestation and V2 element are not yet joined with the actual environment binding and schema/8 manifest/root into one artifact; the 13 local R01 role/subject refs are not all source-attested; full same-artifact semantic recomputation, full-root V6 PASS, PostgreSQL artifact readback, coordinator PROVEN, admission SATISFIED, authorized SIR handoff and adversarial matrix remain open. R01 remains PARTIAL and public availability remains DECLARED_NOT_FORMALIZED. ODC-05 remains OPEN; SCO has not started.
 
 **Next exact engineering unit:** integrate the actual A10-3 denial proof, actual environment binding and candidate V2 element into the existing schema/8 artifact/manifest/root path under one frozen frame; run the full semantic evaluator against that same artifact. Then close the 13 local role/subject source refs and the existing V6 → PostgreSQL → coordinator/admission → authorized SIR → adversarial acceptance path. Reuse existing canonical owners; do not rebuild the schema/8 assembler or create parallel infrastructure.
+
+
+## 2026-12-29 live R01 checkpoint — seven role-bound source proofs V6 PASS
+
+Active branch: `research/r01-current-recovery-2026-12-29`. Verified code/test HEAD before this status-document commit: `20960fbe4627f53c1c3082811b212761cafacb549cc5c4e3b96ad9a1f90e877c`; repository API `pushed_at=2026-12-29T08:02:27Z`. CI [run 52477887928](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52477887928) SUCCESS, 5/5 jobs. Python 3.11/3.12/3.13 each 1028 passed, 7 skipped, 1 warning; PostgreSQL 16 tenant/RLS/store integration 84 passed; Alpha Compose/API acceptance succeeded.
+
+The existing V6 source-task fixture now constructs and independently replays seven distinct role/subject-bound local source proofs: source core preservation (A), source non-alienation (B), scope/evidence/rule/parameter binding (C), participant identity independence for A and B (D/E), and target identity independence for A and B (F/G). Every source-task PASS receipt is bound to the exact source V6 bundle digest. A/B/C retain their nested A→B→C dependency graph; D–G are separately replayed source proofs. The legacy schema/4 root closure is restricted to the direct refs actually declared by that artifact and its nested A/B/C descendants, so independent D–G proofs are not incorrectly counted as V4 root inputs.
+
+The existing independently replayed A10-3 participant P_id denial proof remains separate. The two participant P_id receipt attestations remain real and distinct from the thirteen local R01 role/subject refs.
+
+The schema/8 integration fixture now supplies the seven V6-PASS role/subject source refs and the separate participant-denial proof to the semantic verifier. It confirms exactly five local R01 proof refs are still missing and returns `INCONCLUSIVE / ECOLOGICAL_ENVIRONMENT_REQUIRED_PROOF_NOT_REPLAYED`:
+- `proof:rsn:element:derived:delegated-agency`;
+- `proof:rsn:element:minimal:delegated-agency`;
+- `proof:rsn:element:non-substitutable:delegated-agency`;
+- `proof:environment-parameter:v6-element-replay`;
+- `proof:environment-target-denial:v6-element-replay`.
+
+These five require actual typed source evidence, source certificates, role/subject-bound attestations and independent V6 PASS receipts. They must not be filled by synthetic proof refs or by reusing the environment-transition A→B denial as the A10-3 element-denial proof. The exact next work unit is R01.3.5, recorded in the ODC-05 Engineering Unit Registry and Guardrails addendum.
+
+No production source module was changed at code/test HEAD 20960fbe; the checkpoint advances the existing V6 source-proof fixture and exact missing-proof accounting. This is a verified subgate only. R01 remains PARTIAL / public availability `DECLARED_NOT_FORMALIZED`. Full semantic acceptance on the same schema/8 artifact, full-root V6 PASS, PostgreSQL artifact digest readback, coordinator PROVEN, admission SATISFIED, authorized SIR handoff and frozen adversarial matrix remain open. R02–R11 have not started; ODC-05 remains OPEN and SCO has not started.
+
+The next task is to build and independently replay the five remaining source proofs using the existing ProofCertificateV2/finite-rule/3/V6/attestation infrastructure, then rerun the full semantic evaluator and continue the same-artifact PostgreSQL → coordinator → admission → SIR → adversarial path. Do not rebuild the schema/8 root assembler or repeat the seven accepted source-proof subgate.
