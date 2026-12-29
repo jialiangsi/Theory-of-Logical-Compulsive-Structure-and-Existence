@@ -2871,6 +2871,19 @@ def build_ecological_relation_root_certificate_v2(
         for receipt in rule_snapshot.publication_receipts
     }
     for node in all_nodes:
+        effect = node.output_structure.get("effect")
+        if (
+            isinstance(effect, str)
+            and effect.startswith("ECOLOGICAL_PROOF_REFERENCE:")
+        ):
+            # A proof-reference leaf is not an executed RuleStore expression.
+            # Its source rule/version/digest are provenance metadata from the
+            # independently attested source certificate and are checked by
+            # the V6 trust-profile proof-reference allowlist plus the source
+            # attestation closure. Requiring that source rule to be republished
+            # in this relation's RuleStore snapshot incorrectly rejects
+            # canonical built-in P_ID identity/denial proof roots.
+            continue
         rule = rule_by_key.get((node.rule_ref, node.rule_version))
         receipt = (
             receipt_by_key.get((rule.rule_id, rule.version))
