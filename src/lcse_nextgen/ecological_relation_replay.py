@@ -136,6 +136,7 @@ class EcologicalProofReferenceBinding:
     # Appended to preserve positional construction compatibility for all
     # pre-existing proof-reference binding fields.
     semantic_fact_digest: str = ""
+    source_root_output_digest: str = ""
 
     def body(self) -> dict[str, str]:
         body = {
@@ -157,6 +158,8 @@ class EcologicalProofReferenceBinding:
             body["subject_ref"] = self.subject_ref
         if self.semantic_fact_digest:
             body["semantic_fact_digest"] = self.semantic_fact_digest
+        if self.source_root_output_digest:
+            body["source_root_output_digest"] = self.source_root_output_digest
         if any((
             self.relation_scope_basis_digest,
             self.relation_evidence_snapshot_digest,
@@ -215,6 +218,8 @@ class EcologicalProofReferenceBinding:
             issues.append("ECOLOGICAL_PROOF_REFERENCE_RELATION_SNAPSHOT_BINDING_INVALID")
         if self.semantic_fact_digest and not _sha(self.semantic_fact_digest):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_SEMANTIC_FACT_DIGEST_INVALID")
+        if self.source_root_output_digest and not _sha(self.source_root_output_digest):
+            issues.append("ECOLOGICAL_PROOF_REFERENCE_SOURCE_ROOT_OUTPUT_DIGEST_INVALID")
         if self.obligation_witness_manifest_digest and not _sha(self.obligation_witness_manifest_digest):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_WITNESS_MANIFEST_DIGEST_INVALID")
         relation_frame = (
@@ -320,6 +325,8 @@ def ecological_proof_reference_output_v2(
         assignment["subject_ref"] = binding.subject_ref
     if binding.semantic_fact_digest:
         assignment["semantic_fact_digest"] = binding.semantic_fact_digest
+    if binding.source_root_output_digest:
+        assignment["source_root_output_digest"] = binding.source_root_output_digest
     if binding.relation_ref:
         assignment.update({
             "relation_ref": binding.relation_ref,
