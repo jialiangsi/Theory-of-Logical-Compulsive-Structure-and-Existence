@@ -880,16 +880,137 @@ def _verify_environment_obligation_witness(
     relation_certificate: Any,
     expected_payload: Mapping[str, Any],
 ) -> bool | None:
-    """Verify a typed witness on the relation-root obligation node.
+    """Verify one typed R01 witness against the relation proof graph.
 
-    The relation certificate's output digest and the artifact's obligation
-    binding commit the witness. Keeping it on the relation DAG avoids a
-    circular dependency between P_id snapshots and the rule snapshot that
-    validates the participant/source proof certificates.
+    Schema/8 stores candidate witness facts in one typed artifact manifest.
+    The ProofCertificateV2 nodes bind the manifest digest and exact subject;
+    this function independently recomputes and compares the witness facts.
+    Older schema/5–7 artifacts retain their historical inline witness path.
     """
     if artifact is None or relation_certificate is None:
         return None
     obligation_kind = expected_payload.get("obligation_kind")
+    subject_ref = expected_payload.get("subject_ref")
+    if getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/8":
+        manifest = getattr(artifact, "obligation_witness_manifest", None)
+        if (
+            manifest is None
+            or manifest.validate()
+            or manifest.validate_r01_coverage()
+            or manifest.content_digest == ""
+            or manifest.relation_ref != expected_payload.get("relation_ref")
+            or manifest.scope_basis_digest != expected_payload.get("scope_basis_digest")
+            or manifest.evidence_snapshot_digest != expected_payload.get("evidence_snapshot_digest")
+            or manifest.rule_snapshot_digest != expected_payload.get("rule_snapshot_digest")
+            or manifest.parameter_boundary_digest != expected_payload.get("parameter_boundary_digest")
+            or manifest.source_ref != expected_payload.get("source_ref")
+            or manifest.relation_constraint_basis_digest != getattr(
+                artifact, "relation_constraint_basis_digest", None,
+            )
+            or manifest.relation_ref != getattr(artifact, "relation_ref", None)
+            or manifest.relation_kind is not getattr(artifact, "relation_kind", None)
+            or manifest.participant_refs != getattr(artifact, "participant_refs", ())
+        ):
+            return False
+        if (
+            "relation_constraint_basis_digest" in expected_payload
+            and expected_payload.get("relation_constraint_basis_digest")
+                != manifest.relation_constraint_basis_digest
+        ):
+            return False
+        if (
+            "proof_target_assignment_digest" in expected_payload
+            and expected_payload.get("proof_target_assignment_digest")
+                != getattr(artifact, "proof_target_assignment_digest", None)
+        ):
+            return False
+        entries = tuple(
+            item for item in manifest.entries
+            if item.obligation_kind == obligation_kind and item.subject_ref == subject_ref
+        )
+        if len(entries) != 1:
+            return None
+        frame_keys = {
+            "schema", "relation_ref", "scope_basis_digest",
+            "evidence_snapshot_digest", "rule_snapshot_digest",
+            "parameter_boundary_digest", "source_ref",
+            "relation_constraint_basis_digest", "proof_target_assignment_digest",
+            "obligation_kind", "subject_ref",
+        }
+        expected_facts = {
+            key: value for key, value in expected_payload.items()
+            if key not in frame_keys
+        }
+        if dict(entries[0].facts) != expected_facts:
+            return False
+
+        bindings = tuple(
+            item for item in getattr(artifact, "obligation_bindings", ())
+            if getattr(item, "obligation_kind", None) == obligation_kind
+        )
+        if len(bindings) != 1:
+            return None
+        binding = bindings[0]
+        nodes = {
+            getattr(node, "node_ref", None): node
+            for node in getattr(relation_certificate, "nodes", ())
+        }
+        proof_binding_by_node = {
+            getattr(item, "certificate_node_ref", None): item
+            for item in getattr(artifact, "proof_reference_bindings", ())
+        }
+        expected_roles = {
+            "PARTICIPANT_IDENTITY_INDEPENDENCE": "R01_PARTICIPANT_IDENTITY_INDEPENDENCE",
+            "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": "R01_RSN_ELEMENT_ESTABLISHMENT",
+            "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": "R01_RSN_ELEMENT_ESTABLISHMENT",
+            "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": "R01_RSN_ELEMENT_DENIAL_COLLAPSE",
+            "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": "R01_RSN_ELEMENT_NON_SUBSTITUTION",
+            "SOURCE_CORE_PRESERVED": "R01_SOURCE_CORE_PRESERVATION",
+            "SOURCE_NON_ALIENATION": "R01_SOURCE_NON_ALIENATION",
+            "TARGETS_INDEPENDENT": "R01_TARGET_IDENTITY_INDEPENDENCE",
+        }
+        matches = []
+        for index, node_ref in enumerate(getattr(binding, "certificate_node_refs", ())):
+            node = nodes.get(node_ref)
+            if node is None:
+                return None
+            output = getattr(node, "output_structure", None)
+            assignment = output.get("assignment") if isinstance(output, Mapping) else None
+            if not isinstance(assignment, Mapping):
+                return None
+            if output.get("effect") != "ECOLOGICAL_OBLIGATION:" + obligation_kind + ":PROVEN":
+                return False
+            output_digest = getattr(node, "output_digest", "")
+            if output_digest != digest(output):
+                return False
+            if (
+                assignment.get("obligation_kind") != obligation_kind
+                or assignment.get("environment_obligation_witness_manifest_digest") != manifest.content_digest
+                or assignment.get("environment_obligation_witness_subject_ref") != subject_ref
+            ):
+                continue
+            input_refs = tuple(getattr(node, "input_node_refs", ()))
+            first_binding = proof_binding_by_node.get(input_refs[0]) if input_refs else None
+            if (
+                first_binding is None
+                or getattr(first_binding, "semantic_role", None) != expected_roles.get(obligation_kind)
+                or getattr(first_binding, "subject_ref", None) != subject_ref
+                or getattr(first_binding, "obligation_witness_manifest_digest", None) != manifest.content_digest
+            ):
+                return False
+            expected_output = (
+                binding.expected_output_digests[index]
+                if index < len(getattr(binding, "expected_output_digests", ()))
+                else None
+            )
+            if expected_output != output_digest:
+                return False
+            matches.append(node)
+        if len(matches) != 1:
+            return None if not matches else False
+        return True
+
+    # Historical inline witness path for schema/5–7.
     bindings = tuple(
         item for item in getattr(artifact, "obligation_bindings", ())
         if getattr(item, "obligation_kind", None) == obligation_kind
@@ -1843,7 +1964,7 @@ def _environment_derivation_semantics(
             "participant_identity_receipt_refs_digest": digest(participant_receipt_refs),
             "participant_projection_digests_digest": digest(participant_projection_facts),
         }
-        if getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/7":
+        if getattr(artifact, "schema_version", "") in {"lcse-ecological-relation-proof/7", "lcse-ecological-relation-proof/8"}:
             element_facts.update({
                 "remaining_element_refs_digest": digest(element.remaining_element_refs),
                 "counterfactual_scope_digest": element.counterfactual_scope_digest,
@@ -1881,7 +2002,7 @@ def _environment_derivation_semantics(
                     "ECOLOGICAL_ENVIRONMENT_" + obligation_kind + "_WITNESS_" + status.value,
                     extensions=tuple((key, value) for key, value in sorted(extensions.items())),
                 )
-        if getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/7":
+        if getattr(artifact, "schema_version", "") in {"lcse-ecological-relation-proof/7", "lcse-ecological-relation-proof/8"}:
             expected_remaining = tuple(sorted(
                 item.constraint_ref for item in elements
                 if item.constraint_ref != element.constraint_ref
@@ -1954,6 +2075,7 @@ def _environment_derivation_semantics(
             "lcse-ecological-relation-proof/5",
             "lcse-ecological-relation-proof/6",
             "lcse-ecological-relation-proof/7",
+            "lcse-ecological-relation-proof/8",
         }:
             durable_binding = getattr(artifact, "environment_derivation_binding", None)
             denial_binding = next((
@@ -1991,6 +2113,7 @@ def _environment_derivation_semantics(
             "lcse-ecological-relation-proof/5",
             "lcse-ecological-relation-proof/6",
             "lcse-ecological-relation-proof/7",
+            "lcse-ecological-relation-proof/8",
         } else None,
         )
         if verified is None:
@@ -2016,6 +2139,7 @@ def _environment_derivation_semantics(
             "lcse-ecological-relation-proof/5",
             "lcse-ecological-relation-proof/6",
             "lcse-ecological-relation-proof/7",
+            "lcse-ecological-relation-proof/8",
         }:
         durable = getattr(artifact, "environment_derivation_binding", None)
         baseline_receipt = getattr(baseline_record, "receipt", None)
@@ -2215,7 +2339,7 @@ def verify_ecological_relation_semantics(
                 constraint, scope_snapshot, evidence_snapshot_digest,
                 issues=("ECOLOGICAL_RELATION_KIND_NOT_FORMALIZED",),
             )
-        if getattr(artifact, "schema_version", "") != "lcse-ecological-relation-proof/7":
+        if getattr(artifact, "schema_version", "") not in {"lcse-ecological-relation-proof/7", "lcse-ecological-relation-proof/8"}:
             return _make_result(
                 EcologicalRelationSemanticStatus.INCONCLUSIVE,
                 "rule:lcse.ecological.r01.schema7-required",
