@@ -3709,6 +3709,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     class BundleScopeSnapshotProvider:
         snapshots = {
             "open-domain-scope-sha256:" + scope.scope_digest: scope,
+            "open-domain-scope-sha256:" + baseline_scope.scope_digest: baseline_scope,
             "open-domain-scope-sha256:" + relation_scope.scope_digest: relation_scope,
             **{
                 "open-domain-scope-sha256:" + item["scope_snapshot"].scope_digest:
