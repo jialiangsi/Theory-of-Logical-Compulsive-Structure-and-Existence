@@ -1411,7 +1411,13 @@ def _verify_r01_element_denial_source(
     if (
         not isinstance(contract_payload, Mapping)
         or contract_payload.get("target_structure_ref") != participant_ref
-        or contract_payload.get("scope_digest") != element.counterfactual_scope_digest
+        # The relation element binds the full counterfactual scope snapshot;
+        # the P_id contract binds the participant-local identity scope derived
+        # from that snapshot. The V6 source replay validates this projection,
+        # so these two scope digests must not be compared as identical values.
+        or not isinstance(contract_payload.get("scope_digest"), str)
+        or len(contract_payload["scope_digest"]) != 64
+        or any(ch not in "0123456789abcdef" for ch in contract_payload["scope_digest"])
         or contract_payload.get("source_evidence_snapshot_digest")
             != element.counterfactual_evidence_snapshot_digest
         # The source evidence snapshot and the scope's evidence-domain
