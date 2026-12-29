@@ -4472,6 +4472,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         args, support = _world(
             with_test_support=True,
             tenant_ref=state["relation_scope"].tenant_ref,
+            relation_ref=state["constraint"].relation_ref,
         )
         now = state["NOW"]
         participant_ref = "object:a"
