@@ -5830,7 +5830,10 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                 for ref in integrated_participants
             },
             artifact=integrated_schema8_artifact,
-            proof_reference_attestations=(local_denial_attestation,),
+            proof_reference_attestations=tuple((
+                *state["attestations"],
+                local_denial_attestation,
+            )),
             verified_proof_refs=(element_denial_proof_ref,),
             verified_p_id_receipt_refs=tuple(sorted({
                 state["baseline_record"].receipt.receipt_ref,
