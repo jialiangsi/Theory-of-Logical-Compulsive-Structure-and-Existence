@@ -904,9 +904,18 @@ def _verify_environment_denial_witness(
         source_scope_snapshot = getattr(
             attestation, "source_scope_snapshot", None,
         )
-        expected_frame_base_scope_digest = getattr(
-            source_revalidation_scope, "scope_digest",
-            getattr(expanded_scope, "scope_digest", None),
+        source_revalidation_snapshot_ref = getattr(
+            source_revalidation_scope, "open_domain_scope_snapshot_ref", "",
+        )
+        expected_frame_base_scope_digest = (
+            source_revalidation_snapshot_ref.removeprefix(
+                "open-domain-scope-sha256:"
+            )
+            if isinstance(source_revalidation_snapshot_ref, str)
+            and source_revalidation_snapshot_ref.startswith(
+                "open-domain-scope-sha256:"
+            )
+            else getattr(expanded_scope, "scope_digest", None)
         )
         if (
             not callable(frame_validator) or frame_validator()
