@@ -4357,26 +4357,14 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                 + (participant_ref, denied_target_ref)
             ))),
         )
-        # The expanded environment must alter an anchored parameter in the
-        # scope basis itself. A boundary whose value labels differ while both
-        # scope-basis digests are identical is not an environment transition.
-        from lcse_nextgen.open_domain_scope import OpenDomainScopeMode
-        environment_parameter_ref = "scope-mode"
-        baseline_environment_scope = state["scope"]
-        expanded_environment_mode = OpenDomainScopeMode.CLOSED_PROVEN
-        base_scope_template = replace(
-            base_scope_template,
-            scope_mode=expanded_environment_mode,
-        )
+        # The baseline P_ID receipt and expanded participant receipts must
+        # bind distinct, immutable environment-parameter snapshots.
+        environment_parameter_ref = state["environment_parameter_ref"]
+        baseline_environment_scope = state["baseline_scope"]
+        baseline_environment_value_digest = state["baseline_environment_value_digest"]
+        expanded_environment_value_digest = state["expanded_environment_value_digest"]
+        assert baseline_environment_scope.validate() == ()
         assert base_scope_template.validate() == ()
-        baseline_environment_value_digest = digest({
-            "parameter_ref": environment_parameter_ref,
-            "value": baseline_environment_scope.scope_mode.value,
-        })
-        expanded_environment_value_digest = digest({
-            "parameter_ref": environment_parameter_ref,
-            "value": base_scope_template.scope_mode.value,
-        })
         assert (
             baseline_environment_scope.relation_basis_digest
             != base_scope_template.relation_basis_digest
@@ -4413,12 +4401,12 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             expanded_value_digest=expanded_environment_value_digest,
             baseline_scope_basis_digest=baseline_environment_scope.relation_basis_digest,
             expanded_scope_basis_digest=base_scope_template.relation_basis_digest,
-            baseline_object_domain_digest=state["scope"].object_domain.snapshot_digest,
+            baseline_object_domain_digest=baseline_environment_scope.object_domain.snapshot_digest,
             expanded_object_domain_digest=base_scope_template.object_domain.snapshot_digest,
-            baseline_evidence_snapshot_digest=state["bundle_evidence_snapshot"].snapshot_digest,
-            expanded_evidence_snapshot_digest=state["bundle_evidence_snapshot"].snapshot_digest,
-            baseline_rule_snapshot_digest=rule_snapshot.snapshot_digest,
-            expanded_rule_snapshot_digest=rule_snapshot.snapshot_digest,
+            baseline_evidence_snapshot_digest=baseline_environment_scope.evidence_domain.snapshot_digest,
+            expanded_evidence_snapshot_digest=base_scope_template.evidence_domain.snapshot_digest,
+            baseline_rule_snapshot_digest=dict(baseline_environment_scope.parameter_digests)["rule_snapshot"],
+            expanded_rule_snapshot_digest=dict(base_scope_template.parameter_digests)["rule_snapshot"],
             logic_layer_ref=base_scope_template.logic_layer_ref,
             precision_ref=base_scope_template.semantic_domain.precision_ref,
             limiting_standard_ref=base_scope_template.limiting_standard_ref,
@@ -5639,7 +5627,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             participant_ref,
             state["baseline_contract"],
             state["baseline_record"],
-            state["scope"],
+            state["baseline_scope"],
             integrated_universe,
             integrated_evidence_digest,
         )
@@ -6042,6 +6030,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         tmp_path,
         integration_callback=replay_counterfactual_source_task,
         include_claim_predicate_binding=True,
+        include_environment_parameter_binding=True,
     )
     assert observed["decision"].status is ProofRevalidationStatus.PASS
 
