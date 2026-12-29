@@ -6272,6 +6272,32 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             None,
         )
         assert source_core_attestation is not None
+        parameter_source_attestations = []
+        for item in state["attestations"]:
+            if (
+                item.binding.proof_ref == environment_parameter_proof_ref
+                and not item.parent_proof_ref
+            ):
+                parameter_binding = replace(
+                    item.binding,
+                    semantic_fact_digest=parameter_boundary.boundary_digest,
+                    expected_output_digest="0" * 64,
+                )
+                parameter_binding = replace(
+                    parameter_binding,
+                    expected_output_digest=digest(
+                        ecological_proof_reference_output_v2(parameter_binding)
+                    ),
+                )
+                item = replace(item, binding=parameter_binding)
+                assert item.validate() == ()
+            parameter_source_attestations.append(item)
+        state["attestations"] = tuple(sorted(
+            parameter_source_attestations,
+            key=lambda item: (
+                item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
+            ),
+        ))
         participant_bindings_digest = digest([
             item.body() for item in participant_identity_bindings
         ])
@@ -6310,6 +6336,11 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                     source_certificate_digest=source_core_attestation.binding.source_certificate_digest,
                     source_contract_ref=source_core_attestation.binding.source_contract_ref,
                     source_receipt_ref=source_core_attestation.binding.source_receipt_ref,
+                )
+            if item.proof_ref == environment_parameter_proof_ref:
+                item = replace(
+                    item,
+                    semantic_fact_digest=parameter_boundary.boundary_digest,
                 )
             provisional = replace(
                 item,
