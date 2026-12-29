@@ -5801,6 +5801,220 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         assert denial_verified is True, denial_issue
         observed["element_denial_attestation"] = local_denial_attestation
 
+        # Independently replay the derived-target P_ID denial against the
+        # re-anchored environment witness. This is deliberately distinct from
+        # the A10-3 element-denial proof above.
+        from lcse_nextgen.proof_certificate_v2 import (
+            build_p_id_counterfactual_denial_certificate_v2,
+        )
+        from lcse_nextgen.proof_replay_bundle import EcologicalCounterfactualFrameV1
+
+        target_denial_witness_body = environment_witness.body()
+        target_denial_preliminary_certificate = (
+            build_p_id_counterfactual_denial_certificate_v2(
+                proof_ref=environment_target_denial_proof_ref,
+                scope_digest=base_scope_template.to_local_scope().scope_digest,
+                source_identity_certificate=source_identity_certificate,
+                relation_ref=relation_constraint.relation_ref,
+                denied_target_ref=denied_target_ref,
+                counterfactual_contract_ref=target_denial_contract.contract_ref,
+                counterfactual_contract_payload=target_denial_contract.to_payload(),
+                counterfactual_scope_digest=counterfactual_scope.scope_digest,
+                counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
+                counterfactual_projection_digest=environment_witness.counterfactual_projection_digest,
+                candidate_language_digest=environment_witness.candidate_language_digest,
+                selected_predicate_refs=environment_witness.selected_predicate_refs,
+                truth_table_digest=digest(target_denial_witness_body["truth_table"]),
+                denial_evidence_refs=environment_witness.denial_evidence_refs,
+                evidence_refs=tuple(sorted(
+                    set(source_identity_certificate.evidence_refs)
+                    | set(environment_witness.denial_evidence_refs)
+                )),
+                witness_body=target_denial_witness_body,
+                checker_version=identity_receipt.checker_version,
+                p_id_reference_rule_digest=p_id_binding.rule_digest,
+                created_at=now.isoformat(),
+            )
+        )
+        target_denial_root = next(
+            item for item in target_denial_preliminary_certificate.nodes
+            if item.node_ref == target_denial_preliminary_certificate.root_node_ref
+        )
+        target_denial_source_contract = state["local_authority"].sign(
+            tenant_ref=base_scope_template.tenant_ref,
+            scope_id=base_scope_template.scope_id,
+            target_ref=base_scope_template.target_ref,
+            semantic_version=base_scope_template.semantic_domain.semantic_version,
+            expected_structure_ref=target_denial_root.output_structure["structure_ref"],
+            expected_effect=target_denial_root.output_structure["effect"],
+            expected_assignment_digest=digest(target_denial_root.output_structure["assignment"]),
+            required_assumption_refs=target_denial_preliminary_certificate.assumption_refs,
+            required_proof_refs=(),
+            required_identity_target_refs=(participant_ref,),
+            relation_constraint_assignment_digest=relation_constraint.proof_target_assignment_digest,
+            ecological_relation_artifact_digest="",
+            issued_at=(now - timedelta(minutes=1)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+        target_denial_source_parameters = dict(base_scope_template.parameter_digests)
+        target_denial_source_parameters["target_contract"] = digest(
+            target_denial_source_contract.contract_ref
+        )
+        target_denial_source_scope_snapshot = replace(
+            base_scope_template,
+            target_contract_ref=target_denial_source_contract.contract_ref,
+            parameter_digests=tuple(sorted(target_denial_source_parameters.items())),
+        )
+        target_denial_source_scope = target_denial_source_scope_snapshot.to_local_scope()
+        target_denial_certificate = replace(
+            target_denial_preliminary_certificate,
+            scope_digest=target_denial_source_scope.scope_digest,
+        )
+        assert target_denial_certificate.validate() == ()
+        target_denial_source_proof = LocalProofRecord(
+            proof_ref=environment_target_denial_proof_ref,
+            scope=target_denial_source_scope,
+            proof_kind=ProofKind.STRUCTURAL_IDENTITY,
+            dependency_refs=(),
+            evidence_refs=target_denial_certificate.evidence_refs,
+            assumption_refs=target_denial_certificate.assumption_refs,
+            certificate_digest=target_denial_certificate.certificate_digest,
+            checker_version=state["source_checker_version"],
+            instance_ref=participant_ref,
+        )
+        target_denial_plan = build_proof_revalidation_plan(
+            (target_denial_source_proof,),
+            ScopeExpansionDelta(new_scope),
+            now=now,
+            force_revalidate_refs=(environment_target_denial_proof_ref,),
+        )
+        target_denial_task = target_denial_plan.tasks[0]
+        target_denial_frame = EcologicalCounterfactualFrameV1(
+            relation_ref=relation_constraint.relation_ref,
+            denied_target_ref=denied_target_ref,
+            base_scope_digest=new_scope_snapshot.scope_digest,
+            scope_snapshot_ref=(
+                "open-domain-scope-sha256:" + counterfactual_scope.scope_digest
+            ),
+            scope_snapshot=counterfactual_scope,
+            evidence_snapshot=counterfactual_snapshot,
+        )
+        assert target_denial_frame.validate() == ()
+        state["builder"].target_contract_store.contracts[
+            target_denial_source_contract.contract_ref
+        ] = target_denial_source_contract
+        state["builder"].scope_snapshot_provider.snapshots[
+            "open-domain-scope-sha256:" + target_denial_source_scope_snapshot.scope_digest
+        ] = target_denial_source_scope_snapshot
+        state["builder"].scope_snapshot_provider.snapshots[
+            target_denial_frame.scope_snapshot_ref
+        ] = target_denial_frame.scope_snapshot
+
+        target_denial_node = next(
+            item for item in target_denial_certificate.nodes
+            if item.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+        )
+        target_denial_parent_node = next(
+            item for item in target_denial_certificate.nodes
+            if item.node_ref in target_denial_node.input_node_refs
+        )
+        target_denial_nested_binding = EcologicalProofReferenceBinding(
+            proof_ref=direct_attestation.binding.proof_ref,
+            source_kind="P_ID_RECEIPT",
+            participant_ref=direct_attestation.binding.participant_ref,
+            source_scope_digest=direct_attestation.binding.source_scope_digest,
+            source_certificate_digest=direct_attestation.binding.source_certificate_digest,
+            source_contract_ref=direct_attestation.binding.source_contract_ref,
+            source_receipt_ref=direct_attestation.binding.source_receipt_ref,
+            certificate_node_ref=target_denial_parent_node.node_ref,
+            rule_ref=target_denial_parent_node.rule_ref,
+            rule_version=target_denial_parent_node.rule_version,
+            rule_digest=target_denial_parent_node.rule_digest,
+            expected_output_digest=target_denial_parent_node.output_digest,
+        )
+        target_denial_nested_attestation = replace(
+            direct_attestation,
+            schema_version="lcse-ecological-proof-reference-attestation/2",
+            binding=target_denial_nested_binding,
+            parent_proof_ref=environment_target_denial_proof_ref,
+            source_scope_snapshot=state["scope"],
+            source_evidence_snapshot=state["bundle_evidence_snapshot"],
+        )
+        assert target_denial_nested_attestation.validate() == ()
+        target_denial_bundle = state["builder"].build(
+            target_denial_plan,
+            target_denial_task,
+            target_denial_source_proof,
+            target_denial_certificate,
+            ecological_proof_reference_attestations=(target_denial_nested_attestation,),
+            ecological_counterfactual_frames=(target_denial_frame,),
+        )
+        assert target_denial_bundle.validate() == ()
+        target_denial_decision = state["worker"].check_with_bundle(
+            target_denial_plan,
+            target_denial_task,
+            target_denial_source_proof,
+            target_denial_certificate,
+            target_denial_bundle,
+            idempotency_key=target_denial_task.task_id,
+            heartbeat=lambda: None,
+        )
+        assert target_denial_decision.status is ProofRevalidationStatus.PASS, target_denial_decision
+        assert target_denial_decision.input_bundle_digest == target_denial_bundle.bundle_digest
+        target_denial_source_receipt = state["source_signer"].sign(
+            target_denial_task,
+            status=target_denial_decision.status,
+            checker_version=state["source_checker_version"],
+            issued_at=(now - timedelta(minutes=1)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+            certificate_digest=target_denial_source_proof.certificate_digest,
+            dependency_refs=target_denial_source_proof.dependency_refs,
+            evidence_refs=target_denial_source_proof.evidence_refs,
+            assumption_refs=target_denial_source_proof.assumption_refs,
+            checker_ref=state["source_checker_ref"],
+            input_bundle_digest=target_denial_bundle.bundle_digest,
+        )
+        target_denial_root = next(
+            item for item in target_denial_certificate.nodes
+            if item.node_ref == target_denial_certificate.root_node_ref
+        )
+        environment_target_denial_binding = EcologicalProofReferenceBinding(
+            proof_ref=environment_target_denial_proof_ref,
+            source_kind="LOCAL_PROOF_CERTIFICATE",
+            participant_ref="",
+            source_scope_digest=target_denial_source_proof.scope.scope_digest,
+            source_certificate_digest=target_denial_certificate.certificate_digest,
+            source_contract_ref=target_denial_source_contract.contract_ref,
+            source_receipt_ref="",
+            certificate_node_ref=target_denial_root.node_ref,
+            rule_ref=target_denial_root.rule_ref,
+            rule_version=target_denial_root.rule_version,
+            rule_digest=target_denial_root.rule_digest,
+            expected_output_digest=target_denial_root.output_digest,
+            semantic_role="R01_DERIVED_TARGET_P_ID_DENIAL",
+            subject_ref=denied_target_ref,
+        )
+        environment_target_denial_attestation = EcologicalProofReferenceAttestation(
+            relation_ref=relation_constraint.relation_ref,
+            binding=environment_target_denial_binding,
+            parent_proof_ref="",
+            source_proof=target_denial_source_proof,
+            source_certificate=target_denial_certificate,
+            source_scope_snapshot=target_denial_source_scope_snapshot,
+            source_target_contract=target_denial_source_contract,
+            source_revalidation_task=target_denial_task,
+            source_revalidation_receipt=target_denial_source_receipt,
+            source_revalidation_scope=new_scope,
+            source_replay_bundle_digest=target_denial_bundle.bundle_digest,
+            schema_version="lcse-ecological-proof-reference-attestation/4",
+        )
+        assert environment_target_denial_attestation.validate() == ()
+        assert state["pinned_profile"]._verify_local_proof_attestation(
+            target_denial_bundle, environment_target_denial_attestation, now,
+        ) is True
+        observed["environment_target_denial_decision"] = target_denial_decision
+        observed["environment_target_denial_attestation"] = environment_target_denial_attestation
+
         # Assemble the same real V2 element + environment binding + witness
         # manifest into the existing schema/8 root path. The other local role
         # refs remain deliberately unverified; this is a same-artifact
@@ -5913,6 +6127,14 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                     source_scope_digest=proof.scope.scope_digest,
                     source_certificate_digest=denial_certificate.certificate_digest,
                     source_contract_ref=source_target_contract.contract_ref,
+                    source_receipt_ref="",
+                )
+            elif item.proof_ref == environment_target_denial_proof_ref:
+                item = replace(
+                    item,
+                    source_scope_digest=environment_target_denial_attestation.binding.source_scope_digest,
+                    source_certificate_digest=environment_target_denial_attestation.binding.source_certificate_digest,
+                    source_contract_ref=environment_target_denial_attestation.binding.source_contract_ref,
                     source_receipt_ref="",
                 )
             elif item.proof_ref == baseline_parent_proof_ref:
@@ -6212,6 +6434,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         verified_proof_refs = tuple(sorted({
             *verified_source_proof_refs,
             element_denial_proof_ref,
+            environment_target_denial_proof_ref,
         }))
         missing_verified_proof_refs = tuple(sorted(
             set(required_proof_refs) - set(verified_proof_refs)
@@ -6221,7 +6444,6 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             element_minimality_proof_ref,
             element_non_substitution_proof_ref,
             environment_parameter_proof_ref,
-            environment_target_denial_proof_ref,
         }))
         integrated_semantic_result = _environment_derivation_semantics(
             constraint=relation_constraint,
@@ -6238,6 +6460,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             proof_reference_attestations=tuple((
                 *state["attestations"],
                 local_denial_attestation,
+                environment_target_denial_attestation,
             )),
             verified_proof_refs=verified_proof_refs,
             verified_p_id_receipt_refs=tuple(sorted({
