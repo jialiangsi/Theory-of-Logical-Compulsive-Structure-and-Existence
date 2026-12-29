@@ -4625,6 +4625,52 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             rank_ref=base_scope_template.rank_ref,
             scope_mode=base_scope_template.scope_mode,
         )
+        # The source environment fixture signs its counterfactual-only denial
+        # record and revocation receipt with a separate authority. The isolated
+        # V6 checker trusts the authorities pinned in its own trust profile.
+        # Re-attest this one denial fact under those exact configured trust
+        # roots; leave the source P_ID evidence/receipt and all record payloads
+        # unchanged. This ensures in-process and subprocess replay evaluate the
+        # same frozen counterfactual evidence snapshot.
+        from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
+        denial_record_for_target = next(
+            item for item in counterfactual_snapshot.records
+            if item.evidence_id == denial_evidence_ref
+        )
+        trusted_denial_evidence_receipt = state["pinned_profile"].evidence_verifier.sign(
+            denial_record_for_target,
+            verified_at=(now - timedelta(seconds=20)).isoformat(),
+            expires_at=(now + timedelta(hours=1)).isoformat(),
+        )
+        trusted_denial_revocations = tuple(
+            state["pinned_profile"].revocation_verifier.sign(
+                item.evidence_id,
+                item.reason_code,
+                item.revoker_ref,
+                item.revoked_at,
+            ) if item.evidence_id == denial_evidence_ref else item
+            for item in counterfactual_snapshot.revocation_receipts
+        )
+        counterfactual_snapshot = replace(
+            counterfactual_snapshot,
+            verification_receipts=tuple(sorted(
+                (
+                    *(
+                        item for item in counterfactual_snapshot.verification_receipts
+                        if item.evidence_id != denial_evidence_ref
+                    ),
+                    trusted_denial_evidence_receipt,
+                ),
+                key=lambda item: item.evidence_id,
+            )),
+            revocation_receipts=trusted_denial_revocations,
+            snapshot_digest="",
+        )
+        counterfactual_snapshot = replace(
+            counterfactual_snapshot,
+            snapshot_digest=counterfactual_snapshot.computed_digest(),
+        )
+        assert counterfactual_snapshot.validate() == ()
         counterfactual_evidence_domain = type(
             counterfactual_scope.evidence_domain
         ).from_evidence_store_snapshot(
@@ -4656,10 +4702,8 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         target_denial_resolver = EvidenceBackedPSReductionSourceResolver(
             contract_store=target_denial_store,
             contract_verifier=source_resolver.contract_verifier,
-            evidence_verifier=(
-                support["denial_service"].projector.resolver.evidence_verifier
-            ),
-            revocation_verifier=support["denial_revocation_verifier"],
+            evidence_verifier=state["pinned_profile"].evidence_verifier,
+            revocation_verifier=state["pinned_profile"].revocation_verifier,
             predicate_proposal_provider=getattr(
                 source_resolver, "predicate_proposal_provider", None,
             ),
@@ -5966,11 +6010,10 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                 target_denial_identity_proof_ref
             ]
         )
-        # Preserve the independently verified participant receipt store and
-        # receipt verifier. Rebind only its projector to the exact target-denial
-        # resolver assembled above: the target contract's authority, the signer
-        # of the frozen counterfactual evidence, and that frame's revocation
-        # authority are each explicit and independently verified.
+        # Preserve the independently verified participant receipt store
+        # and receipt verifier. Rebind only its projector to the resolver built
+        # from the checker trust profile's pinned evidence/revocation roots and
+        # the state contract authority.
         from copy import copy as copy_identity_service
         target_denial_identity_service = copy_identity_service(
             target_denial_identity_service,
