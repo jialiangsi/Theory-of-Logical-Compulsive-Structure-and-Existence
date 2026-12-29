@@ -944,6 +944,7 @@ class HMACReferenceTrustProfile:
                 "lcse-ecological-relation-proof/5",
                 "lcse-ecological-relation-proof/6",
                 "lcse-ecological-relation-proof/7",
+                "lcse-ecological-relation-proof/8",
             }:
                 return False
             validate_artifact = getattr(artifact, "validate", None)
