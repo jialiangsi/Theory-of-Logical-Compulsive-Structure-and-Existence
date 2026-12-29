@@ -2168,7 +2168,7 @@ def _environment_derivation_semantics(
                 *(
                     proof_ref
                     for proof_ref, _participant_ref
-                    in item.p_id_denial_subject_bindings
+                    in getattr(item, "p_id_denial_subject_bindings", ())
                 ),
             )
         )),
