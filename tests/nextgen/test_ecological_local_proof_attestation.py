@@ -4677,7 +4677,18 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         obligation_kinds = ecological_relation_proof_obligation_kinds(
             relation_constraint.relation_kind,
         )
-        r01_role_subject_refs = dict(state["local_refs_by_role_subject"])
+        replaced_r01_roles = {
+            "R01_RSN_ELEMENT_ESTABLISHMENT",
+            "R01_RSN_ELEMENT_DENIAL_COLLAPSE",
+            "R01_PARTICIPANT_P_ID_DENIAL",
+            "R01_RSN_ELEMENT_NON_SUBSTITUTION",
+            "R01_ENVIRONMENT_PARAMETER_ANCHOR",
+            "R01_DERIVED_TARGET_P_ID_DENIAL",
+        }
+        r01_role_subject_refs = {
+            key: value for key, value in state["local_refs_by_role_subject"].items()
+            if key[0] not in replaced_r01_roles
+        }
         r01_role_subject_refs.update({
             ("R01_RSN_ELEMENT_ESTABLISHMENT", element_binding.constraint_ref):
                 element_constraint_proof_ref,
