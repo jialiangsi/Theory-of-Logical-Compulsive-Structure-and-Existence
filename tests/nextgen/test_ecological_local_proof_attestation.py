@@ -6354,6 +6354,11 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                         "semantic_role": source_binding.semantic_role,
                         "subject_ref": source_binding.subject_ref,
                         "semantic_fact_digest": source_binding.semantic_fact_digest,
+                        "certificate_node_ref": source_binding.certificate_node_ref,
+                        "rule_ref": source_binding.rule_ref,
+                        "rule_version": source_binding.rule_version,
+                        "rule_digest": source_binding.rule_digest,
+                        "expected_effect": source_binding.expected_effect,
                     }
                     if source_binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
                     else {
