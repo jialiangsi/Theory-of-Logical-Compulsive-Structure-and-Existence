@@ -118,7 +118,6 @@ class EcologicalProofReferenceBinding:
     expected_output_digest: str
     semantic_role: str = ""
     subject_ref: str = ""
-    semantic_fact_digest: str = ""
     relation_scope_basis_digest: str = ""
     relation_evidence_snapshot_digest: str = ""
     relation_rule_snapshot_digest: str = ""
@@ -134,6 +133,9 @@ class EcologicalProofReferenceBinding:
     relation_constraint_element_refs_digest: str = ""
     relation_constraint_element_bindings_digest: str = ""
     obligation_witness_manifest_digest: str = ""
+    # Appended to preserve positional construction compatibility for all
+    # pre-existing proof-reference binding fields.
+    semantic_fact_digest: str = ""
 
     def body(self) -> dict[str, str]:
         body = {
