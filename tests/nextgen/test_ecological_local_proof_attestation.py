@@ -5898,6 +5898,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             rule_version=denial_root.rule_version,
             rule_digest=denial_root.rule_digest,
             expected_output_digest=denial_root.output_digest,
+            source_root_output_digest=denial_root.output_digest,
             semantic_role="R01_PARTICIPANT_P_ID_DENIAL",
             subject_ref=participant_ref,
         )
@@ -6176,6 +6177,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             rule_version=target_denial_root.rule_version,
             rule_digest=target_denial_root.rule_digest,
             expected_output_digest=target_denial_root.output_digest,
+            source_root_output_digest=target_denial_root.output_digest,
             semantic_role="R01_DERIVED_TARGET_P_ID_DENIAL",
             subject_ref=denied_target_ref,
         )
@@ -6359,6 +6361,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                         "rule_version": source_binding.rule_version,
                         "rule_digest": source_binding.rule_digest,
                         "expected_effect": source_binding.expected_effect,
+                        "source_root_output_digest": source_binding.source_root_output_digest,
                     }
                     if source_binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
                     else {
