@@ -5907,6 +5907,12 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         state["builder"].scope_snapshot_provider.snapshots[
             target_denial_frame.scope_snapshot_ref
         ] = target_denial_frame.scope_snapshot
+        state["builder"].evidence_store.counterfactual_snapshots[
+            (
+                target_denial_frame.scope_snapshot.scope_id,
+                target_denial_frame.scope_snapshot.claim_refs,
+            )
+        ] = target_denial_frame.evidence_snapshot
 
         target_denial_node = next(
             item for item in target_denial_certificate.nodes
