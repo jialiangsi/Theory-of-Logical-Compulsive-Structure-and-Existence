@@ -2677,9 +2677,25 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         ("R01_TARGET_IDENTITY_INDEPENDENCE", "object:b"),
         ("R01_DERIVED_TARGET_P_ID_DENIAL", "object:b"),
     )
+    actual_local_bindings = {}
+    if include_environment_parameter_binding:
+        actual_local_bindings.update({
+            ("R01_SOURCE_CORE_PRESERVATION", "object:a"): binding_a,
+            ("R01_SOURCE_NON_ALIENATION", "object:a"): binding_b,
+            ("R01_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING", scope.scope_id): binding_c,
+            ("R01_PARTICIPANT_IDENTITY_INDEPENDENCE", "object:a"): extra_bindings["D"],
+            ("R01_PARTICIPANT_IDENTITY_INDEPENDENCE", "object:b"): extra_bindings["E"],
+            ("R01_TARGET_IDENTITY_INDEPENDENCE", "object:a"): extra_bindings["F"],
+            ("R01_TARGET_IDENTITY_INDEPENDENCE", "object:b"): extra_bindings["G"],
+        })
     local_bindings = []
     local_refs_by_role_subject = {}
     for index, (role, subject) in enumerate(local_role_subjects):
+        actual_binding = actual_local_bindings.get((role, subject))
+        if actual_binding is not None:
+            local_bindings.append(actual_binding)
+            local_refs_by_role_subject[(role, subject)] = actual_binding.proof_ref
+            continue
         proof_ref = f"proof:two-pid:r01:local:{index:02d}"
         provisional = EcologicalProofReferenceBinding(
             proof_ref=proof_ref,
