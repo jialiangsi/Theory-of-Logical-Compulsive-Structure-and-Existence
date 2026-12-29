@@ -6397,7 +6397,15 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         # The root artifact and its direct source attestations must commit to
         # exactly the same relation frame and parameter-boundary digest.
         state["attestations"] = tuple(sorted((
-            replace(item, binding=integrated_binding_by_ref[item.binding.proof_ref])
+            replace(
+                item,
+                binding=integrated_binding_by_ref[item.binding.proof_ref],
+                schema_version=(
+                    "lcse-ecological-proof-reference-attestation/4"
+                    if item.binding.source_kind == "P_ID_RECEIPT"
+                    else item.schema_version
+                ),
+            )
             if (
                 not item.parent_proof_ref
                 and item.binding.proof_ref in integrated_binding_by_ref
