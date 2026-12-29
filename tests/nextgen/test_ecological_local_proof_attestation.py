@@ -5832,9 +5832,13 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             artifact=integrated_schema8_artifact,
             proof_reference_attestations=(local_denial_attestation,),
             verified_proof_refs=(element_denial_proof_ref,),
-            verified_p_id_receipt_refs=tuple(
-                item.proof_ref for item in participant_identity_bindings
-            ),
+            verified_p_id_receipt_refs=tuple(sorted({
+                state["baseline_record"].receipt.receipt_ref,
+                *(
+                    state["participant_records"][ref].receipt.receipt_ref
+                    for ref in integrated_participants
+                ),
+            })),
             relation_certificate=schema8_root_build.certificate,
         )
         assert integrated_semantic_result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
