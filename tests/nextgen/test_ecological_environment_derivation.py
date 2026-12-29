@@ -1911,11 +1911,12 @@ def test_r01_v2_element_contract_uses_real_participant_projections_and_denial_ce
         participant_refs=args["constraint"].participant_refs,
         proof_target_contract_ref=args["constraint"].proof_target_contract_ref,
     )
-    assert upgraded_constraint.validate() == ()
     upgraded_scope = replace(
         args["scope_snapshot"],
         relation_constraints=(upgraded_constraint,),
     )
+    # Scope validation passes the canonical graph domain into the constraint
+    # validator; do not call EcologicalRelationConstraint.validate without it.
     assert upgraded_scope.validate() == ()
 
 
