@@ -4277,25 +4277,23 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         # The expanded environment must alter an anchored parameter in the
         # scope basis itself. A boundary whose value labels differ while both
         # scope-basis digests are identical is not an environment transition.
-        environment_parameter_ref = "predicate:delegated-agency-boundary"
-        baseline_environment_binding = next(
-            item for item in state["scope"].semantic_domain.bindings
-            if item.semantic_ref == environment_parameter_ref
-            and item.kind == "PREDICATE"
+        from lcse_nextgen.open_domain_scope import OpenDomainScopeMode
+        environment_parameter_ref = "scope-mode"
+        baseline_environment_scope = state["scope"]
+        expanded_environment_mode = OpenDomainScopeMode.CLOSED_PROVEN
+        base_scope_template = replace(
+            base_scope_template,
+            scope_mode=expanded_environment_mode,
         )
-        baseline_environment_value_digest = baseline_environment_binding.signature_digest
+        assert base_scope_template.validate() == ()
+        baseline_environment_value_digest = digest({
+            "parameter_ref": environment_parameter_ref,
+            "value": baseline_environment_scope.scope_mode.value,
+        })
         expanded_environment_value_digest = digest({
             "parameter_ref": environment_parameter_ref,
-            "environment_state": "expanded",
-            "evidence_snapshot_digest": state["bundle_evidence_snapshot"].snapshot_digest,
-            "object_domain_digest": base_scope_template.object_domain.snapshot_digest,
-            "rule_snapshot_digest": state["builder"].rule_store.snapshot().snapshot_digest,
+            "value": base_scope_template.scope_mode.value,
         })
-        baseline_environment_scope = replace(
-            state["scope"],
-            identity_target_refs=("object:a",),
-        )
-        assert baseline_environment_scope.validate() == ()
         assert (
             baseline_environment_scope.relation_basis_digest
             != base_scope_template.relation_basis_digest
