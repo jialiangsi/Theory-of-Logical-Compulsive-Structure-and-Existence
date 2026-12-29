@@ -5680,7 +5680,8 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             )],
         }
         integrated_obligation_specs = []
-        for index, kind in enumerate(state["r01_obligation_kinds"]):
+        integrated_obligation_index = 0
+        for kind in state["r01_obligation_kinds"]:
             rule_ref = state["r01_schema8_obligation_rule_refs"][kind]
             if kind in {"PARTICIPANT_IDENTITY_INDEPENDENCE", "TARGETS_INDEPENDENT"}:
                 role = (
@@ -5692,62 +5693,53 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                     proof_ref = integrated_role_refs[(role, subject)]
                     integrated_obligation_specs.append(
                         EcologicalRelationObligationNodeSpecV1(
-                            node_ref=(
-                                "proof-node:two-pid:r01:schema8:integrated:"
-                                + kind.lower() + ":" + subject
-                            ),
-                            claim_ref=base_scope_template.claim_ref,
-                            relation_ref=relation_constraint.relation_ref,
                             obligation_kind=kind,
-                            subject_ref=subject,
+                            node_ref=(
+                                "proof-node:two-pid:r01:schema8:integrated:obligation:"
+                                + f"{integrated_obligation_index:02d}"
+                            ),
                             rule_ref=rule_ref,
                             rule_version="1.0.0",
                             proof_refs=(proof_ref,),
                             witness_source_proof_ref=proof_ref,
                         )
                     )
+                    integrated_obligation_index += 1
             elif kind in witness_source_refs:
-                for entry in integrated_manifest.entries:
-                    if entry.obligation_kind != kind:
-                        continue
-                    source_ref = witness_source_refs[kind]
-                    proof_refs = (
-                        tuple(sorted((element_minimality_proof_ref, element_denial_proof_ref)))
-                        if kind == "RELATION_CONSTRAINT_ELEMENTS_MINIMAL"
-                        else (source_ref,)
+                source_ref = witness_source_refs[kind]
+                proof_refs = (
+                    tuple(sorted((element_minimality_proof_ref, element_denial_proof_ref)))
+                    if kind == "RELATION_CONSTRAINT_ELEMENTS_MINIMAL"
+                    else (source_ref,)
+                )
+                integrated_obligation_specs.append(
+                    EcologicalRelationObligationNodeSpecV1(
+                        obligation_kind=kind,
+                        node_ref=(
+                            "proof-node:two-pid:r01:schema8:integrated:obligation:"
+                            + f"{integrated_obligation_index:02d}"
+                        ),
+                        rule_ref=rule_ref,
+                        rule_version="1.0.0",
+                        proof_refs=proof_refs,
+                        witness_source_proof_ref=source_ref,
                     )
-                    integrated_obligation_specs.append(
-                        EcologicalRelationObligationNodeSpecV1(
-                            node_ref=(
-                                "proof-node:two-pid:r01:schema8:integrated:"
-                                + kind.lower() + ":" + entry.subject_ref
-                            ),
-                            claim_ref=base_scope_template.claim_ref,
-                            relation_ref=relation_constraint.relation_ref,
-                            obligation_kind=kind,
-                            subject_ref=entry.subject_ref,
-                            rule_ref=rule_ref,
-                            rule_version="1.0.0",
-                            proof_refs=proof_refs,
-                            witness_source_proof_ref=source_ref,
-                        )
-                    )
+                )
+                integrated_obligation_index += 1
             else:
                 integrated_obligation_specs.append(
                     EcologicalRelationObligationNodeSpecV1(
-                        node_ref=(
-                            "proof-node:two-pid:r01:schema8:integrated:"
-                            + kind.lower()
-                        ),
-                        claim_ref=base_scope_template.claim_ref,
-                        relation_ref=relation_constraint.relation_ref,
                         obligation_kind=kind,
-                        subject_ref="scope",
+                        node_ref=(
+                            "proof-node:two-pid:r01:schema8:integrated:obligation:"
+                            + f"{integrated_obligation_index:02d}"
+                        ),
                         rule_ref=rule_ref,
                         rule_version="1.0.0",
                         proof_refs=integrated_refs_for[kind],
                     )
                 )
+                integrated_obligation_index += 1
         integrated_obligation_specs = tuple(sorted(
             integrated_obligation_specs, key=lambda item: item.node_ref,
         ))
