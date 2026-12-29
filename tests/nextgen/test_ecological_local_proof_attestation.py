@@ -1081,7 +1081,7 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
     )
     assert profile.verify_ecological_artifacts(SimpleNamespace(
         **{**vars(bundle), "ecological_proof_reference_attestations": tuple(
-            forged_c if item is attestation_c else item for item in attestations
+            forged_c if item is attestation_c else item for item in root_attestations
         )},
     )) is False
 
@@ -4252,7 +4252,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     )
     tampered_p_id_attestations = tuple(
         tampered_p_id_attestation if item is p_id_attestation else item
-        for item in attestations
+        for item in root_attestations
     )
     tampered_p_id_bundle = rehash_bundle(replace(
         replay_bundle,
@@ -4284,7 +4284,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     )
     tampered_baseline_attestations = tuple(
         tampered_baseline_attestation if item is baseline_attestation else item
-        for item in attestations
+        for item in root_attestations
     )
     tampered_baseline_bundle = rehash_bundle(replace(
         replay_bundle,
