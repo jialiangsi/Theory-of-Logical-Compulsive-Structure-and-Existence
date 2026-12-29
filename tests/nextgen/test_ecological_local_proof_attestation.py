@@ -6720,11 +6720,6 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         # Revalidate the exact schema/8 root certificate through the existing
         # independent V6 worker. The target contract and artifact store resolve
         # this same content-addressed artifact; no parallel checker is created.
-        from lcse_nextgen.locality import LocalProofRecord, ProofKind
-        from lcse_nextgen.proof_revalidation import (
-            ScopeExpansionDelta, build_proof_revalidation_plan,
-            ProofRevalidationStatus,
-        )
         schema8_root_certificate = schema8_root_build.certificate
         schema8_root_proof = LocalProofRecord(
             proof_ref=schema8_root_certificate.proof_ref,
