@@ -1321,7 +1321,9 @@ def _verify_r01_element_denial_source(
     identity_pair = participant_identity_evidence.get(participant_ref)
     if identity_binding is None or identity_pair is None:
         return None, "ECOLOGICAL_RSN_ELEMENT_P_ID_IDENTITY_BINDING_MISSING"
-    identity_record, identity_receipt = identity_pair
+    # participant_identity_evidence is canonically (contract, record),
+    # matching _participant_extension and the relation verifier call sites.
+    identity_contract, identity_record = identity_pair
 
     certificate = getattr(attestation, "source_certificate", None)
     proof = getattr(attestation, "source_proof", None)
