@@ -5047,6 +5047,28 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                     ecological_proof_reference_output_v2(provisional)
                 ),
             ))
+        # Existing P_ID/source-DAG references can overlap a role ref. Apply
+        # the authoritative role/subject mapping after unioning both sources,
+        # rather than allowing an earlier generic binding to shadow it.
+        rebound_role_bindings = []
+        for item in proof_reference_bindings:
+            role_subject = role_subject_by_ref.get(item.proof_ref)
+            if role_subject is None:
+                rebound_role_bindings.append(item)
+                continue
+            provisional = replace(
+                item,
+                semantic_role=role_subject[0],
+                subject_ref=role_subject[1],
+                expected_output_digest="0" * 64,
+            )
+            rebound_role_bindings.append(replace(
+                provisional,
+                expected_output_digest=digest(
+                    ecological_proof_reference_output_v2(provisional)
+                ),
+            ))
+        proof_reference_bindings = rebound_role_bindings
         proof_reference_bindings = tuple(sorted(
             proof_reference_bindings, key=lambda item: item.proof_ref,
         ))
