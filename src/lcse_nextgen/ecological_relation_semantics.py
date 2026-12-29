@@ -2500,10 +2500,18 @@ def _environment_derivation_semantics(
         # projection digests. The independently recomputed relation-local
         # projections are a separate semantic object and are checked by the
         # obligation witness manifest; do not conflate the two digest types.
+        schema8_p_id_projection_contract = (
+            getattr(artifact, "schema_version", "")
+            == "lcse-ecological-relation-proof/8"
+        )
         expected_target_digests = tuple(
             (
                 target_ref,
-                getattr(participant_identity_evidence[target_ref][1], "projection_digest", ""),
+                (
+                    getattr(participant_identity_evidence[target_ref][1], "projection_digest", "")
+                    if schema8_p_id_projection_contract
+                    else _projection_digest(target_projections[target_ref])
+                ),
             )
             for target_ref in targets
         )
@@ -2561,8 +2569,22 @@ def _environment_derivation_semantics(
                 ("BASELINE_SOURCE_SCOPE_DIGEST", durable.baseline_source_scope_digest == getattr(baseline_receipt, "scope_digest", "")),
                 ("BASELINE_SOURCE_CERTIFICATE_DIGEST", durable.baseline_source_certificate_digest == getattr(baseline_receipt, "certificate_digest", "")),
                 ("BASELINE_CANDIDATE_LANGUAGE_DIGEST", durable.baseline_candidate_language_digest == getattr(baseline_receipt, "candidate_language_digest", "")),
-                ("BASELINE_SOURCE_PROJECTION_DIGEST", durable.baseline_source_projection_digest == getattr(baseline_record, "projection_digest", "")),
-                ("EXPANDED_SOURCE_PROJECTION_DIGEST", durable.expanded_source_projection_digest == getattr(current_source_record, "projection_digest", "")),
+                (
+                    "BASELINE_SOURCE_PROJECTION_DIGEST",
+                    durable.baseline_source_projection_digest == (
+                        getattr(baseline_record, "projection_digest", "")
+                        if schema8_p_id_projection_contract
+                        else _projection_digest(baseline_projection)
+                    ),
+                ),
+                (
+                    "EXPANDED_SOURCE_PROJECTION_DIGEST",
+                    durable.expanded_source_projection_digest == (
+                        getattr(current_source_record, "projection_digest", "")
+                        if schema8_p_id_projection_contract
+                        else _projection_digest(expanded_source_projection)
+                    ),
+                ),
                 ("TARGET_PROJECTION_DIGESTS", durable.target_projection_digests == expected_target_digests),
             )
             durable_mismatches.extend(name for name, passed in checks if not passed)
@@ -2619,21 +2641,29 @@ def _environment_derivation_semantics(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
             "ECOLOGICAL_ENVIRONMENT_RELATION_ROOT_ASSIGNMENT_MISSING",
         )
-    if (
-        root_assignment.get("relation_type") != "env_derivation"
-        or root_assignment.get("original_structure_id") != source_ref
-        or not _environment_derivation_root_targets_match(root_assignment, targets)
-        or root_assignment.get("environment_parameter_boundary_digest") != boundary.boundary_digest
-        or root_assignment.get("original_ps_complete") is not True
-        or root_assignment.get("derived_independent_ontology") is not True
-        or root_assignment.get("negation_derived_trigger_original_ca") is not True
-        or root_assignment.get("relation_valid") is not True
-        or getattr(root_nodes[0], "output_structure", {}).get("effect")
-            != "ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN"
-    ):
+    root_assignment_mismatches = []
+    root_checks = (
+        ("RELATION_TYPE", root_assignment.get("relation_type") == "env_derivation"),
+        ("SOURCE_REF", root_assignment.get("original_structure_id") == source_ref),
+        ("TARGETS", _environment_derivation_root_targets_match(root_assignment, targets)),
+        ("PARAMETER_BOUNDARY", root_assignment.get("environment_parameter_boundary_digest") == boundary.boundary_digest),
+        ("ORIGINAL_P_S_COMPLETE", root_assignment.get("original_ps_complete") is True),
+        ("DERIVED_INDEPENDENT_ONTOLOGY", root_assignment.get("derived_independent_ontology") is True),
+        ("NEGATION_TRIGGER", root_assignment.get("negation_derived_trigger_original_ca") is True),
+        ("RELATION_VALID", root_assignment.get("relation_valid") is True),
+        (
+            "ROOT_EFFECT",
+            getattr(root_nodes[0], "output_structure", {}).get("effect")
+                == "ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
+        ),
+    )
+    root_assignment_mismatches.extend(name for name, passed in root_checks if not passed)
+    if root_assignment_mismatches:
+        extensions["root_assignment_mismatches"] = tuple(root_assignment_mismatches)
         return result(
             EcologicalRelationSemanticStatus.REJECTED,
             "ECOLOGICAL_ENVIRONMENT_RELATION_ROOT_CONCLUSION_MISMATCH",
+            extensions=tuple((key, value) for key, value in sorted(extensions.items())),
         )
 
     proof_context = {
