@@ -22,6 +22,10 @@ from .relation_semantics import (
     EcologicalRelationConstraint,
     ecological_relation_availability,
 )
+from .ecological_relation_replay import (
+    EcologicalRelationObligationWitnessEntryV1,
+    EcologicalRelationObligationWitnessManifestV1,
+)
 
 SEMANTICS_VERSION = "LCSE-ECOLOGICAL-RELATION-SEM/0.1.0"
 BOUNDARY_RULE_REF = "rule:lcse.ecological.boundary-exclusion.finite-extensional/0.1.0"
@@ -632,6 +636,202 @@ def _projection_digest(projection: _ParticipantProjection) -> str:
             for candidate_id, values in projection.truth_table
         ),
     })
+
+
+def build_r01_obligation_witness_manifest(
+    *,
+    constraint: EcologicalRelationConstraint,
+    scope_snapshot: Any,
+    evidence_snapshot_digest: str,
+    rule_snapshot_digest: str,
+    environment_derivation_binding: Any,
+    baseline_projection: _ParticipantProjection,
+    expanded_source_projection: _ParticipantProjection,
+    target_projections: Mapping[str, _ParticipantProjection],
+    baseline_receipt_ref: str,
+    participant_receipt_refs: Mapping[str, str],
+) -> EcologicalRelationObligationWitnessManifestV1:
+    """Build the finite R01 witness manifest from independently established P_id inputs.
+
+    This constructs candidate witness facts only. The semantic verifier recomputes
+    every fact from the frozen projections and checks it against the manifest.
+    """
+    participants = tuple(sorted(constraint.participant_refs))
+    source_ref = environment_derivation_binding.source_ref
+    targets = tuple(environment_derivation_binding.target_refs)
+    elements = tuple(constraint.relation_constraint_element_bindings)
+    element_refs = tuple(sorted(item.constraint_ref for item in elements))
+    if (
+        constraint.relation_kind is not EcologicalRelationKind.ENVIRONMENT_DERIVATION
+        or not isinstance(scope_snapshot, object)
+        or not isinstance(baseline_projection, _ParticipantProjection)
+        or not isinstance(expanded_source_projection, _ParticipantProjection)
+        or not isinstance(target_projections, Mapping)
+        or set(target_projections) != set(targets)
+        or source_ref not in participants
+        or set(participants) != {source_ref, *targets}
+        or set(participant_receipt_refs) != set(participants)
+        or not baseline_receipt_ref
+        or not evidence_snapshot_digest
+        or not rule_snapshot_digest
+    ):
+        raise ValueError("ECOLOGICAL_R01_WITNESS_MANIFEST_INPUT_INVALID")
+    if (
+        getattr(scope_snapshot, "relation_basis_digest", "")
+        != getattr(scope_snapshot, "relation_basis_digest", None)
+        or not getattr(scope_snapshot, "relation_basis_digest", "")
+    ):
+        raise ValueError("ECOLOGICAL_R01_WITNESS_MANIFEST_SCOPE_INVALID")
+
+    projections = {
+        source_ref: expanded_source_projection,
+        **dict(target_projections),
+    }
+    projection_digests = {
+        participant_ref: _projection_digest(projection)
+        for participant_ref, projection in projections.items()
+    }
+    extensions = {
+        participant_ref: tuple(projection.extension)
+        for participant_ref, projection in projections.items()
+    }
+    participant_receipt_pairs = [
+        [participant_ref, participant_receipt_refs[participant_ref]]
+        for participant_ref in participants
+    ]
+    participant_projection_facts = [
+        [participant_ref, projection_digests[participant_ref]]
+        for participant_ref in participants
+    ]
+    entries = []
+
+    source_projection_facts = {
+        "baseline_projection_digest": _projection_digest(baseline_projection),
+        "expanded_projection_digest": projection_digests[source_ref],
+        "baseline_receipt_ref": baseline_receipt_ref,
+        "preserved_extension_digest": digest(list(baseline_projection.extension)),
+    }
+    for kind in ("SOURCE_CORE_PRESERVED", "SOURCE_NON_ALIENATION"):
+        entries.append(EcologicalRelationObligationWitnessEntryV1(
+            obligation_kind=kind,
+            subject_ref=source_ref,
+            facts=tuple(sorted(source_projection_facts.items())),
+        ))
+
+    for participant_ref in participants:
+        counterpart_refs = tuple(item for item in participants if item != participant_ref)
+        facts = {
+            "counterpart_refs_digest": digest(list(counterpart_refs)),
+            "participant_projection_digest": projection_digests[participant_ref],
+            "counterpart_projection_digests_digest": digest([
+                [item, projection_digests[item]] for item in counterpart_refs
+            ]),
+            "intersection_refs_digest": digest(sorted(
+                set(extensions[participant_ref]).intersection(
+                    *(set(extensions[item]) for item in counterpart_refs)
+                )
+            )) if counterpart_refs else digest([]),
+        }
+        entries.append(EcologicalRelationObligationWitnessEntryV1(
+            obligation_kind="PARTICIPANT_IDENTITY_INDEPENDENCE",
+            subject_ref=participant_ref,
+            facts=tuple(sorted(facts.items())),
+        ))
+
+    target_projection_facts = [
+        [target_ref, projection_digests[target_ref]]
+        for target_ref in targets
+    ]
+    target_intersection_refs = sorted({
+        object_ref
+        for target_ref in targets
+        for object_ref in set(extensions[source_ref]).intersection(extensions[target_ref])
+    })
+    for participant_ref in participants:
+        role = "SOURCE_SIDE" if participant_ref == source_ref else "TARGET_SIDE"
+        if len(targets) == 1:
+            target_ref = targets[0]
+            target_facts = {
+                "target_projection_digest": projection_digests[target_ref],
+                "intersection_refs_digest": digest(sorted(
+                    set(extensions[source_ref]).intersection(extensions[target_ref])
+                )),
+            }
+        else:
+            target_facts = {
+                "target_refs_digest": digest(list(targets)),
+                "target_projection_digests_digest": digest(target_projection_facts),
+                "intersection_refs_digest": digest(target_intersection_refs),
+            }
+        facts = {
+            "role": role,
+            "source_projection_digest": projection_digests[source_ref],
+            **target_facts,
+        }
+        entries.append(EcologicalRelationObligationWitnessEntryV1(
+            obligation_kind="TARGETS_INDEPENDENT",
+            subject_ref=participant_ref,
+            facts=tuple(sorted(facts.items())),
+        ))
+
+    participant_receipt_refs_digest = digest(participant_receipt_pairs)
+    participant_projection_digests_digest = digest(participant_projection_facts)
+    for element in elements:
+        element_digest = digest({
+            "constraint_ref": element.constraint_ref,
+            "constraint_proof_ref": element.constraint_proof_ref,
+            "minimality_proof_ref": element.minimality_proof_ref,
+            "non_substitution_proof_ref": element.non_substitution_proof_ref,
+        })
+        base_facts = {
+            "constraint_ref": element.constraint_ref,
+            "constraint_element_digest": element_digest,
+            "participant_identity_receipt_refs_digest": participant_receipt_refs_digest,
+            "participant_projection_digests_digest": participant_projection_digests_digest,
+            "remaining_element_refs_digest": digest(element.remaining_element_refs),
+            "counterfactual_scope_digest": element.counterfactual_scope_digest,
+            "counterfactual_evidence_snapshot_digest": element.counterfactual_evidence_snapshot_digest,
+            "counterfactual_object_domain_digest": element.counterfactual_object_domain_digest,
+            "counterfactual_relation_constraint_basis_digest": element.counterfactual_relation_constraint_basis_digest,
+            "counterfactual_relation_basis_digest": element.counterfactual_relation_basis_digest,
+            "ca_participant_refs_digest": digest(element.ca_participant_refs),
+            "p_id_denial_proof_refs_digest": digest(element.p_id_denial_proof_refs),
+            "p_id_denial_subject_bindings_digest": digest(element.p_id_denial_subject_bindings),
+            "denial_witness_digest": element.denial_witness_digest,
+            "candidate_coverage_digest": element.candidate_coverage_digest,
+            "substitute_candidate_refs_digest": digest(element.substitute_candidate_refs),
+            "non_substitution_witness_digest": element.non_substitution_witness_digest,
+        }
+        for kind, proof_role in (
+            ("R_SN_DERIVED_FROM_PARTICIPANT_P_ID", "DERIVED_FROM_PARTICIPANT_P_ID"),
+            ("RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED", "ESTABLISHED"),
+            ("RELATION_CONSTRAINT_ELEMENTS_MINIMAL", "MINIMAL"),
+            ("RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE", "NON_SUBSTITUTABLE"),
+        ):
+            facts = {**base_facts, "proof_role": proof_role}
+            entries.append(EcologicalRelationObligationWitnessEntryV1(
+                obligation_kind=kind,
+                subject_ref=element.constraint_ref,
+                facts=tuple(sorted(facts.items())),
+            ))
+
+    manifest = EcologicalRelationObligationWitnessManifestV1(
+        relation_ref=constraint.relation_ref,
+        relation_kind=constraint.relation_kind,
+        scope_basis_digest=scope_snapshot.relation_basis_digest,
+        evidence_snapshot_digest=evidence_snapshot_digest,
+        rule_snapshot_digest=rule_snapshot_digest,
+        relation_constraint_basis_digest=constraint.relation_constraint_basis_digest,
+        parameter_boundary_digest=environment_derivation_binding.parameter_boundary_digest,
+        source_ref=source_ref,
+        participant_refs=participants,
+        element_refs=element_refs,
+        entries=tuple(sorted(entries, key=lambda item: (item.obligation_kind, item.subject_ref))),
+    )
+    issues = manifest.validate() + manifest.validate_r01_coverage()
+    if issues:
+        raise ValueError("ECOLOGICAL_R01_WITNESS_MANIFEST_INVALID:" + ",".join(issues))
+    return manifest
 
 
 def _verify_environment_denial_witness(
