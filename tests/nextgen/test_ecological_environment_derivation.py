@@ -10,7 +10,6 @@ from lcse_nextgen.ecological_relation_semantics import (
     _participant_projection,
     _projection_digest,
     _verify_environment_denial_witness,
-    build_r01_obligation_witness_manifest,
 )
 from lcse_nextgen.ecological_relation_replay import (
     EcologicalEnvironmentDenialProofBinding,
@@ -19,7 +18,6 @@ from lcse_nextgen.ecological_relation_replay import (
     EcologicalProofObligationBinding,
     EcologicalProofReferenceBinding,
     EcologicalRelationProofArtifact,
-    ecological_proof_reference_output_v2,
     seal_ecological_relation_proof_artifact,
 )
 from lcse_nextgen.postgres_ecological_relation_proof_artifact_store import (
@@ -943,11 +941,6 @@ def _world(*, with_test_support=False, tenant_ref=None):
         "proof_reference_attestations": attestations,
         "verified_proof_refs": constraint.required_proof_refs,
         "verified_p_id_receipt_refs": verified_receipts,
-        "baseline_projection": baseline_projection,
-        "expanded_source_projection": expanded_source_projection,
-        "expanded_target_projection": expanded_target_projection,
-        "baseline_receipt_ref": baseline_identity_record.receipt.receipt_ref,
-        "environment_derivation_binding": environment_binding,
         "relation_certificate": relation_certificate,
     }
     if with_test_support:
@@ -1006,64 +999,6 @@ def _build_typed_r01_artifact(args):
         participant_identity_bindings, key=lambda item: item.participant_ref,
     ))
     participant_identity_digest = digest([item.body() for item in participant_identity_bindings])
-    environment_binding = args["environment_derivation_binding"]
-    element_bindings = tuple(constraint.relation_constraint_element_bindings)
-    element_refs = tuple(sorted(item.constraint_ref for item in element_bindings))
-    element_bindings_digest = digest([item.body() for item in element_bindings])
-    witness_manifest = build_r01_obligation_witness_manifest(
-        constraint=constraint,
-        scope_snapshot=scope,
-        evidence_snapshot_digest=evidence_digest,
-        rule_snapshot_digest=rule_snapshot_digest,
-        environment_derivation_binding=environment_binding,
-        baseline_projection=args["baseline_projection"],
-        expanded_source_projection=args["expanded_source_projection"],
-        target_projections={
-            target_ref: args["expanded_target_projection"]
-            for target_ref in environment_binding.target_refs
-        },
-        baseline_receipt_ref=args["baseline_receipt_ref"],
-        participant_receipt_refs={
-            item.participant_ref: item.receipt_ref
-            for item in participant_identity_bindings
-        },
-    )
-
-    role_subject_by_proof_ref = {
-        item.proof_ref: ("PARTICIPANT_P_ID_IDENTITY", item.participant_ref)
-        for item in participant_identity_bindings
-    }
-    role_subject_by_proof_ref.update({
-        proof_ref: ("R01_PARTICIPANT_IDENTITY_INDEPENDENCE", participant_ref)
-        for participant_ref, proof_ref in zip(participant_refs, INDEPENDENCE_REFS)
-    })
-    role_subject_by_proof_ref.update({
-        proof_ref: ("R01_TARGET_IDENTITY_INDEPENDENCE", participant_ref)
-        for participant_ref, proof_ref in zip(participant_refs, TARGET_INDEPENDENCE_REFS)
-    })
-    role_subject_by_proof_ref.update({
-        SOURCE_CORE_REF: ("R01_SOURCE_CORE_PRESERVATION", environment_binding.source_ref),
-        NON_ALIENATION_REF: ("R01_SOURCE_NON_ALIENATION", environment_binding.source_ref),
-        ENV_PARAMETER_PROOF_REF: ("R01_ENVIRONMENT_PARAMETER_ANCHOR", environment_binding.parameter_ref),
-    })
-    for element in element_bindings:
-        role_subject_by_proof_ref[element.constraint_proof_ref] = (
-            "R01_RSN_ELEMENT_ESTABLISHMENT", element.constraint_ref,
-        )
-        role_subject_by_proof_ref[element.minimality_proof_ref] = (
-            "R01_RSN_ELEMENT_DENIAL_COLLAPSE", element.constraint_ref,
-        )
-        role_subject_by_proof_ref[element.non_substitution_proof_ref] = (
-            "R01_RSN_ELEMENT_NON_SUBSTITUTION", element.constraint_ref,
-        )
-        for proof_ref, participant_ref in element.p_id_denial_subject_bindings:
-            role_subject_by_proof_ref[proof_ref] = (
-                "R01_PARTICIPANT_P_ID_DENIAL", participant_ref,
-            )
-    for denial_binding in environment_binding.denial_witness_bindings:
-        role_subject_by_proof_ref[denial_binding.proof_ref] = (
-            "R01_DERIVED_TARGET_P_ID_DENIAL", denial_binding.target_ref,
-        )
 
     attestation_by_ref = {
         item.binding.proof_ref: item for item in args["proof_reference_attestations"]

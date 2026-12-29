@@ -155,11 +155,6 @@ def _hydrate(annotation: Any, value: Any) -> Any:
         declared = {field.name for field in fields(annotation) if field.init}
         value = dict(value)
         derived_payload = {}
-        if annotation.__name__ in {
-            "EcologicalRelationObligationWitnessEntryV1",
-            "EcologicalRelationObligationWitnessManifestV1",
-        }:
-            return annotation.from_body(value)
         if annotation.__name__ == "EcologicalEnvironmentDerivationArtifactBinding":
             # body() includes a schema tag and a computed boundary digest that
             # are deliberately not constructor fields. Validate them against
@@ -199,7 +194,6 @@ def _hydrate(annotation: Any, value: Any) -> Any:
             value.setdefault("environment_parameter_boundary_digest", "")
             value.setdefault("relation_constraint_element_refs_digest", "")
             value.setdefault("relation_constraint_element_bindings_digest", "")
-            value.setdefault("obligation_witness_manifest_digest", "")
         if annotation.__name__ == "EcologicalRelationConstraintElementProofInputV2":
             # Schema/2 element contracts predate the explicit participant
             # subject map introduced in schema/3.
@@ -213,7 +207,6 @@ def _hydrate(annotation: Any, value: Any) -> Any:
             value.setdefault("scope_snapshot_digest", "")
             value.setdefault("environment_derivation_binding", None)
             value.setdefault("relation_constraint_element_bindings_digest", "")
-            value.setdefault("obligation_witness_manifest", None)
             # artifact_ref is content-addressed from body() and is never
             # serialized into that body.
             value.setdefault("artifact_ref", "")
