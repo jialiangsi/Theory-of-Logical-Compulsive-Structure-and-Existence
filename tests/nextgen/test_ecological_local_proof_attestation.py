@@ -1081,7 +1081,7 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
     )
     assert profile.verify_ecological_artifacts(SimpleNamespace(
         **{**vars(bundle), "ecological_proof_reference_attestations": tuple(
-            forged_c if item is attestation_c else item for item in root_attestations
+            forged_c if item is attestation_c else item for item in attestations
         )},
     )) is False
 
