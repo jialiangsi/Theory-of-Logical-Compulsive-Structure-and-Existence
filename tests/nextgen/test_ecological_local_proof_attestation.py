@@ -4108,14 +4108,26 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                         "rule_digest": rule_digests[obligation_rule],
                     }],
                 },
-                {
-                    "obligation_kind": source_core_obligation_kind,
-                    "rules": [{
-                        "rule_ref": source_core_obligation_rule,
-                        "rule_version": "1.0.0",
-                        "rule_digest": rule_digests[source_core_obligation_rule],
-                    }],
-                },
+                *[
+                    {
+                        "obligation_kind": kind,
+                        "rules": [
+                            *([{
+                                "rule_ref": source_core_obligation_rule,
+                                "rule_version": "1.0.0",
+                                "rule_digest": rule_digests[source_core_obligation_rule],
+                            }] if kind == source_core_obligation_kind else []),
+                            {
+                                "rule_ref": rule_ref,
+                                "rule_version": "1.0.0",
+                                "rule_digest": rule_digests[rule_ref],
+                            },
+                        ],
+                    }
+                    for kind, rule_ref in sorted(
+                        r01_schema8_obligation_rule_refs.items()
+                    )
+                ],
             ],
             "proof_reference_rules": [
                 {
