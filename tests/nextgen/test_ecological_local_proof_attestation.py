@@ -2282,10 +2282,14 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         claim_ref=scope.claim_ref,
         evidence_refs=(source_proof_evidence_refs["C"],),
         root_rule_ref=source_root_rule_refs["C"],
+        semantic_role=source_root_specs["C"].get("semantic_role", ""),
+        subject_ref=source_root_specs["C"].get("subject_ref", ""),
     )
     binding_c = _local_source_binding(
         source_c, "proof-node:two-p-id-source-B:child-C",
         rule_digest=local_reference_digest, rule_ref=local_reference_rule,
+        semantic_role=source_root_specs["C"].get("semantic_role", ""),
+        subject_ref=source_root_specs["C"].get("subject_ref", ""),
     )
     source_b = _build_local_source(
         scope, "proof:two-p-id-source:B",
@@ -2294,10 +2298,14 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         claim_ref=scope.claim_ref,
         evidence_refs=(source_proof_evidence_refs["B"],),
         root_rule_ref=source_root_rule_refs["B"],
+        semantic_role=source_root_specs["B"].get("semantic_role", ""),
+        subject_ref=source_root_specs["B"].get("subject_ref", ""),
     )
     binding_b = _local_source_binding(
         source_b, "proof-node:two-p-id-source-A:child-B",
         rule_digest=local_reference_digest, rule_ref=local_reference_rule,
+        semantic_role=source_root_specs["B"].get("semantic_role", ""),
+        subject_ref=source_root_specs["B"].get("subject_ref", ""),
     )
     baseline_claim = next(
         item for item in bundle_evidence_snapshot.claims
@@ -2376,10 +2384,14 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         # snapshot and is independently bound by the P_id attestation.
         root_rule_ref=source_root_rule_refs["A"],
         extra_nodes=(baseline_reference_node,),
+        semantic_role=source_root_specs["A"].get("semantic_role", ""),
+        subject_ref=source_root_specs["A"].get("subject_ref", ""),
     )
     provisional_binding_a = _local_source_binding(
         source_a, "proof-node:two-p-id:source-A",
         rule_digest=local_reference_digest, rule_ref=local_reference_rule,
+        semantic_role=source_root_specs["A"].get("semantic_role", ""),
+        subject_ref=source_root_specs["A"].get("subject_ref", ""),
     )
     obligation_kind = "PARTICIPANTS_HAVE_P_ID"
     source_core_obligation_kind = "SOURCE_CORE_PRESERVED"
@@ -2462,6 +2474,9 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         "relation_evidence_snapshot_digest": evidence_digest,
         "relation_rule_snapshot_digest": rule_snapshot_digest,
     }
+    if include_environment_parameter_binding:
+        local_reference_assignment["semantic_role"] = provisional_binding_a.semantic_role
+        local_reference_assignment["subject_ref"] = provisional_binding_a.subject_ref
     local_reference_output = {
         "structure_ref": "structure:proof-reference",
         "assignment": local_reference_assignment,
@@ -2485,6 +2500,30 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         output_structure=local_reference_output,
         output_digest=binding_a.expected_output_digest,
     ))
+
+    if include_environment_parameter_binding:
+        for letter in "DEFG":
+            spec = source_root_specs[letter]
+            source_item = _build_local_source(
+                scope, spec["proof_ref"], (), (), local_authority, NOW,
+                rule_digests=source_rule_digests,
+                claim_ref=scope.claim_ref,
+                evidence_refs=(source_proof_evidence_refs[letter],),
+                root_rule_ref=source_root_rule_refs[letter],
+                semantic_role=spec["semantic_role"],
+                subject_ref=spec["subject_ref"],
+            )
+            binding_item = _local_source_binding(
+                source_item,
+                "proof-node:two-p-id:source-" + letter,
+                rule_digest=local_reference_digest,
+                rule_ref=local_reference_rule,
+                semantic_role=spec["semantic_role"],
+                subject_ref=spec["subject_ref"],
+            )
+            locals()["source_" + letter.lower()] = source_item
+            locals()["binding_" + letter.lower()] = binding_item
+
     proof_reference_nodes = sorted(
         proof_reference_nodes, key=lambda item: item.node_ref,
     )
