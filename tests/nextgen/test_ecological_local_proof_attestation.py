@@ -5387,6 +5387,40 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             force_revalidate_refs=(proof_ref,),
         )
         task = plan.tasks[0]
+        artifact_constraint = next(
+            item for item in new_scope_snapshot.relation_constraints
+            if item.relation_ref == relation_constraint.relation_ref
+        )
+        boundary_diagnostics = {
+            "constraint_boundary_equal": (
+                artifact_constraint.environment_parameter_boundary.body()
+                == dict(environment_binding.parameter_boundary_body)
+            ),
+            "constraint_parameter_ref_equal": (
+                artifact_constraint.environment_parameter_ref
+                == environment_binding.parameter_ref
+            ),
+            "constraint_boundary_digest_equal": (
+                artifact_constraint.parameter_boundary_digest
+                == environment_binding.parameter_boundary_digest
+            ),
+            "expanded_scope_basis_equal": (
+                environment_binding.parameter_boundary_body["expanded_scope_basis_digest"]
+                == element_artifact.scope_basis_digest
+                == new_scope_snapshot.relation_basis_digest
+            ),
+            "expanded_evidence_equal": (
+                environment_binding.parameter_boundary_body["expanded_evidence_snapshot_digest"]
+                == element_artifact.evidence_snapshot_digest
+                == new_scope_snapshot.evidence_domain.snapshot_digest
+            ),
+            "expanded_rule_equal": (
+                environment_binding.parameter_boundary_body["expanded_rule_snapshot_digest"]
+                == element_artifact.rule_snapshot_digest
+                == dict(new_scope_snapshot.parameter_digests)["rule_snapshot"]
+            ),
+        }
+        assert all(boundary_diagnostics.values()), boundary_diagnostics
         bundle = state["builder"].build(
             plan,
             task,
