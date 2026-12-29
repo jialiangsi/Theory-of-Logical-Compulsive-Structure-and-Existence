@@ -2496,8 +2496,15 @@ def _environment_derivation_semantics(
                 "p-id-receipt-sha256:"
             )
         )
+        # Durable artifact fields bind the exact P_id identity-record
+        # projection digests. The independently recomputed relation-local
+        # projections are a separate semantic object and are checked by the
+        # obligation witness manifest; do not conflate the two digest types.
         expected_target_digests = tuple(
-            (target_ref, _projection_digest(target_projections[target_ref]))
+            (
+                target_ref,
+                getattr(participant_identity_evidence[target_ref][1], "projection_digest", ""),
+            )
             for target_ref in targets
         )
         expected_denials = {
@@ -2554,8 +2561,8 @@ def _environment_derivation_semantics(
                 ("BASELINE_SOURCE_SCOPE_DIGEST", durable.baseline_source_scope_digest == getattr(baseline_receipt, "scope_digest", "")),
                 ("BASELINE_SOURCE_CERTIFICATE_DIGEST", durable.baseline_source_certificate_digest == getattr(baseline_receipt, "certificate_digest", "")),
                 ("BASELINE_CANDIDATE_LANGUAGE_DIGEST", durable.baseline_candidate_language_digest == getattr(baseline_receipt, "candidate_language_digest", "")),
-                ("BASELINE_SOURCE_PROJECTION_DIGEST", durable.baseline_source_projection_digest == _projection_digest(baseline_projection)),
-                ("EXPANDED_SOURCE_PROJECTION_DIGEST", durable.expanded_source_projection_digest == _projection_digest(expanded_source_projection)),
+                ("BASELINE_SOURCE_PROJECTION_DIGEST", durable.baseline_source_projection_digest == getattr(baseline_record, "projection_digest", "")),
+                ("EXPANDED_SOURCE_PROJECTION_DIGEST", durable.expanded_source_projection_digest == getattr(current_source_record, "projection_digest", "")),
                 ("TARGET_PROJECTION_DIGESTS", durable.target_projection_digests == expected_target_digests),
             )
             durable_mismatches.extend(name for name, passed in checks if not passed)
