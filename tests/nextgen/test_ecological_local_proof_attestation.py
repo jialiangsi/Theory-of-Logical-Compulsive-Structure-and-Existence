@@ -1626,15 +1626,6 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                     "v1",
                     digest({"predicate": "delegated-agency-boundary"}),
                 ),
-                SemanticBinding(
-                    "parameter:environment:delegated-agency",
-                    "CONSTRAINT",
-                    "v1",
-                    digest({
-                        "environment_parameter": "delegated-agency",
-                        "state": "baseline",
-                    }),
-                ),
             ),
             key=lambda item: item.semantic_ref,
         ))
@@ -1644,6 +1635,28 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                 scope.semantic_domain, bindings=semantic_bindings,
             ),
         )
+
+    environment_parameter_ref = "parameter:environment:delegated-agency"
+    baseline_parameter_value_digest = digest({
+        "environment_parameter": "delegated-agency",
+        "state": "baseline",
+    })
+    scope = replace(
+        scope,
+        semantic_domain=replace(
+            scope.semantic_domain,
+            bindings=tuple(sorted((
+                *scope.semantic_domain.bindings,
+                SemanticBinding(
+                    environment_parameter_ref,
+                    "CONSTRAINT",
+                    "v1",
+                    baseline_parameter_value_digest,
+                ),
+            ), key=lambda item: item.semantic_ref)),
+        ),
+    )
+    assert scope.validate() == ()
 
     from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
     from lcse_nextgen.open_domain_scope import EvidenceDomainSnapshot
@@ -2291,7 +2304,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         output_digest=baseline_binding.expected_output_digest,
     )
     source_a = _build_local_source(
-        scope, "proof:two-p-id-source:A",
+        baseline_scope, "proof:two-p-id-source:A",
         (source_b["proof"].proof_ref,), (binding_b,), local_authority, NOW,
         rule_digests=source_rule_digests,
         claim_ref=scope.claim_ref,
