@@ -1676,7 +1676,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         # expanded participants are issued in a distinct scope whose typed
         # environment constraint has a different value. The relation binding
         # exists only in the expanded scope and never feeds its own proof.
-        environment_parameter_ref = "parameter:r01:element-replay"
+        environment_parameter_ref = "parameter:environment:delegated-agency"
         baseline_environment_value_digest = digest({
             "parameter_ref": environment_parameter_ref,
             "environment_state": "baseline",
