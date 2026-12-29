@@ -1790,7 +1790,7 @@ def test_schema8_witness_manifest_verifier_binds_each_subject_to_its_proof_node(
     args = _world()
     constraint = args["constraint"]
     scope = args["scope_snapshot"]
-    environment_binding = args["environment_derivation_binding"]
+    environment_binding = args["artifact"].environment_derivation_binding
     participants = tuple(sorted(constraint.participant_refs))
     elements = tuple(sorted(
         item.constraint_ref for item in constraint.relation_constraint_element_bindings
