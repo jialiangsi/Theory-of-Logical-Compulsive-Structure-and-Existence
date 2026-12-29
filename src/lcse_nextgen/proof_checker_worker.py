@@ -202,15 +202,27 @@ class HMACReferenceTrustProfile:
             if not isinstance(item, dict) or set(item) not in (
                 {"relation_kind", "obligations"},
                 {"relation_kind", "obligations", "proof_reference_rules"},
+                {"relation_kind", "artifact_schema_version", "obligations"},
+                {"relation_kind", "artifact_schema_version", "obligations", "proof_reference_rules"},
             ):
                 raise ValueError("TRUST_PROFILE_ECOLOGICAL_RULE_PROFILE_INVALID")
             relation_kind = item["relation_kind"]
+            artifact_schema_version = item.get("artifact_schema_version", "")
             obligations = item["obligations"]
             if (
                 not isinstance(relation_kind, str) or not relation_kind
+                or not isinstance(artifact_schema_version, str)
+                or (artifact_schema_version and not artifact_schema_version.startswith(
+                    "lcse-ecological-relation-proof/"
+                ))
                 or not isinstance(obligations, list) or not obligations
-                or relation_kind in profiles
             ):
+                raise ValueError("TRUST_PROFILE_ECOLOGICAL_RULE_PROFILE_ID_INVALID")
+            profile_key = (
+                (relation_kind, artifact_schema_version)
+                if artifact_schema_version else relation_kind
+            )
+            if profile_key in profiles:
                 raise ValueError("TRUST_PROFILE_ECOLOGICAL_RULE_PROFILE_ID_INVALID")
             mapping = {}
             for obligation in obligations:
@@ -242,7 +254,7 @@ class HMACReferenceTrustProfile:
                 if len(allowed_rules) != len(rules):
                     raise ValueError("TRUST_PROFILE_ECOLOGICAL_RULE_BINDING_DUPLICATE")
                 mapping[kind] = frozenset(allowed_rules)
-            profiles[relation_kind] = mapping
+            profiles[profile_key] = mapping
         return profiles
 
     @staticmethod
@@ -256,7 +268,7 @@ class HMACReferenceTrustProfile:
             relation_kind = item.get("relation_kind")
             if not isinstance(relation_kind, str) or not relation_kind:
                 raise ValueError("TRUST_PROFILE_ECOLOGICAL_RULE_PROFILE_ID_INVALID")
-            mapping = {}
+            mapping = profiles.setdefault(relation_kind, {})
             for rule in item.get("proof_reference_rules", []):
                 if not isinstance(rule, dict) or set(rule) != {
                     "source_kind", "rule_ref", "rule_version", "rule_digest",
@@ -947,7 +959,10 @@ class HMACReferenceTrustProfile:
                 # is mandatory; an untyped object cannot enter independent replay.
                 return False
             relation_kind = getattr(artifact.relation_kind, "value", artifact.relation_kind)
-            profile = self.ecological_rule_profiles.get(relation_kind)
+            profile = self.ecological_rule_profiles.get(
+                (relation_kind, artifact.schema_version),
+                self.ecological_rule_profiles.get(relation_kind),
+            )
             if profile is None:
                 inconclusive = True
                 continue
