@@ -4097,53 +4097,60 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             "issuer_ref": local_authority.issuer_ref,
             "key_b64": base64.b64encode(local_authority_key).decode("ascii"),
         },
-        "ecological_rule_profiles": [{
-            "relation_kind": "ENVIRONMENT_DERIVATION",
-            "obligations": [
-                {
-                    "obligation_kind": obligation_kind,
-                    "rules": [{
-                        "rule_ref": obligation_rule,
+        "ecological_rule_profiles": [
+            {
+                "relation_kind": "ENVIRONMENT_DERIVATION",
+                "obligations": [
+                    {
+                        "obligation_kind": obligation_kind,
+                        "rules": [{
+                            "rule_ref": obligation_rule,
+                            "rule_version": "1.0.0",
+                            "rule_digest": rule_digests[obligation_rule],
+                        }],
+                    },
+                    {
+                        "obligation_kind": source_core_obligation_kind,
+                        "rules": [{
+                            "rule_ref": source_core_obligation_rule,
+                            "rule_version": "1.0.0",
+                            "rule_digest": rule_digests[source_core_obligation_rule],
+                        }],
+                    },
+                ],
+                "proof_reference_rules": [
+                    {
+                        "source_kind": "P_ID_RECEIPT",
+                        "rule_ref": "rule:lcse.ecological.proof_reference.p_id",
                         "rule_version": "1.0.0",
-                        "rule_digest": rule_digests[obligation_rule],
-                    }],
-                },
-                *[
+                        "rule_digest": rule_digests["rule:lcse.ecological.proof_reference.p_id"],
+                    },
+                    {
+                        "source_kind": "LOCAL_PROOF_CERTIFICATE",
+                        "rule_ref": "rule:lcse.ecological.proof_reference.local",
+                        "rule_version": "1.0.0",
+                        "rule_digest": rule_digests["rule:lcse.ecological.proof_reference.local"],
+                    },
+                ],
+            },
+            {
+                "relation_kind": "ENVIRONMENT_DERIVATION",
+                "artifact_schema_version": "lcse-ecological-relation-proof/8",
+                "obligations": [
                     {
                         "obligation_kind": kind,
-                        "rules": [
-                            *([{
-                                "rule_ref": source_core_obligation_rule,
-                                "rule_version": "1.0.0",
-                                "rule_digest": rule_digests[source_core_obligation_rule],
-                            }] if kind == source_core_obligation_kind else []),
-                            {
-                                "rule_ref": rule_ref,
-                                "rule_version": "1.0.0",
-                                "rule_digest": rule_digests[rule_ref],
-                            },
-                        ],
+                        "rules": [{
+                            "rule_ref": rule_ref,
+                            "rule_version": "1.0.0",
+                            "rule_digest": rule_digests[rule_ref],
+                        }],
                     }
                     for kind, rule_ref in sorted(
                         r01_schema8_obligation_rule_refs.items()
                     )
                 ],
-            ],
-            "proof_reference_rules": [
-                {
-                    "source_kind": "P_ID_RECEIPT",
-                    "rule_ref": "rule:lcse.ecological.proof_reference.p_id",
-                    "rule_version": "1.0.0",
-                    "rule_digest": rule_digests["rule:lcse.ecological.proof_reference.p_id"],
-                },
-                {
-                    "source_kind": "LOCAL_PROOF_CERTIFICATE",
-                    "rule_ref": "rule:lcse.ecological.proof_reference.local",
-                    "rule_version": "1.0.0",
-                    "rule_digest": rule_digests["rule:lcse.ecological.proof_reference.local"],
-                },
-            ],
-        }],
+            },
+        ],
         "ps_identity_authorities": [{
             "contract_issuer_ref": first_contract.issuer_ref,
             "contract_verifier_id": first_contract.verifier_id,
