@@ -2501,10 +2501,12 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         output_digest=binding_a.expected_output_digest,
     ))
 
+    extra_sources = {}
+    extra_bindings = {}
     if include_environment_parameter_binding:
         for letter in "DEFG":
             spec = source_root_specs[letter]
-            source_item = _build_local_source(
+            extra_sources[letter] = _build_local_source(
                 scope, spec["proof_ref"], (), (), local_authority, NOW,
                 rule_digests=source_rule_digests,
                 claim_ref=scope.claim_ref,
@@ -2513,16 +2515,14 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                 semantic_role=spec["semantic_role"],
                 subject_ref=spec["subject_ref"],
             )
-            binding_item = _local_source_binding(
-                source_item,
+            extra_bindings[letter] = _local_source_binding(
+                extra_sources[letter],
                 "proof-node:two-p-id:source-" + letter,
                 rule_digest=local_reference_digest,
                 rule_ref=local_reference_rule,
                 semantic_role=spec["semantic_role"],
                 subject_ref=spec["subject_ref"],
             )
-            locals()["source_" + letter.lower()] = source_item
-            locals()["binding_" + letter.lower()] = binding_item
 
     proof_reference_nodes = sorted(
         proof_reference_nodes, key=lambda item: item.node_ref,
