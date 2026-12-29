@@ -2874,7 +2874,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     )
     assert element_binding.validate() == ()
 
-    parameter_ref = "parameter:two-pid-r01"
+    parameter_ref = "parameter:environment:delegated-agency"
     environment_parameter_boundary = EcologicalEnvironmentParameterBoundaryV1.create(
         parameter_ref=parameter_ref,
         baseline_value_digest=digest({"value": "baseline"}),
