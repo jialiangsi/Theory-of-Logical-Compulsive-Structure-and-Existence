@@ -5564,7 +5564,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         source_core_attestation = next(
             (
                 item for item in state["attestations"]
-                if item.proof_ref == baseline_parent_proof_ref
+                if item.binding.proof_ref == baseline_parent_proof_ref
                 and not item.parent_proof_ref
             ),
             None,
