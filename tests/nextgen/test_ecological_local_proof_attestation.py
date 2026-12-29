@@ -5597,7 +5597,15 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         element_refs_digest = digest([element_binding.constraint_ref])
         element_bindings_digest = digest([element_binding.body()])
         integrated_reference_bindings = []
+        schema8_allowed_proof_refs = set(required_proof_refs) | {
+            item.proof_ref for item in participant_identity_bindings
+        }
+        assert schema8_allowed_proof_refs.issubset({
+            item.proof_ref for item in proof_reference_bindings
+        })
         for item in proof_reference_bindings:
+            if item.proof_ref not in schema8_allowed_proof_refs:
+                continue
             if item.proof_ref == element_denial_proof_ref:
                 item = replace(
                     item,
