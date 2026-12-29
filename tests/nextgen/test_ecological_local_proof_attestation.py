@@ -3553,9 +3553,15 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         checker_version="checker:relation-proof:1",
         instance_ref=scope.target_ref,
     )
-    historical_proofs = (
-        source_a["proof"], source_b["proof"], source_c["proof"], root_proof,
-    )
+    sources_by_letter = {
+        "A": source_a, "B": source_b, "C": source_c, **extra_sources,
+    }
+    bindings_by_letter = {
+        "A": binding_a, "B": binding_b, "C": binding_c, **extra_bindings,
+    }
+    historical_proofs = tuple(
+        item["proof"] for item in sources_by_letter.values()
+    ) + (root_proof,)
     source_plan = build_proof_revalidation_plan(
         historical_proofs,
         ScopeExpansionDelta(relation_scope.to_local_scope()),
@@ -3616,13 +3622,22 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             schema_version="lcse-ecological-proof-reference-attestation/3",
         )
 
-    attestation_a = make_local_source_attestation(source_a, binding_a)
-    attestation_b = make_local_source_attestation(
-        source_b, binding_b, parent_ref=source_a["proof"].proof_ref,
-    )
-    attestation_c = make_local_source_attestation(
-        source_c, binding_c, parent_ref=source_b["proof"].proof_ref,
-    )
+    local_source_attestations = {
+        "A": make_local_source_attestation(source_a, binding_a),
+        "B": make_local_source_attestation(
+            source_b, binding_b, parent_ref=source_a["proof"].proof_ref,
+        ),
+        "C": make_local_source_attestation(
+            source_c, binding_c, parent_ref=source_b["proof"].proof_ref,
+        ),
+    }
+    for letter in extra_sources:
+        local_source_attestations[letter] = make_local_source_attestation(
+            extra_sources[letter], extra_bindings[letter],
+        )
+    attestation_a = local_source_attestations["A"]
+    attestation_b = local_source_attestations["B"]
+    attestation_c = local_source_attestations["C"]
 
     participant_contracts = {item.participant_ref: contracts[item.participant_ref]
                               for item in participant_bindings}
@@ -3654,7 +3669,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     )
     attestations = tuple(sorted((
         *p_id_attestations, baseline_attestation,
-        attestation_a, attestation_b, attestation_c,
+        *local_source_attestations.values(),
     ), key=lambda item: (
         item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
     )))
@@ -3732,9 +3747,10 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert profile._verify_local_proof_attestation(
         source_bundle, attestation_b, NOW,
     ) is True
-    assert profile._verify_local_proof_attestation(
-        source_bundle, attestation_c, NOW,
-    ) is True
+    for local_attestation in local_source_attestations.values():
+        assert profile._verify_local_proof_attestation(
+            source_bundle, local_attestation, NOW,
+        ) is True
     assert profile.verify_ecological_artifacts(source_bundle) is True
 
     # Build the same actual V4 + two-P_id + A→B→C graph as a complete
@@ -3790,7 +3806,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             target_contract.contract_ref: target_contract,
             **{
                 item["contract"].contract_ref: item["contract"]
-                for item in (source_a, source_b, source_c)
+                for item in sources_by_letter.values()
             },
         }
         def get(self, contract_ref):
@@ -3804,7 +3820,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             **{
                 "open-domain-scope-sha256:" + item["scope_snapshot"].scope_digest:
                     item["scope_snapshot"]
-                for item in (source_a, source_b, source_c)
+                for item in sources_by_letter.values()
             },
         }
         def get_scope_snapshot_by_ref(self, snapshot_ref):
@@ -3831,7 +3847,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     # contract roles: the expanded relation contract and its own historical
     # source-proof contract. The root bundle keeps only the relation contract.
     source_bundles = {}
-    for source in (source_a, source_b, source_c):
+    for source in sources_by_letter.values():
         source_proof = source["proof"]
         source_bundle = builder.build(
             source_plan,
@@ -3888,7 +3904,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
     )))
     assert all(item.validate() == () for item in attestations)
-    for attestation in (attestation_a, attestation_b, attestation_c):
+    for attestation in local_source_attestations.values():
         source_bundle = source_bundles[attestation.binding.proof_ref]
         assert attestation.source_replay_bundle_digest == source_bundle.bundle_digest
         assert attestation.source_revalidation_receipt.input_bundle_digest == source_bundle.bundle_digest
@@ -4045,12 +4061,13 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     # subprocess checker. Only a real PASS decision for the exact source V6
     # bundle may be turned into a signed source-task receipt.
     source_worker_decisions = {}
-    for letter in ("C", "B", "A"):
+    source_execution_order = (
+        ("G", "F", "E", "D", "C", "B", "A")
+        if include_environment_parameter_binding else ("C", "B", "A")
+    )
+    for letter in source_execution_order:
         proof_ref = source_root_specs[letter]["proof_ref"]
-        source = next(
-            item for item in (source_a, source_b, source_c)
-            if item["proof"].proof_ref == proof_ref
-        )
+        source = sources_by_letter[letter]
         source_bundle = source_bundles[proof_ref]
         source_task = source_tasks[proof_ref]
         decision = worker.check_with_bundle(
@@ -4094,12 +4111,16 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             source_replay_bundle_digest=source_bundle.bundle_digest,
         )
 
-    attestation_a = bind_worker_receipt_to_source_bundle(attestation_a)
-    attestation_b = bind_worker_receipt_to_source_bundle(attestation_b)
-    attestation_c = bind_worker_receipt_to_source_bundle(attestation_c)
+    local_source_attestations = {
+        letter: bind_worker_receipt_to_source_bundle(attestation)
+        for letter, attestation in local_source_attestations.items()
+    }
+    attestation_a = local_source_attestations["A"]
+    attestation_b = local_source_attestations["B"]
+    attestation_c = local_source_attestations["C"]
     attestations = tuple(sorted((
         *p_id_attestations, baseline_attestation,
-        attestation_a, attestation_b, attestation_c,
+        *local_source_attestations.values(),
     ), key=lambda item: (
         item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
     )))
