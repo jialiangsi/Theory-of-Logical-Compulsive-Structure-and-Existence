@@ -2154,8 +2154,16 @@ def _environment_derivation_semantics(
         "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": tuple(sorted(
             item.constraint_proof_ref for item in elements
         )),
+        # A10-3 minimality is not only the local element-denial proof:
+        # each participant P_id denial is also required to show that removing
+        # this R(S_n) element collapses the participant identity boundary.
         "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": tuple(sorted(
-            item.minimality_proof_ref for item in elements
+            proof_ref
+            for item in elements
+            for proof_ref in (
+                item.minimality_proof_ref,
+                *item.p_id_denial_proof_refs,
+            )
         )),
         "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": tuple(sorted(
             item.non_substitution_proof_ref for item in elements
