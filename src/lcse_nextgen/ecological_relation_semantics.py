@@ -844,6 +844,8 @@ def _verify_environment_denial_witness(
     expanded_scope: Any,
     expanded_universe: tuple[str, ...],
     expanded_projection: _ParticipantProjection,
+    relation_ref: str = "",
+    counterfactual_frame: Any = None,
     witness_body: Mapping[str, Any] | None = None,
 ) -> tuple[bool | None, str]:
     source_scope = getattr(attestation, "source_scope_snapshot", None)
@@ -886,22 +888,49 @@ def _verify_environment_denial_witness(
         return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_P_ID_TRUTH_TABLE_NOT_CLOSED_UNKNOWN"
     if witness_issues:
         return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_INVALID"
+
+    # The source proof's own scope and the counterfactual environment frame
+    # are different typed objects. The former binds the LocalProofRecord and
+    # target contract; the latter removes the derived target and is carried
+    # in the exact V6 replay bundle. Conflating their digests creates a false
+    # rejection (and would force a circular target-contract/scope digest).
+    if counterfactual_frame is not None:
+        frame_validator = getattr(counterfactual_frame, "validate", None)
+        counterfactual_scope = getattr(counterfactual_frame, "scope_snapshot", None)
+        counterfactual_evidence = getattr(counterfactual_frame, "evidence_snapshot", None)
+        if (
+            not callable(frame_validator) or frame_validator()
+            or getattr(counterfactual_frame, "relation_ref", None) != relation_ref
+            or getattr(counterfactual_frame, "denied_target_ref", None) != target_ref
+            or getattr(counterfactual_frame, "base_scope_digest", None)
+                != getattr(expanded_scope, "scope_digest", None)
+        ):
+            return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_FRAME_BINDING_INVALID"
+    else:
+        # Legacy source attestations may carry the counterfactual scope
+        # directly. A local-proof attestation whose proof scope differs must
+        # supply the frame from its V6 input bundle; missing data is UNKNOWN.
+        counterfactual_scope = source_scope
+        counterfactual_evidence = source_evidence
+        if getattr(counterfactual_scope, "scope_digest", None) != witness.counterfactual_scope_digest:
+            return None, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_FRAME_NOT_AVAILABLE"
+
     if (
         witness.source_ref != source_ref
         or witness.target_ref != target_ref
         or witness.parameter_ref != boundary.parameter_ref
         or witness.boundary_digest != boundary.boundary_digest
-        or witness.counterfactual_scope_digest != getattr(source_scope, "scope_digest", None)
+        or witness.counterfactual_scope_digest != getattr(counterfactual_scope, "scope_digest", None)
         or (
-            source_evidence is not None
+            counterfactual_evidence is not None
             and witness.counterfactual_evidence_snapshot_digest
-                != getattr(source_evidence, "snapshot_digest", None)
+                != getattr(counterfactual_evidence, "snapshot_digest", None)
         )
         or witness.candidate_language_digest != expanded_projection.candidate_language_digest
         or witness.selected_predicate_refs != expanded_projection.selected
     ):
         return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_CA_WITNESS_BINDING_MISMATCH"
-    domain = getattr(source_scope, "object_domain", None)
+    domain = getattr(counterfactual_scope, "object_domain", None)
     closure = getattr(getattr(domain, "closure_status", None), "value", getattr(domain, "closure_status", None))
     denial_universe = tuple(sorted(
         item.object_ref for item in getattr(domain, "entries", ())
@@ -925,13 +954,13 @@ def _verify_environment_denial_witness(
     for name in ("inclusion_rule_ref", "exclusion_rule_refs", "source_scope_id"):
         if getattr(domain, name, None) != getattr(expanded_scope.object_domain, name, None):
             return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_OBJECT_DOMAIN_RULE_DRIFT"
-    if tuple(source_scope.semantic_domain.bindings) != tuple(expanded_scope.semantic_domain.bindings):
+    if tuple(counterfactual_scope.semantic_domain.bindings) != tuple(expanded_scope.semantic_domain.bindings):
         return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_SEMANTIC_BINDING_DRIFT"
     expanded_evidence_refs = {
         item.evidence_ref for item in getattr(expanded_scope.evidence_domain, "entries", ())
     }
     denial_evidence_domain_refs = {
-        item.evidence_ref for item in getattr(source_scope.evidence_domain, "entries", ())
+        item.evidence_ref for item in getattr(counterfactual_scope.evidence_domain, "entries", ())
     }
     if not expanded_evidence_refs.issubset(denial_evidence_domain_refs):
         return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_EVIDENCE_DOMAIN_SHRANK"
@@ -940,17 +969,17 @@ def _verify_environment_denial_witness(
         "logic_layer_ref", "limiting_standard_ref", "application_range_ref",
         "time_window_ref", "rank_ref", "rule_snapshot_ref", "rule_version",
     ):
-        if getattr(source_scope, name, None) != getattr(expanded_scope, name, None):
+        if getattr(counterfactual_scope, name, None) != getattr(expanded_scope, name, None):
             return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_SCOPE_ANCHOR_MISMATCH"
     if (
-        source_scope.semantic_domain.semantic_version != expanded_scope.semantic_domain.semantic_version
-        or source_scope.semantic_domain.precision_ref != expanded_scope.semantic_domain.precision_ref
-        or source_scope.semantic_domain.precision_ref != boundary.precision_ref
-        or getattr(source_scope, "identity_target_refs", ()) != (source_ref,)
+        counterfactual_scope.semantic_domain.semantic_version != expanded_scope.semantic_domain.semantic_version
+        or counterfactual_scope.semantic_domain.precision_ref != expanded_scope.semantic_domain.precision_ref
+        or counterfactual_scope.semantic_domain.precision_ref != boundary.precision_ref
+        or getattr(counterfactual_scope, "identity_target_refs", ()) != (source_ref,)
     ):
         return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_IDENTITY_OR_PRECISION_SCOPE_MISMATCH"
     parameter_bindings = tuple(
-        item for item in source_scope.semantic_domain.bindings
+        item for item in counterfactual_scope.semantic_domain.bindings
         if item.semantic_ref == boundary.parameter_ref
     )
     if (
@@ -960,25 +989,25 @@ def _verify_environment_denial_witness(
     ):
         return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_PARAMETER_BINDING_MISMATCH"
     evidence_refs = {
-        item.evidence_ref for item in getattr(source_scope.evidence_domain, "entries", ())
+        item.evidence_ref for item in getattr(counterfactual_scope.evidence_domain, "entries", ())
     }
     if not set(witness.denial_evidence_refs).issubset(evidence_refs):
         return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_DENIAL_EVIDENCE_OUT_OF_SCOPE"
 
-    if source_evidence is not None:
-        snapshot_validator = getattr(source_evidence, "validate", None)
+    if counterfactual_evidence is not None:
+        snapshot_validator = getattr(counterfactual_evidence, "validate", None)
         if callable(snapshot_validator) and snapshot_validator():
             return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_EVIDENCE_SNAPSHOT_INVALID"
         snapshot_refs = {
-            getattr(item, "evidence_id", "") for item in getattr(source_evidence, "records", ())
+            getattr(item, "evidence_id", "") for item in getattr(counterfactual_evidence, "records", ())
         }
         if (
-            getattr(source_evidence, "snapshot_digest", None)
+            getattr(counterfactual_evidence, "snapshot_digest", None)
                 != witness.counterfactual_evidence_snapshot_digest
             or not set(witness.denial_evidence_refs).issubset(snapshot_refs)
         ):
             return False, "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_DENIAL_EVIDENCE_OUT_OF_SCOPE"
-    else:
+    if source_evidence is None:
         # Typed local-proof attestations deliberately do not embed a second
         # EvidenceStoreSnapshot. The independently replayed source task binds
         # its evidence through the signed V6 receipt and the source certificate.
