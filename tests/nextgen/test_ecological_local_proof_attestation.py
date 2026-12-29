@@ -1081,7 +1081,7 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
     )
     assert profile.verify_ecological_artifacts(SimpleNamespace(
         **{**vars(bundle), "ecological_proof_reference_attestations": tuple(
-            forged_c if item is attestation_c else item for item in attestations
+            forged_c if item is attestation_c else item for item in root_attestations
         )},
     )) is False
 
@@ -1100,7 +1100,7 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
         )},
     )) is False
 
-    missing_leaf = tuple(item for item in root_attestations if item is not attestation_c)
+    missing_leaf = tuple(item for item in attestations if item is not attestation_c)
     assert profile.verify_ecological_artifacts(SimpleNamespace(
         **{**vars(bundle), "ecological_proof_reference_attestations": missing_leaf},
     )) is False
@@ -4165,6 +4165,17 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
     )))
     assert all(item.validate() == () for item in attestations)
+    root_attestations = tuple(
+        item for item in attestations
+        if item.binding.source_kind == "P_ID_RECEIPT"
+        or item.binding.proof_ref in root_source_refs
+    )
+    artifact_source_bundle = SimpleNamespace(
+        **{
+            **vars(artifact_source_bundle),
+            "ecological_proof_reference_attestations": root_attestations,
+        },
+    )
     replay_bundle = builder.build(
         source_plan,
         source_tasks[root_proof.proof_ref],
@@ -4206,7 +4217,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     )
     tampered_c_attestations = tuple(
         tampered_c_attestation if item is attestation_c else item
-        for item in attestations
+        for item in root_attestations
     )
     tampered_c_bundle = rehash_bundle(replace(
         replay_bundle,
@@ -4407,7 +4418,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         bundle_with_attestations(forged_c_set),
     ) is False
 
-    missing_leaf = tuple(item for item in attestations if item is not attestation_c)
+    missing_leaf = tuple(item for item in root_attestations if item is not attestation_c)
     assert profile.verify_ecological_artifacts(
         bundle_with_attestations(missing_leaf),
     ) is False
