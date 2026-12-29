@@ -6356,7 +6356,11 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                         "semantic_fact_digest": source_binding.semantic_fact_digest,
                     }
                     if source_binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
-                    else {}
+                    else {
+                        "semantic_role": "PARTICIPANT_P_ID_IDENTITY",
+                        "subject_ref": source_binding.participant_ref,
+                        "semantic_fact_digest": "",
+                    }
                 ),
             )
             provisional = replace(
