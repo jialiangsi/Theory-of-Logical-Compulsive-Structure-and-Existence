@@ -185,6 +185,7 @@ def _hydrate(annotation: Any, value: Any) -> Any:
             # and relation artifacts predate their explicit binding.
             value.setdefault("semantic_role", "")
             value.setdefault("subject_ref", "")
+            value.setdefault("semantic_fact_digest", "")
             value.setdefault("relation_scope_basis_digest", "")
             value.setdefault("relation_evidence_snapshot_digest", "")
             value.setdefault("relation_rule_snapshot_digest", "")
