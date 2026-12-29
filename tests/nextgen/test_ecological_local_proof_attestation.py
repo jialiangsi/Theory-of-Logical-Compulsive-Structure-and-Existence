@@ -4706,7 +4706,10 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             target_ref=base_scope_template.target_ref,
             target_contract_ref=base_scope_template.target_contract_ref,
             claim_ref=base_scope_template.claim_ref,
-            related_claim_refs=counterfactual_scope.related_claim_refs,
+            related_claim_refs=tuple(sorted(set(
+                base_scope_template.related_claim_refs
+                + counterfactual_scope.related_claim_refs
+            ))),
             semantic_domain=base_scope_template.semantic_domain,
             rule_snapshot_ref=base_scope_template.rule_snapshot_ref,
             rule_version=base_scope_template.rule_version,
@@ -4743,29 +4746,81 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         # removed by the counterfactual scope, not the newly added denial
         # record. Re-sign every revocation receipt in this isolated snapshot
         # under the exact verifier pinned by the V6 checker.
+        # Reuse the exact expanded relation evidence snapshot as the base
+        # of the counterfactual frame. The source-only denial fixture contributes
+        # only its counterfactual claim/denial record and revocation facts; it
+        # must not silently replace or shrink the frozen relation evidence set.
+        base_evidence_snapshot = state["bundle_evidence_snapshot"]
+        merged_claims = {
+            item.claim_id: item for item in base_evidence_snapshot.claims
+        }
+        for item in counterfactual_snapshot.claims:
+            existing = merged_claims.get(item.claim_id)
+            if existing is not None and existing != item:
+                raise AssertionError(
+                    "counterfactual evidence claim conflicts with frozen relation claim: "
+                    + item.claim_id
+                )
+            merged_claims[item.claim_id] = item
+        merged_records = {
+            item.evidence_id: item for item in base_evidence_snapshot.records
+        }
+        for item in counterfactual_snapshot.records:
+            existing = merged_records.get(item.evidence_id)
+            if existing is not None and existing != item:
+                raise AssertionError(
+                    "counterfactual evidence record conflicts with frozen relation record: "
+                    + item.evidence_id
+                )
+            merged_records[item.evidence_id] = item
+        merged_receipts = {
+            item.evidence_id: item
+            for item in base_evidence_snapshot.verification_receipts
+        }
+        for item in counterfactual_snapshot.records:
+            if item.evidence_id in merged_receipts:
+                continue
+            merged_receipts[item.evidence_id] = (
+                trusted_denial_evidence_receipt
+                if item.evidence_id == denial_evidence_ref
+                else state["pinned_profile"].evidence_verifier.sign(
+                    item,
+                    verified_at=(now - timedelta(seconds=20)).isoformat(),
+                    expires_at=(now + timedelta(hours=1)).isoformat(),
+                )
+            )
+        revocation_facts = {}
+        for item in (
+            *base_evidence_snapshot.revocation_receipts,
+            *counterfactual_snapshot.revocation_receipts,
+        ):
+            fact = (
+                item.evidence_id, item.reason_code, item.revoker_ref, item.revoked_at,
+            )
+            previous = revocation_facts.get(item.evidence_id)
+            if previous is not None and previous != fact:
+                raise AssertionError(
+                    "counterfactual revocation conflicts with frozen relation revocation: "
+                    + item.evidence_id
+                )
+            revocation_facts[item.evidence_id] = fact
         trusted_counterfactual_revocations = tuple(
             state["pinned_profile"].revocation_verifier.sign(
-                item.evidence_id,
-                item.reason_code,
-                item.revoker_ref,
-                item.revoked_at,
+                evidence_ref, reason_code, revoker_ref, revoked_at,
             )
-            for item in counterfactual_snapshot.revocation_receipts
+            for evidence_ref, reason_code, revoker_ref, revoked_at
+            in sorted(revocation_facts.values())
         )
-        counterfactual_snapshot = replace(
-            counterfactual_snapshot,
+        counterfactual_snapshot = EvidenceStoreSnapshot(
+            claims=tuple(sorted(merged_claims.values(), key=lambda item: item.claim_id)),
+            records=tuple(sorted(merged_records.values(), key=lambda item: item.evidence_id)),
             verification_receipts=tuple(sorted(
-                (
-                    *(
-                        item for item in counterfactual_snapshot.verification_receipts
-                        if item.evidence_id != denial_evidence_ref
-                    ),
-                    trusted_denial_evidence_receipt,
-                ),
-                key=lambda item: item.evidence_id,
+                merged_receipts.values(), key=lambda item: item.evidence_id,
             )),
-            revocation_receipts=trusted_counterfactual_revocations,
             snapshot_digest="",
+            created_at=counterfactual_snapshot.created_at,
+            tenant_ref=base_evidence_snapshot.tenant_ref,
+            revocation_receipts=trusted_counterfactual_revocations,
         )
         counterfactual_snapshot = replace(
             counterfactual_snapshot,
