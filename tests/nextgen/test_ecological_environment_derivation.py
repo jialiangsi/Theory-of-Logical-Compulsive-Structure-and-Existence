@@ -1946,8 +1946,65 @@ def test_schema8_witness_manifest_verifier_binds_each_subject_to_its_proof_node(
             "obligation_witness_manifest": tampered_manifest,
         }
     )
+    # A manifest-only mutation no longer matches any node bound to the old
+    # digest, so the verifier returns INCONCLUSIVE (None), never PROVEN.
     assert _verify_environment_obligation_witness(
         tampered_artifact, certificate, raw_witnesses[0],
+    ) is None
+
+    # Even if an attacker recomputes every outer digest and rebinds the graph
+    # to the forged manifest, the independently supplied expected witness facts
+    # still disagree and the verifier must reject it.
+    tampered_bindings = tuple(
+        SimpleNamespace(
+            **{
+                **vars(item),
+                "obligation_witness_manifest_digest": tampered_manifest.content_digest,
+            }
+        )
+        for item in artifact.proof_reference_bindings
+    )
+    tampered_nodes = []
+    tampered_node_digests = {}
+    for node in certificate.nodes:
+        output = dict(node.output_structure)
+        assignment = dict(output["assignment"])
+        assignment["environment_obligation_witness_manifest_digest"] = (
+            tampered_manifest.content_digest
+        )
+        output["assignment"] = assignment
+        node_digest = digest(output)
+        tampered_nodes.append(SimpleNamespace(
+            node_ref=node.node_ref,
+            input_node_refs=node.input_node_refs,
+            output_structure=output,
+            output_digest=node_digest,
+        ))
+        tampered_node_digests[node.node_ref] = node_digest
+    tampered_obligation_bindings = tuple(
+        SimpleNamespace(
+            obligation_kind=item.obligation_kind,
+            certificate_node_refs=item.certificate_node_refs,
+            expected_output_digests=tuple(
+                tampered_node_digests[node_ref]
+                for node_ref in item.certificate_node_refs
+            ),
+        )
+        for item in artifact.obligation_bindings
+    )
+    fully_rebound_artifact = SimpleNamespace(
+        **{
+            **vars(artifact),
+            "obligation_witness_manifest": tampered_manifest,
+            "proof_reference_bindings": tampered_bindings,
+            "obligation_bindings": tampered_obligation_bindings,
+        }
+    )
+    fully_rebound_certificate = SimpleNamespace(nodes=tuple(tampered_nodes))
+    assert _verify_environment_obligation_witness(
+        fully_rebound_artifact,
+        fully_rebound_certificate,
+        raw_witnesses[0],
     ) is False
 
 
