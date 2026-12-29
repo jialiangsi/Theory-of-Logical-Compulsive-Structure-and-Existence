@@ -1808,7 +1808,11 @@ def _build_evidence_backed_r01_v2_element(args, support):
         for participant_ref, projection in participant_projections.items()
     ))
     boundary_bindings = tuple(sorted({
-        (participant_ref, predicate_ref)
+        (
+            participant_ref,
+            predicate_ref if predicate_ref.startswith("predicate:")
+            else "predicate:" + predicate_ref,
+        )
         for participant_ref, projection in participant_projections.items()
         for predicate_ref in projection.selected
     }))
