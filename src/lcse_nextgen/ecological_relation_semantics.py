@@ -1558,6 +1558,7 @@ def _environment_derivation_semantics(
     verified_proof_refs: tuple[str, ...],
     verified_p_id_receipt_refs: tuple[str, ...],
     relation_certificate: Any = None,
+    counterfactual_frames: tuple[Any, ...] = (),
 ) -> EcologicalRelationSemanticResult:
     rule_ref = "rule:lcse.ecological.environment-derivation.p-id-preservation/0.1.0"
     boundary = getattr(constraint, "environment_parameter_boundary", None)
@@ -2336,6 +2337,11 @@ def _environment_derivation_semantics(
     # Each derived target must have an independently replayed counterfactual
     # witness showing that denying that target falsifies at least one selected
     # source P_id predicate under the same expanded environment parameter.
+    if not isinstance(counterfactual_frames, tuple):
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_FRAME_SET_INVALID",
+        )
     verified_denial_targets = []
     for proof_ref in transition_refs:
         attestation = direct_attestations.get(proof_ref)
@@ -2382,6 +2388,25 @@ def _environment_derivation_semantics(
                 EcologicalRelationSemanticStatus.REJECTED,
                 "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_TARGET_DUPLICATE",
             )
+        matching_frames = tuple(
+            frame for frame in counterfactual_frames
+            if getattr(frame, "relation_ref", None) == constraint.relation_ref
+            and getattr(frame, "denied_target_ref", None) == witness.target_ref
+        )
+        if len(matching_frames) > 1:
+            return result(
+                EcologicalRelationSemanticStatus.REJECTED,
+                "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_FRAME_DUPLICATE",
+            )
+        if (
+            not matching_frames
+            and getattr(artifact, "schema_version", "")
+                == "lcse-ecological-relation-proof/8"
+        ):
+            return result(
+                EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                "ECOLOGICAL_ENVIRONMENT_COUNTERFACTUAL_FRAME_NOT_AVAILABLE",
+            )
         verified, issue = _verify_environment_denial_witness(
             attestation,
             source_ref=source_ref,
@@ -2390,6 +2415,8 @@ def _environment_derivation_semantics(
             expanded_scope=scope_snapshot,
             expanded_universe=expanded_universe,
             expanded_projection=expanded_source_projection,
+            relation_ref=constraint.relation_ref,
+            counterfactual_frame=matching_frames[0] if matching_frames else None,
             witness_body=raw_witness if getattr(artifact, "schema_version", "") in {
             "lcse-ecological-relation-proof/5",
             "lcse-ecological-relation-proof/6",
@@ -2597,6 +2624,7 @@ def verify_ecological_relation_semantics(
     verified_p_id_receipt_refs: tuple[str, ...] = (),
     relation_certificate: Any = None,
     allow_unformalized_candidate: bool = False,
+    counterfactual_frames: tuple[Any, ...] = (),
 ) -> EcologicalRelationSemanticResult:
     """Recompute relation membership from independently verified P_id certificates.
 
@@ -2637,6 +2665,7 @@ def verify_ecological_relation_semantics(
             verified_proof_refs=verified_proof_refs,
             verified_p_id_receipt_refs=verified_p_id_receipt_refs,
             relation_certificate=relation_certificate,
+            counterfactual_frames=counterfactual_frames,
         )
     if kind == EcologicalRelationKind.BOUNDARY_EXCLUSION.value:
         rule_ref = BOUNDARY_RULE_REF
