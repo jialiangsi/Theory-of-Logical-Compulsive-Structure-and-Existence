@@ -1484,7 +1484,10 @@ def _verify_r01_element_denial_source(
         or getattr(binding, "rule_ref", None) != root.rule_ref
         or getattr(binding, "rule_version", None) != root.rule_version
         or getattr(binding, "rule_digest", None) != root.rule_digest
-        or getattr(binding, "expected_output_digest", None) != root_output_digest
+        or (
+            getattr(binding, "source_root_output_digest", "")
+            or getattr(binding, "expected_output_digest", None)
+        ) != root_output_digest
     ):
         return False, "ECOLOGICAL_RSN_ELEMENT_P_ID_DENIAL_SOURCE_ATTESTATION_BINDING_MISMATCH"
 
