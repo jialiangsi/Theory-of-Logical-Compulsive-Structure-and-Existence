@@ -3929,6 +3929,17 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
     )))
     assert all(item.validate() == () for item in attestations)
+    root_attestations = tuple(
+        item for item in attestations
+        if item.binding.source_kind == "P_ID_RECEIPT"
+        or item.binding.proof_ref in root_source_refs
+    )
+    artifact_source_bundle = SimpleNamespace(
+        **{
+            **vars(artifact_source_bundle),
+            "ecological_proof_reference_attestations": root_attestations,
+        },
+    )
     for attestation in local_source_attestations.values():
         source_bundle = source_bundles[attestation.binding.proof_ref]
         assert attestation.source_replay_bundle_digest == source_bundle.bundle_digest
