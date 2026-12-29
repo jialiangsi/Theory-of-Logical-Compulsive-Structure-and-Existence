@@ -5412,7 +5412,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             "expanded_evidence_equal": (
                 environment_binding.parameter_boundary_body["expanded_evidence_snapshot_digest"]
                 == element_artifact.evidence_snapshot_digest
-                == new_scope_snapshot.evidence_domain.snapshot_digest
+                == state["bundle_evidence_snapshot"].snapshot_digest
             ),
             "expanded_rule_equal": (
                 environment_binding.parameter_boundary_body["expanded_rule_snapshot_digest"]
