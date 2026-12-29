@@ -4274,7 +4274,20 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                 + (participant_ref, denied_target_ref)
             ))),
         )
+        # The expanded environment must alter an anchored parameter in the
+        # scope basis itself. A boundary whose value labels differ while both
+        # scope-basis digests are identical is not an environment transition.
+        environment_parameter_ref = "parameter:r01:element-replay"
+        baseline_environment_value_digest = digest({"environment": "baseline"})
+        expanded_environment_value_digest = digest({"environment": "expanded"})
+        expanded_parameters = dict(base_scope_template.parameter_digests)
+        expanded_parameters[environment_parameter_ref] = expanded_environment_value_digest
+        base_scope_template = replace(
+            base_scope_template,
+            parameter_digests=tuple(sorted(expanded_parameters.items())),
+        )
         assert base_scope_template.validate() == ()
+        assert state["scope"].relation_basis_digest != base_scope_template.relation_basis_digest
         counterfactual_scope = support["denial_scope"]
         counterfactual_snapshot = support["counterfactual_snapshot"]
         if (
@@ -4302,9 +4315,9 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         denied_constraint_ref = "constraint:r01:element:delegated-agency"
         rule_snapshot = state["builder"].rule_store.snapshot()
         parameter_boundary = EcologicalEnvironmentParameterBoundaryV1.create(
-            parameter_ref="parameter:r01:element-replay",
-            baseline_value_digest=digest({"environment": "baseline"}),
-            expanded_value_digest=digest({"environment": "expanded"}),
+            parameter_ref=environment_parameter_ref,
+            baseline_value_digest=baseline_environment_value_digest,
+            expanded_value_digest=expanded_environment_value_digest,
             baseline_scope_basis_digest=state["scope"].relation_basis_digest,
             expanded_scope_basis_digest=base_scope_template.relation_basis_digest,
             baseline_object_domain_digest=state["scope"].object_domain.snapshot_digest,
