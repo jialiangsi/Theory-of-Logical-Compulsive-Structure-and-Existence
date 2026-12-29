@@ -4679,13 +4679,13 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         )
         r01_role_subject_refs = dict(state["local_refs_by_role_subject"])
         r01_role_subject_refs.update({
-            ("R01_RSN_ELEMENT_ESTABLISHMENT", relation_constraint.constraint_ref):
+            ("R01_RSN_ELEMENT_ESTABLISHMENT", element_binding.constraint_ref):
                 element_constraint_proof_ref,
-            ("R01_RSN_ELEMENT_DENIAL_COLLAPSE", relation_constraint.constraint_ref):
+            ("R01_RSN_ELEMENT_DENIAL_COLLAPSE", element_binding.constraint_ref):
                 element_minimality_proof_ref,
             ("R01_PARTICIPANT_P_ID_DENIAL", participant_ref):
                 element_denial_proof_ref,
-            ("R01_RSN_ELEMENT_NON_SUBSTITUTION", relation_constraint.constraint_ref):
+            ("R01_RSN_ELEMENT_NON_SUBSTITUTION", element_binding.constraint_ref):
                 element_non_substitution_proof_ref,
             ("R01_ENVIRONMENT_PARAMETER_ANCHOR", parameter_boundary.parameter_ref):
                 environment_parameter_proof_ref,
@@ -5476,6 +5476,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             ecological_proof_reference_output_v2,
         )
         from lcse_nextgen.ecological_relation_semantics import (
+            EcologicalRelationSemanticStatus,
             _participant_projection,
             _verify_environment_obligation_witness,
             _environment_derivation_semantics,
@@ -5520,14 +5521,14 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         assert baseline_projection is not None
         assert expanded_source_projection is not None
         assert expanded_target_projection is not None
-        assert baseline_projection.projection_digest == (
-            state["baseline_record"].receipt.projection_digest
+        assert baseline_projection.candidate_language_digest == (
+            state["baseline_record"].receipt.candidate_language_digest
         )
-        assert expanded_source_projection.projection_digest == (
-            state["participant_records"][participant_ref].receipt.projection_digest
+        assert expanded_source_projection.candidate_language_digest == (
+            state["participant_records"][participant_ref].receipt.candidate_language_digest
         )
-        assert expanded_target_projection.projection_digest == (
-            state["participant_records"][denied_target_ref].receipt.projection_digest
+        assert expanded_target_projection.candidate_language_digest == (
+            state["participant_records"][denied_target_ref].receipt.candidate_language_digest
         )
         integrated_manifest = build_r01_obligation_witness_manifest(
             relation_ref=relation_constraint.relation_ref,
@@ -5591,9 +5592,14 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             integrated_reference_bindings, key=lambda item: item.proof_ref,
         ))
         assert len(integrated_reference_bindings) == 15
-        assert len({
-            item.semantic_role for item in integrated_reference_bindings
+        integrated_local_role_bindings = tuple(
+            item for item in integrated_reference_bindings
             if item.source_kind != "P_ID_RECEIPT"
+        )
+        assert len(integrated_local_role_bindings) == 13
+        assert len({
+            (item.semantic_role, item.subject_ref)
+            for item in integrated_local_role_bindings
         }) == 13
 
         integrated_role_refs = r01_role_subject_refs
