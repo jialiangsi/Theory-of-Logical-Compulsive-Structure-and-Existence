@@ -5954,6 +5954,30 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             ecological_counterfactual_frames=(target_denial_frame,),
         )
         assert target_denial_bundle.validate() == ()
+        from lcse_nextgen.ps_identity import PIdIdentityProofNodeVerifier
+        target_denial_identity_proof_ref = target_denial_node.output_structure[
+            "assignment"
+        ]["source_identity_proof_ref"]
+        target_denial_identity_service = (
+            state["pinned_profile"]._verified_p_id_identity_services[
+                target_denial_identity_proof_ref
+            ]
+        )
+        target_denial_claim_for_replay = next(
+            item for item in target_denial_bundle.evidence_snapshot.claims
+            if item.claim_id == target_denial_node.claim_ref
+        )
+        target_denial_verification = PIdIdentityProofNodeVerifier(
+            target_denial_identity_service
+        ).verify_counterfactual_denial_node(
+            target_denial_node,
+            target_denial_parent_node,
+            scope_snapshot=target_denial_frame.scope_snapshot,
+            evidence_snapshot=target_denial_frame.evidence_snapshot,
+            claim=target_denial_claim_for_replay,
+            now=now,
+        )
+        assert target_denial_verification.status == "PROVEN", target_denial_verification.issues
         target_denial_decision = state["worker"].check_with_bundle(
             target_denial_plan,
             target_denial_task,
