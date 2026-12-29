@@ -3031,6 +3031,18 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     assert schema8_artifact.schema_version == "lcse-ecological-relation-proof/8"
     assert schema8_artifact.obligation_witness_manifest.content_digest == witness_manifest.content_digest
     assert schema8_artifact.validate() == ()
+    from lcse_nextgen.postgres_ecological_relation_proof_artifact_store import (
+        PostgresEcologicalRelationProofArtifactStore,
+    )
+    hydrated_schema8_artifact = (
+        PostgresEcologicalRelationProofArtifactStore._artifact_from_payload({
+            **schema8_artifact.body(),
+            "artifact_ref": schema8_artifact.artifact_ref,
+        })
+    )
+    assert hydrated_schema8_artifact.validate() == ()
+    assert hydrated_schema8_artifact.content_digest == schema8_artifact.content_digest
+    assert hydrated_schema8_artifact.obligation_witness_manifest == witness_manifest
 
     from lcse_nextgen.ecological_relation_semantics import (
         _verify_environment_obligation_witness,
