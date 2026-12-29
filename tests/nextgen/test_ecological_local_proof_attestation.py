@@ -5544,7 +5544,6 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             state["participant_records"][denied_target_ref].receipt.candidate_language_digest
         )
         integrated_manifest = build_r01_obligation_witness_manifest(
-            relation_ref=relation_constraint.relation_ref,
             scope_snapshot=base_scope_template,
             constraint=relation_constraint,
             evidence_snapshot_digest=integrated_evidence_digest,
