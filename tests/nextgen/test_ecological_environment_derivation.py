@@ -876,6 +876,11 @@ def _world(*, with_test_support=False, tenant_ref=None):
         schema_version="lcse-ecological-relation-proof/5",
         environment_derivation_binding=environment_binding,
     )
+    artifact.obligation_witness_payloads = tuple(
+        witness
+        for witness_list in obligation_witnesses.values()
+        for witness in witness_list
+    )
     relation_root_output = {
         "structure_ref": "structure:environment-derivation",
         "assignment": relation_root_assignment,
@@ -1769,6 +1774,181 @@ def test_environment_denial_witness_uses_v6_source_receipt_without_embedded_snap
         witness_body=witness_body,
     )
     assert (verified, issue) == (True, "")
+
+
+
+
+def test_schema8_witness_manifest_verifier_binds_each_subject_to_its_proof_node():
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalRelationObligationWitnessEntryV1,
+        EcologicalRelationObligationWitnessManifestV1,
+    )
+    from lcse_nextgen.ecological_relation_semantics import (
+        _verify_environment_obligation_witness,
+    )
+
+    args = _world()
+    constraint = args["constraint"]
+    scope = args["scope_snapshot"]
+    environment_binding = args["environment_derivation_binding"]
+    participants = tuple(sorted(constraint.participant_refs))
+    elements = tuple(sorted(
+        item.constraint_ref for item in constraint.relation_constraint_element_bindings
+    ))
+    raw_witnesses = args["artifact"].obligation_witness_payloads
+    frame_keys = {
+        "schema", "relation_ref", "scope_basis_digest",
+        "evidence_snapshot_digest", "rule_snapshot_digest",
+        "parameter_boundary_digest", "source_ref",
+        "relation_constraint_basis_digest", "proof_target_assignment_digest",
+        "obligation_kind", "subject_ref",
+    }
+    entries = tuple(sorted((
+        EcologicalRelationObligationWitnessEntryV1(
+            obligation_kind=witness["obligation_kind"],
+            subject_ref=witness["subject_ref"],
+            facts=tuple(sorted(
+                (key, value) for key, value in witness.items()
+                if key not in frame_keys
+            )),
+        )
+        for witness in raw_witnesses
+    ), key=lambda item: (item.obligation_kind, item.subject_ref)))
+    manifest = EcologicalRelationObligationWitnessManifestV1(
+        relation_ref=constraint.relation_ref,
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        scope_basis_digest=scope.relation_basis_digest,
+        evidence_snapshot_digest=args["evidence_snapshot_digest"],
+        rule_snapshot_digest=dict(scope.parameter_digests)["rule_snapshot"],
+        relation_constraint_basis_digest=constraint.relation_constraint_basis_digest,
+        parameter_boundary_digest=constraint.parameter_boundary_digest,
+        source_ref=environment_binding.source_ref,
+        participant_refs=participants,
+        element_refs=elements,
+        entries=entries,
+    )
+    assert manifest.validate() == ()
+    assert manifest.validate_r01_coverage() == ()
+
+    element = constraint.relation_constraint_element_bindings[0]
+    proof_role_subject = {}
+    for participant_ref, proof_ref in zip(participants, INDEPENDENCE_REFS):
+        proof_role_subject[("PARTICIPANT_IDENTITY_INDEPENDENCE", participant_ref)] = (
+            proof_ref, "R01_PARTICIPANT_IDENTITY_INDEPENDENCE",
+        )
+    for participant_ref, proof_ref in zip(participants, TARGET_INDEPENDENCE_REFS):
+        proof_role_subject[("TARGETS_INDEPENDENT", participant_ref)] = (
+            proof_ref, "R01_TARGET_IDENTITY_INDEPENDENCE",
+        )
+    proof_role_subject.update({
+        ("R_SN_DERIVED_FROM_PARTICIPANT_P_ID", element.constraint_ref): (
+            element.constraint_proof_ref, "R01_RSN_ELEMENT_ESTABLISHMENT",
+        ),
+        ("RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED", element.constraint_ref): (
+            element.constraint_proof_ref, "R01_RSN_ELEMENT_ESTABLISHMENT",
+        ),
+        ("RELATION_CONSTRAINT_ELEMENTS_MINIMAL", element.constraint_ref): (
+            element.minimality_proof_ref, "R01_RSN_ELEMENT_DENIAL_COLLAPSE",
+        ),
+        ("RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE", element.constraint_ref): (
+            element.non_substitution_proof_ref, "R01_RSN_ELEMENT_NON_SUBSTITUTION",
+        ),
+        ("SOURCE_CORE_PRESERVED", environment_binding.source_ref): (
+            SOURCE_CORE_REF, "R01_SOURCE_CORE_PRESERVATION",
+        ),
+        ("SOURCE_NON_ALIENATION", environment_binding.source_ref): (
+            NON_ALIENATION_REF, "R01_SOURCE_NON_ALIENATION",
+        ),
+    })
+
+    proof_bindings = []
+    nodes_by_kind = {}
+    expected_digests_by_kind = {}
+    for index, witness in enumerate(sorted(
+        raw_witnesses,
+        key=lambda item: (item["obligation_kind"], item["subject_ref"]),
+    )):
+        key = (witness["obligation_kind"], witness["subject_ref"])
+        proof_ref, role = proof_role_subject[key]
+        proof_node_ref = "proof-node:schema8:witness-source:" + digest(proof_ref)[:20]
+        node_ref = "proof-node:schema8:witness:" + f"{index:02d}"
+        proof_bindings.append(SimpleNamespace(
+            proof_ref=proof_ref,
+            certificate_node_ref=proof_node_ref,
+            semantic_role=role,
+            subject_ref=witness["subject_ref"],
+            obligation_witness_manifest_digest=manifest.content_digest,
+        ))
+        output = {
+            "structure_ref": "structure:ecological-obligation:" + witness["obligation_kind"].lower(),
+            "assignment": {
+                "obligation_kind": witness["obligation_kind"],
+                "environment_obligation_witness_manifest_digest": manifest.content_digest,
+                "environment_obligation_witness_subject_ref": witness["subject_ref"],
+            },
+            "effect": "ECOLOGICAL_OBLIGATION:" + witness["obligation_kind"] + ":PROVEN",
+        }
+        node = SimpleNamespace(
+            node_ref=node_ref,
+            input_node_refs=(proof_node_ref,),
+            output_structure=output,
+            output_digest=digest(output),
+        )
+        nodes_by_kind.setdefault(witness["obligation_kind"], []).append(node)
+        expected_digests_by_kind.setdefault(witness["obligation_kind"], []).append(node.output_digest)
+
+    obligation_bindings = tuple(
+        SimpleNamespace(
+            obligation_kind=kind,
+            certificate_node_refs=tuple(item.node_ref for item in nodes),
+            expected_output_digests=tuple(expected_digests_by_kind[kind]),
+        )
+        for kind, nodes in sorted(nodes_by_kind.items())
+    )
+    artifact = SimpleNamespace(
+        schema_version="lcse-ecological-relation-proof/8",
+        relation_ref=constraint.relation_ref,
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        scope_basis_digest=scope.relation_basis_digest,
+        evidence_snapshot_digest=args["evidence_snapshot_digest"],
+        rule_snapshot_digest=dict(scope.parameter_digests)["rule_snapshot"],
+        relation_constraint_basis_digest=constraint.relation_constraint_basis_digest,
+        proof_target_assignment_digest=constraint.proof_target_assignment_digest,
+        participant_refs=participants,
+        obligation_witness_manifest=manifest,
+        obligation_bindings=obligation_bindings,
+        proof_reference_bindings=tuple(proof_bindings),
+    )
+    certificate = SimpleNamespace(nodes=tuple(
+        node for nodes in nodes_by_kind.values() for node in nodes
+    ))
+
+    for witness in raw_witnesses:
+        assert _verify_environment_obligation_witness(
+            artifact, certificate, witness,
+        ) is True
+
+    first_entry = manifest.entries[0]
+    changed_facts = dict(first_entry.facts)
+    changed_key = next(iter(changed_facts))
+    changed_facts[changed_key] = digest({"tampered": changed_facts[changed_key]})
+    changed_entry = replace(first_entry, facts=tuple(sorted(changed_facts.items())))
+    tampered_manifest = replace(
+        manifest,
+        entries=tuple(sorted(
+            (changed_entry, *manifest.entries[1:]),
+            key=lambda item: (item.obligation_kind, item.subject_ref),
+        )),
+    )
+    tampered_artifact = SimpleNamespace(
+        **{
+            **vars(artifact),
+            "obligation_witness_manifest": tampered_manifest,
+        }
+    )
+    assert _verify_environment_obligation_witness(
+        tampered_artifact, certificate, raw_witnesses[0],
+    ) is False
 
 
 def test_environment_derivation_recomputes_source_p_id_preservation_and_target_independence():
