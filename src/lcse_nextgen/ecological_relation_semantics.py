@@ -663,7 +663,7 @@ def build_r01_obligation_witness_manifest(
     element_refs = tuple(sorted(item.constraint_ref for item in elements))
     if (
         constraint.relation_kind is not EcologicalRelationKind.ENVIRONMENT_DERIVATION
-        not isinstance(baseline_projection, _ParticipantProjection)
+        or not isinstance(baseline_projection, _ParticipantProjection)
         or not isinstance(expanded_source_projection, _ParticipantProjection)
         or not isinstance(target_projections, Mapping)
         or set(target_projections) != set(targets)
