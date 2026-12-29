@@ -2852,7 +2852,6 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     # the existing proof graph. The synthetic projections below exercise the
     # structural contract only; semantic truth is independently recomputed by
     # the production evaluator and is not claimed by this fixture.
-    from types import SimpleNamespace
     from lcse_nextgen.ecological_relation_semantics import (
         _ParticipantProjection,
         build_r01_obligation_witness_manifest,
