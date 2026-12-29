@@ -4693,18 +4693,9 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                 environment_target_denial_proof_ref,
         })
         required_proof_refs = tuple(sorted(set(
-            relation_constraint.required_proof_refs
-            + (
-                baseline_parent_proof_ref,
-                environment_parameter_proof_ref,
-                environment_target_denial_proof_ref,
-                element_constraint_proof_ref,
-                element_minimality_proof_ref,
-                element_non_substitution_proof_ref,
-                element_denial_proof_ref,
-            )
-            + tuple(r01_role_subject_refs.values())
+            r01_role_subject_refs.values()
         )))
+        assert len(required_proof_refs) == 13
         new_constraint = replace(
             relation_constraint,
             proof_obligation_kinds=obligation_kinds,
