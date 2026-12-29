@@ -1414,8 +1414,16 @@ def _verify_r01_element_denial_source(
         or contract_payload.get("scope_digest") != element.counterfactual_scope_digest
         or contract_payload.get("source_evidence_snapshot_digest")
             != element.counterfactual_evidence_snapshot_digest
-        or contract_payload.get("scope_evidence_snapshot_digest")
-            != element.counterfactual_evidence_snapshot_digest
+        # The source evidence snapshot and the scope's evidence-domain
+        # snapshot are distinct typed inputs. The former is carried by the
+        # R(S_n) element; the latter is committed by the counterfactual scope
+        # digest and independently checked by the V6 P_id source replay.
+        or not isinstance(contract_payload.get("scope_evidence_snapshot_digest"), str)
+        or len(contract_payload["scope_evidence_snapshot_digest"]) != 64
+        or any(
+            ch not in "0123456789abcdef"
+            for ch in contract_payload["scope_evidence_snapshot_digest"]
+        )
         or contract_payload.get("object_domain_digest")
             != element.counterfactual_object_domain_digest
         or participant_ref not in tuple(contract_payload.get("target_extension", ()))
