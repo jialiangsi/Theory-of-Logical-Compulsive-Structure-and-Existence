@@ -2162,7 +2162,11 @@ def _environment_derivation_semantics(
             for item in elements
             for proof_ref in (
                 item.minimality_proof_ref,
-                *item.p_id_denial_proof_refs,
+                *(
+                    proof_ref
+                    for proof_ref, _participant_ref
+                    in item.p_id_denial_subject_bindings
+                ),
             )
         )),
         "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": tuple(sorted(
