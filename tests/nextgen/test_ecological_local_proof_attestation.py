@@ -4677,6 +4677,10 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         obligation_kinds = ecological_relation_proof_obligation_kinds(
             relation_constraint.relation_kind,
         )
+        r01_role_subject_refs = dict(state["local_refs_by_role_subject"])
+        r01_role_subject_refs[(
+            "R01_PARTICIPANT_P_ID_DENIAL", participant_ref,
+        )] = element_denial_proof_ref
         required_proof_refs = tuple(sorted(set(
             relation_constraint.required_proof_refs
             + (
@@ -4688,6 +4692,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                 element_non_substitution_proof_ref,
                 element_denial_proof_ref,
             )
+            + tuple(r01_role_subject_refs.values())
         )))
         new_constraint = replace(
             relation_constraint,
