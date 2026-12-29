@@ -1824,7 +1824,12 @@ def _build_evidence_backed_r01_v2_element(args, support):
             item.constraint_ref for item in denial_scope.relation_constraints
         ],
     })
-    denial_certificate = support["denial_certificate"]
+    # The environment-transition denial (A denies the derived target B)
+    # is not the A10-3 participant P_id denial (which must independently
+    # establish that denying this exact R(S_n) element collapses participant A).
+    # Keep the latter as an unresolved source-proof reference until its own
+    # counterfactual frame and V6 source attestation are integrated.
+    element_p_id_denial_proof_ref = "proof:r01:element-p-id-denial:object-a"
     return EcologicalRelationConstraintElementProofInputV2.create(
         relation_ref=constraint.relation_ref,
         constraint_ref=original_element.constraint_ref,
@@ -1852,16 +1857,16 @@ def _build_evidence_backed_r01_v2_element(args, support):
         ),
         remaining_element_refs=(),
         ca_participant_refs=(support["denial_witness"].source_ref,),
-        p_id_denial_proof_refs=(denial_certificate.proof_ref,),
+        p_id_denial_proof_refs=(element_p_id_denial_proof_ref,),
         substitute_candidate_refs=(),
         p_id_denial_subject_bindings=((
-            denial_certificate.proof_ref,
+            element_p_id_denial_proof_ref,
             support["denial_witness"].source_ref,
         ),),
     )
 
 
-def test_r01_v2_element_contract_uses_real_participant_projections_and_denial_certificate():
+def test_r01_v2_element_contract_uses_real_projections_and_separates_denial_obligations():
     from lcse_nextgen.ecological_relation_semantics import _projection_digest
     from lcse_nextgen.relation_semantics import (
         EcologicalRelationProofInputs,
@@ -1881,12 +1886,22 @@ def test_r01_v2_element_contract_uses_real_participant_projections_and_denial_ce
     assert element.counterfactual_evidence_snapshot_digest == (
         support["counterfactual_snapshot"].snapshot_digest
     )
+    environment_denial_root = next(
+        item for item in support["denial_certificate"].nodes
+        if item.node_ref == support["denial_certificate"].root_node_ref
+    )
+    environment_denial_assignment = environment_denial_root.output_structure["assignment"]
+    assert environment_denial_assignment["source_ref"] == "object:a"
+    assert environment_denial_assignment["denied_target_ref"] == "object:b"
     assert element.p_id_denial_proof_refs == (
+        "proof:r01:element-p-id-denial:object-a",
+    )
+    assert element.p_id_denial_proof_refs != (
         support["denial_certificate"].proof_ref,
     )
     assert element.p_id_denial_subject_bindings == ((
-        support["denial_certificate"].proof_ref,
-        support["denial_witness"].source_ref,
+        "proof:r01:element-p-id-denial:object-a",
+        "object:a",
     ),)
     assert element.counterfactual_relation_constraint_basis_digest != (
         args["constraint"].relation_constraint_basis_digest
