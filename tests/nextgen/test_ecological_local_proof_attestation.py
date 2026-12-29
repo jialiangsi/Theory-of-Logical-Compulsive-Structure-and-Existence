@@ -5002,6 +5002,10 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             proof_ref: (role, subject)
             for (role, subject), proof_ref in r01_role_subject_refs.items()
         }
+        role_subject_by_ref.update({
+            item.proof_ref: ("PARTICIPANT_P_ID_IDENTITY", item.participant_ref)
+            for item in participant_identity_bindings
+        })
         for required_ref in required_proof_refs:
             if required_ref in existing_proof_refs:
                 continue
