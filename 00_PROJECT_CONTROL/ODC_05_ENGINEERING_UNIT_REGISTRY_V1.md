@@ -158,3 +158,12 @@ The repository currently contains three complementary but not yet unified fixtur
 - Carry the same artifact digest through existing PostgreSQL store write/readback, coordinator relation PROVEN, admission SATISFIED and authorized SIR handoff; then run the frozen invalidation matrix.
 
 This is R01.3.4 integration work, not another root/manifest implementation. The already accepted schema/8 structure, manifest builder, root assembler, source provider, V6 worker and artifact store must be reused. Do not add a parallel proof engine, V6 harness, or database path.
+
+
+## 12. Evidence-backed V2 R(S_n) element input — 2026-12-29
+
+CI checkpoint 52430942199 SUCCESS, 5/5 jobs: Python 3.11/3.12/3.13 each 1027 passed, 7 skipped, 1 warning; PostgreSQL 16 84 passed; Alpha Compose/API validation passed. Code/test checkpoint HEAD 128b3f9638cab7b05e596ca4c42fabe8a2bd4c6ba7ce4d6fed71d2f0fa438c4f; repository API pushed_at at checkpoint 2026-12-29T02:10:17Z.
+
+The existing evidence-backed environment-derivation fixture now exposes its actual baseline/expanded source/target P_id projections, identity receipts, counterfactual scope/evidence snapshot and denial certificate as test support. The V2 element test constructs participant projection digests and typed source-boundary refs from those projections, binds the actual denial certificate proof_ref to its CA participant, supplies the exact relation_ref, resolves preconditions to READY_FOR_PROOF_CHECK, builds the upgraded constraint and validates the updated scope. This closes the V2 element-input construction substep; it does not yet test the full semantic evaluator with the V2 element inside a schema/8 artifact.
+
+**Next exact substep:** compose this evidence-backed V2 element and the actual environment binding into the existing schema/8 root-builder/artifact path, construct the manifest from those actual P_id inputs, and run the full semantic evaluator against that same schema/8 artifact. Do not use the synthetic V2 element/projections from the structural root-builder test as evidence. After semantic acceptance, resolve all 13 local R01 role/subject proof refs through source attestations and run the exact full-root V6 replay.
