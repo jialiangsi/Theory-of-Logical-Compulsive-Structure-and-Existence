@@ -6329,33 +6329,25 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         assert schema8_allowed_proof_refs.issubset({
             item.proof_ref for item in proof_reference_bindings
         })
+        source_attestation_binding_by_ref = {
+            item.binding.proof_ref: item.binding
+            for item in (
+                *state["attestations"],
+                local_denial_attestation,
+                environment_target_denial_attestation,
+            )
+        }
         for item in proof_reference_bindings:
             if item.proof_ref not in schema8_allowed_proof_refs:
                 continue
-            if item.proof_ref == element_denial_proof_ref:
-                item = replace(
-                    item,
-                    source_scope_digest=proof.scope.scope_digest,
-                    source_certificate_digest=denial_certificate.certificate_digest,
-                    source_contract_ref=source_target_contract.contract_ref,
-                    source_receipt_ref="",
-                )
-            elif item.proof_ref == environment_target_denial_proof_ref:
-                item = replace(
-                    item,
-                    source_scope_digest=environment_target_denial_attestation.binding.source_scope_digest,
-                    source_certificate_digest=environment_target_denial_attestation.binding.source_certificate_digest,
-                    source_contract_ref=environment_target_denial_attestation.binding.source_contract_ref,
-                    source_receipt_ref="",
-                )
-            elif item.proof_ref == baseline_parent_proof_ref:
-                item = replace(
-                    item,
-                    source_scope_digest=source_core_attestation.binding.source_scope_digest,
-                    source_certificate_digest=source_core_attestation.binding.source_certificate_digest,
-                    source_contract_ref=source_core_attestation.binding.source_contract_ref,
-                    source_receipt_ref=source_core_attestation.binding.source_receipt_ref,
-                )
+            source_binding = source_attestation_binding_by_ref[item.proof_ref]
+            item = replace(
+                item,
+                source_scope_digest=source_binding.source_scope_digest,
+                source_certificate_digest=source_binding.source_certificate_digest,
+                source_contract_ref=source_binding.source_contract_ref,
+                source_receipt_ref=source_binding.source_receipt_ref,
+            )
             if item.proof_ref == environment_parameter_proof_ref:
                 item = replace(
                     item,
