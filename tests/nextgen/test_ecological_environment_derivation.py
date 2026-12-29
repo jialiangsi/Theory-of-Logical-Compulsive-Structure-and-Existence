@@ -112,7 +112,11 @@ def _resolver(scope, contracts, contract_verifier, evidence_verifier, revocation
     )
 
 
-def _world(*, with_test_support=False, tenant_ref=None):
+def _world(*, with_test_support=False, tenant_ref=None, relation_ref=None):
+    # A fixture may be embedded in a larger relation proof. All semantic,
+    # evidence-payload and certificate bindings must then use that exact
+    # relation identity rather than this module's standalone test constant.
+    world_relation_ref = relation_ref or RELATION_REF
     original_scope, evidence_snapshot, original_resolver, template, contract_verifier, contract_signer = (
         _evidence_backed_fixture(tenant_ref=tenant_ref)
     )
@@ -125,8 +129,8 @@ def _world(*, with_test_support=False, tenant_ref=None):
         PARAMETER_REF, "CONSTRAINT", "v2", expanded_value,
     )
     relation_binding = SemanticBinding(
-        RELATION_REF, "RELATION", "v1",
-        digest({"relation_ref": RELATION_REF, "kind": "ENVIRONMENT_DERIVATION"}),
+        world_relation_ref, "RELATION", "v1",
+        digest({"relation_ref": world_relation_ref, "kind": "ENVIRONMENT_DERIVATION"}),
     )
     baseline_semantics = replace(
         original_scope.semantic_domain,
@@ -280,7 +284,7 @@ def _world(*, with_test_support=False, tenant_ref=None):
     constraint = build_ecological_relation_constraint(
         preconditions,
         constraint_ref="ecological-relation:delegated-agency:test",
-        relation_ref=RELATION_REF,
+        relation_ref=world_relation_ref,
         participant_refs=("object:a", "object:b"),
         proof_target_contract_ref="proof-target-contract:delegated-agency:test",
     )
@@ -348,8 +352,8 @@ def _world(*, with_test_support=False, tenant_ref=None):
         "predicate_ref": counterfactual_claim.predicate_ref,
         "object_ref": counterfactual_claim.object_ref,
         "denied_target_ref": "object:b",
-        "relation_ref": RELATION_REF,
-        "counterfactual_relation_ref": RELATION_REF,
+        "relation_ref": world_relation_ref,
+        "counterfactual_relation_ref": world_relation_ref,
     }
     denial_record = EvidenceRecord(
         evidence_id="evidence:a-denied-by-b",
@@ -558,7 +562,7 @@ def _world(*, with_test_support=False, tenant_ref=None):
         proof_ref=TRANSITION_REFS[0],
         scope_digest=denial_scope.to_local_scope().scope_digest,
         source_identity_certificate=source_identity_certificate,
-        relation_ref=RELATION_REF,
+        relation_ref=world_relation_ref,
         denied_target_ref="object:b",
         counterfactual_contract_ref=denial_contract.contract_ref,
         counterfactual_contract_payload=denial_contract.to_payload(),
@@ -627,7 +631,7 @@ def _world(*, with_test_support=False, tenant_ref=None):
     )
     witness_base = {
         "schema": "lcse-ecological-environment-obligation-witness/1",
-        "relation_ref": RELATION_REF,
+        "relation_ref": world_relation_ref,
         "scope_basis_digest": expanded_scope.relation_basis_digest,
         "evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
         "rule_snapshot_digest": dict(expanded_scope.parameter_digests)["rule_snapshot"],
@@ -744,7 +748,7 @@ def _world(*, with_test_support=False, tenant_ref=None):
     ):
         if source_certificate is None:
             assignment = {
-                "proof_ref": proof_ref, "relation_ref": RELATION_REF,
+                "proof_ref": proof_ref, "relation_ref": world_relation_ref,
             }
             generic_root = SimpleNamespace(
                 node_ref="proof-node:local-proof:" + proof_ref.split(":")[-1],
@@ -781,7 +785,7 @@ def _world(*, with_test_support=False, tenant_ref=None):
                 dependency_refs=(),
             )
         return SimpleNamespace(
-            relation_ref=RELATION_REF,
+            relation_ref=world_relation_ref,
             binding=SimpleNamespace(
                 source_kind="LOCAL_PROOF_CERTIFICATE", proof_ref=proof_ref,
             ),
@@ -866,7 +870,7 @@ def _world(*, with_test_support=False, tenant_ref=None):
             expected_output_digests=tuple(output_digests),
         ))
     artifact = SimpleNamespace(
-        relation_ref=RELATION_REF,
+        relation_ref=world_relation_ref,
         relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION.value,
         participant_refs=("object:a", "object:b"),
         proof_obligation_kinds=constraint.proof_obligation_kinds,
@@ -900,7 +904,7 @@ def _world(*, with_test_support=False, tenant_ref=None):
     def p_id_attestation(participant_ref, contract, record, parent_proof_ref="",
                          source_scope=None):
         return SimpleNamespace(
-            relation_ref=RELATION_REF,
+            relation_ref=world_relation_ref,
             binding=SimpleNamespace(
                 source_kind="P_ID_RECEIPT",
                 participant_ref=participant_ref,
