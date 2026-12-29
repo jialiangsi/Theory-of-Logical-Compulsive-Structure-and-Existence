@@ -1793,7 +1793,7 @@ def test_environment_denial_witness_uses_v6_source_receipt_without_embedded_snap
 
 
 
-def _build_evidence_backed_r01_v2_element(args, support):
+def _build_candidate_r01_v2_element_with_real_projections(args, support):
     from lcse_nextgen.ecological_relation_semantics import _projection_digest
     from lcse_nextgen.relation_semantics import EcologicalRelationConstraintElementProofInputV2
 
@@ -1862,7 +1862,7 @@ def _build_evidence_backed_r01_v2_element(args, support):
         constraint_proof_ref=original_element.constraint_proof_ref,
         minimality_proof_ref=original_element.minimality_proof_ref,
         non_substitution_proof_ref=original_element.non_substitution_proof_ref,
-        candidate_language_digest=support["denial_language_digest"],
+        candidate_language_digest=support["expanded_source_projection"].candidate_language_digest,
         counterfactual_scope_digest=counterfactual_scope_digest,
         counterfactual_evidence_snapshot_digest=counterfactual_evidence_digest,
         counterfactual_object_domain_digest=counterfactual_object_domain_digest,
@@ -1890,7 +1890,7 @@ def test_r01_v2_element_contract_uses_real_projections_and_separates_denial_obli
     )
 
     args, support = _world(with_test_support=True)
-    element = _build_evidence_backed_r01_v2_element(args, support)
+    element = _build_candidate_r01_v2_element_with_real_projections(args, support)
     assert element.validate() == ()
     assert element.participant_projection_digests == tuple(sorted((
         ("object:a", _projection_digest(support["expanded_source_projection"])),
