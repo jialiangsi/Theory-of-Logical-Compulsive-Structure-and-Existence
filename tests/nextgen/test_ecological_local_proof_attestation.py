@@ -909,7 +909,16 @@ def test_real_signed_multi_hop_source_closure_verifies_p_id_and_local_proof_chai
             item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
         ),
     ))
-    assert all(item.validate() == () for item in attestations)
+    invalid_attestations = tuple(
+        (
+            item.binding.proof_ref,
+            item.parent_proof_ref,
+            item.validate(),
+        )
+        for item in attestations
+        if item.validate()
+    )
+    assert not invalid_attestations, invalid_attestations
 
     profile = object.__new__(HMACReferenceTrustProfile)
     profile.ecological_rule_profiles = {
