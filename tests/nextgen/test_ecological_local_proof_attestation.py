@@ -5964,6 +5964,18 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                 target_denial_identity_proof_ref
             ]
         )
+        # Preserve the independently verified participant receipt store and
+        # receipt verifier, but use the exact contract/evidence/revocation
+        # verifier context that signed the counterfactual target-denial frame.
+        # A different revocation authority must remain an INCONCLUSIVE/REJECTED
+        # result; do not weaken revocation checks to make the fixture pass.
+        from copy import copy as copy_identity_service
+        target_denial_identity_service = copy_identity_service(
+            target_denial_identity_service,
+        )
+        target_denial_identity_service.projector = (
+            support["denial_service"].projector
+        )
         target_denial_claim_for_replay = next(
             item for item in target_denial_frame.evidence_snapshot.claims
             if item.claim_id == target_denial_node.claim_ref
