@@ -228,3 +228,29 @@ Each must have a real source certificate, role/subject-bound `EcologicalProofRef
 6. Freeze R01 immediately after all gates pass, then proceed to R02.
 
 No production source module was changed in the 20960fbe checkpoint; that checkpoint advances the V6 source-proof test fixture and its exact remaining-proof accounting. R01 remains PARTIAL. R02–R11 remain not started.
+
+
+## 15. R01.3.5 — derived-target P_id denial proof PASS, four local refs remain (2026-12-29)
+
+**Verified checkpoint:** HEAD `cd971ced0438502b818490736e68d505495af56a5cc4b1e2cf9521f1c94d42cf`; repository API `pushed_at=2026-12-29T09:20:50Z`; CI [52490054071](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52490054071) SUCCESS, 5/5 jobs. Python 3.11/3.12/3.13 each 1028 passed, 7 skipped, 1 warning; PostgreSQL 16 and Alpha Compose/API passed.
+
+### Accepted subgate
+The existing V6 target-denial source-task path now independently replays the derived-target P_id denial certificate and obtains PASS. The signed source-task receipt is bound to the exact source bundle digest. The local attestation is bound to role `R01_DERIVED_TARGET_P_ID_DENIAL`, subject `object:b`, with `object:a` as the preserved source participant. Its canonical P_ID_COUNTERFACTUAL_DENIAL assignment is not extended with invented role fields; both attestation validation and the V6 worker derive role/subject binding from the existing typed source/denied-target/relation fields and the signed target contract.
+
+To preserve the actual trust boundary, the counterfactual denial evidence and its revocation receipts are checked under the V6 trust-profile evidence/revocation roots; the original revoked source evidence remains revoked. The existing P_id receipt record store and receipt verifier remain unchanged.
+
+### R01.3.5 exact coverage
+Eight/13 local R01 role/subject refs now have independently replayed V6 PASS receipts and valid source attestations: previously accepted A–G plus this derived-target P_id denial proof. The independently replayed A10-3 participant P_id denial remains separate from the 13; the two participant P_id receipt attestations also remain separate.
+
+Four local refs remain, and only these four remain:
+| Proof ref | Role | Closure requirement |
+|---|---|---|
+| `proof:rsn:element:derived:delegated-agency` | R(S_n) element establishment | actual participant P_id projections and receipts, exact derived constraint element |
+| `proof:rsn:element:minimal:delegated-agency` | A10-3 minimality/denial collapse | exact element counterfactual frame, relation collapse, separate participant P(S)/P_id identity/category consequence |
+| `proof:rsn:element:non-substitutable:delegated-agency` | Non-substitution | bounded candidate-language coverage and evidence no admissible substitute preserves the required boundary |
+| `proof:environment-parameter:v6-element-replay` | Environment parameter anchor | exact baseline→expanded parameter boundary, scope/object/evidence/rule bindings |
+
+The current same-artifact schema/8 semantic evaluator therefore continues to return `INCONCLUSIVE / ECOLOGICAL_ENVIRONMENT_REQUIRED_PROOF_NOT_REPLAYED` for precisely these four refs. Do not relabel this as PROVEN or acceptance.
+
+### Next unit
+Build and independently V6-replay the four remaining typed source proofs, reusing existing ProofCertificateV2/finite-rule/3/V6/attestation/schema/8/semantic owners. Bind every source proof to its role and exact subject and to the exact replay bundle digest. Then rerun semantic recomputation on the same schema/8 artifact, require PROVEN, execute full-root V6, same-artifact PostgreSQL write/readback, coordinator, admission and authorized SIR, complete the frozen adversarial matrix, and freeze R01 immediately. R02 remains blocked until R01 is closed. Do not repeat the accepted A–G or target-denial proof work.
