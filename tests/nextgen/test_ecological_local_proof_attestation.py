@@ -18,6 +18,7 @@ from lcse_nextgen.ecological_relation_replay import (
 from lcse_nextgen.locality import LocalProofRecord, ProofKind, ScopeExpansionDelta
 from lcse_nextgen.proof_certificate_v2 import (
     ProofCertificateNodeV2, ProofCertificateV2, rule_protocol_digest_v2,
+    build_p_id_counterfactual_denial_certificate_v2,
 )
 from lcse_nextgen.proof_revalidation import (
     Ed25519ProofRevalidationSigner, Ed25519ProofRevalidationVerifier,
@@ -5804,9 +5805,6 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         # Independently replay the derived-target P_ID denial against the
         # re-anchored environment witness. This is deliberately distinct from
         # the A10-3 element-denial proof above.
-        from lcse_nextgen.proof_certificate_v2 import (
-            build_p_id_counterfactual_denial_certificate_v2,
-        )
         from lcse_nextgen.proof_replay_bundle import EcologicalCounterfactualFrameV1
 
         target_denial_witness_body = environment_witness.body()
