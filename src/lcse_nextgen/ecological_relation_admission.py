@@ -386,6 +386,10 @@ class EcologicalRelationAdmissionGate:
                 or artifact.schema_version not in {
                     "lcse-ecological-relation-proof/3",
                     "lcse-ecological-relation-proof/4",
+                    "lcse-ecological-relation-proof/5",
+                    "lcse-ecological-relation-proof/6",
+                    "lcse-ecological-relation-proof/7",
+                    "lcse-ecological-relation-proof/8",
                 }
                 or artifact.content_digest != artifact_digest
                 or artifact.validate()
@@ -519,6 +523,10 @@ class EcologicalRelationAdmissionGate:
                 verified_proof_refs=semantic_verified_proofs,
                 verified_p_id_receipt_refs=semantic_verified_p_id_receipts,
                 relation_certificate=certificate,
+                counterfactual_frames=(
+                    proof_replay_bundle.ecological_counterfactual_frames
+                    if proof_replay_bundle is not None else ()
+                ),
             )
             semantic_proof_digest = semantic_result.proof_digest
             semantic_status = semantic_result.status
