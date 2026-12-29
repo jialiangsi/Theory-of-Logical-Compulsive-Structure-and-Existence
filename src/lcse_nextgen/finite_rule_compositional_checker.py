@@ -870,12 +870,13 @@ class FiniteRuleCompositionalCertificateChecker:
                     "relation_evidence_snapshot_digest",
                     "relation_rule_snapshot_digest",
                     "semantic_role", "subject_ref", "semantic_fact_digest",
-                    "member_proof_refs",
+                    "source_root_output_digest", "member_proof_refs",
                 }
                 optional_digest_fields = {
                     "relation_scope_basis_digest",
                     "relation_evidence_snapshot_digest",
                     "relation_rule_snapshot_digest", "semantic_fact_digest",
+                    "source_root_output_digest",
                 }
                 digest_fields = {
                     "source_scope_digest", "source_certificate_digest",
