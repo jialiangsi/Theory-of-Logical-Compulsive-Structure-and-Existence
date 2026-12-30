@@ -7,7 +7,7 @@ from lcse_nextgen.relation_semantics import (
     BoundaryExclusionPreconditionStatus,
     BinaryOppositionPreconditionStatus,
     EcologicalEnvironmentParameterBoundaryV1,
-    EcologicalEnvironmentEvolutionTransitionFrameV1,
+    EcologicalEnvironmentEvolutionTransitionFrameV2,
     EcologicalEnvironmentEvolutionSuccessorProofBindingV1,
     EcologicalRelationAvailability,
     EcologicalRelationKind,
@@ -253,7 +253,7 @@ def ecological_inputs(kind, **changes):
         )
     transition_frame = None
     if kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION:
-        transition_frame = EcologicalEnvironmentEvolutionTransitionFrameV1(
+        transition_frame = EcologicalEnvironmentEvolutionTransitionFrameV2(
             source_ref="structure:A",
             successor_refs=("structure:B",),
             environment_parameter_boundary=boundary,

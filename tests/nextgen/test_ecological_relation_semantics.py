@@ -17,7 +17,7 @@ from lcse_nextgen.relation_semantics import (
     EcologicalRelationKind,
     EcologicalRelationProofInputs,
     EcologicalEnvironmentParameterBoundaryV1,
-    EcologicalEnvironmentEvolutionTransitionFrameV1,
+    EcologicalEnvironmentEvolutionTransitionFrameV2,
     EcologicalEnvironmentEvolutionSuccessorProofBindingV1,
     ecological_relation_assignment_digest,
     ecological_relation_precondition_basis_digest,
@@ -1570,7 +1570,7 @@ def test_r02_environment_evolution_transition_frame_is_typed_and_exactly_partici
         time_window_ref="time-window:transition",
         rank_ref="rank:structural",
     )
-    frame = EcologicalEnvironmentEvolutionTransitionFrameV1(
+    frame = EcologicalEnvironmentEvolutionTransitionFrameV2(
         source_ref="structure:sync-communication",
         successor_refs=("structure:async-stream", "structure:partitioned-stream"),
         environment_parameter_boundary=boundary,
@@ -1599,6 +1599,12 @@ def test_r02_environment_evolution_transition_frame_is_typed_and_exactly_partici
         "structure:sync-communication",
     )
     assert frame.validate(participants) == ()
+    assert "ECOLOGICAL_R02_TRANSITION_FRAME_PROOF_REF_COLLISION" in replace(
+        frame, transition_order_proof_ref=frame.successor_proof_bindings[0].identity_noninheritance_proof_ref,
+    ).validate(participants)
+    assert "ECOLOGICAL_R02_TRANSITION_FRAME_SCHEMA_UNSUPPORTED" in replace(
+        frame, schema_version="lcse-r02-environment-evolution-frame/1",
+    ).validate(participants)
     assert "ECOLOGICAL_R02_TRANSITION_FRAME_SUCCESSOR_PROOF_BINDINGS_INVALID" in replace(
         frame, successor_proof_bindings=(),
     ).validate(participants)
