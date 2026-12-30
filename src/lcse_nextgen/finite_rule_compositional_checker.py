@@ -35,6 +35,33 @@ from .proof_target_contract import (
 )
 from .rules import RuleRecord, RuleStatus, rule_record_digest, rule_ref_for_record
 
+def _counterfactual_frames_for_certificate(certificate, frames):
+    """Return only frames whose denial nodes are in this certificate.
+
+    A replay bundle may also carry source-local frames for nested, independently
+    attested proof certificates. Those frames are validated by the bundle's
+    source-closure and semantic layers, not by this certificate's node walker.
+    """
+    denial_keys = {
+        (
+            node.output_structure.get("assignment", {}).get("relation_ref", ""),
+            node.output_structure.get("assignment", {}).get("denied_target_ref", ""),
+            node.output_structure.get("assignment", {}).get("denied_constraint_ref", ""),
+        )
+        for node in certificate.nodes
+        if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+        and isinstance(node.output_structure, Mapping)
+    }
+    return tuple(
+        frame for frame in frames
+        if (
+            frame.relation_ref,
+            frame.denied_target_ref,
+            getattr(frame, "denied_constraint_ref", ""),
+        ) in denial_keys
+    )
+
+
 
 def _jsonable(value: Any) -> Any:
     if isinstance(value, Enum):
@@ -291,7 +318,9 @@ class FiniteRuleCompositionalCertificateChecker:
             decision = self.check_with_certificate(
                 plan, task, proof, certificate,
                 idempotency_key=idempotency_key, heartbeat=heartbeat,
-                ecological_counterfactual_frames=bundle.ecological_counterfactual_frames,
+                ecological_counterfactual_frames=_counterfactual_frames_for_certificate(
+                    certificate, bundle.ecological_counterfactual_frames,
+                ),
             )
             return replace(decision, input_bundle_digest=bundle.bundle_digest)
         except Exception:
