@@ -230,7 +230,6 @@ class EcologicalProofReferenceBinding:
                 not _ref(item) or not item.startswith("evidence:")
                 for item in self.source_evidence_refs
             )
-            or (self.obligation_witness_manifest_digest and not self.source_evidence_refs)
         ):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_SOURCE_EVIDENCE_REFS_INVALID")
         if self.obligation_witness_manifest_digest and not _sha(self.obligation_witness_manifest_digest):

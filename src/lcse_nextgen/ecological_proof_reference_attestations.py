@@ -178,13 +178,7 @@ class EcologicalProofReferenceAttestation:
                         for item in raw_identity_evidence_refs
                     ) else ()
                 )
-                if (
-                    self.binding.source_evidence_refs
-                    and self.binding.source_evidence_refs != identity_evidence_refs
-                ) or (
-                    self.binding.obligation_witness_manifest_digest
-                    and not identity_evidence_refs
-                ):
+                if self.binding.source_evidence_refs != identity_evidence_refs:
                     issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_SOURCE_EVIDENCE_REFS_MISMATCH")
                 if nested_baseline and not self.source_scope_snapshot.validate():
                     try:
@@ -263,13 +257,7 @@ class EcologicalProofReferenceAttestation:
                     + contract.validate() + task.validate() + receipt.validate()
                     + source_revalidation_scope.validate()
                 )
-                if (
-                    self.binding.source_evidence_refs
-                    and self.binding.source_evidence_refs != proof.evidence_refs
-                ) or (
-                    self.binding.obligation_witness_manifest_digest
-                    and not proof.evidence_refs
-                ):
+                if self.binding.source_evidence_refs != proof.evidence_refs:
                     issues.append("ECOLOGICAL_PROOF_REFERENCE_LOCAL_SOURCE_EVIDENCE_REFS_MISMATCH")
                 issues.extend(source_issues)
                 try:
