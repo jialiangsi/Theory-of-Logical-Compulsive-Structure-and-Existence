@@ -6944,12 +6944,6 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             schema8_worker_semantic_result.issues,
             schema8_worker_semantic_result.participant_extensions,
         )
-        schema8_verified_local_proof_refs = tuple(sorted({
-            item.binding.proof_ref
-            for item in schema8_root_attestations
-            if item.relation_ref == integrated_schema8_artifact.relation_ref
-            and item.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
-        }))
         assert set(integrated_schema8_artifact.required_proof_refs).issubset(
             schema8_verified_local_proof_refs
         ), (
