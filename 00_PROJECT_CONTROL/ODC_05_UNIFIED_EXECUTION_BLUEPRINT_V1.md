@@ -1,3 +1,33 @@
+
+
+## 10. Live engineering checkpoint — 2026-12-30 16:00Z (supersedes stale §5/§9 status)
+
+- Repository API `pushed_at`: `2026-12-30T16:00:42Z`; branch `research/r01-current-recovery-2026-12-29`; HEAD `697bd240e00446b23874fa8543a0484159088b2b7f6e876b48aab65ba8ed2040`.
+- Latest CI [52786720855](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52786720855): SUCCESS, 5/5 jobs (Python 3.11/3.12/3.13, PostgreSQL 16, Alpha acceptance/Compose).
+- R01 public semantic availability is now `FORMALIZED`. The positive PostgreSQL coordinator test uses the unmodified Coordinator and real AdmissionGate, with the same complete `state["pinned_profile"]` object as the V6 worker; the previous staged monkeypatch is removed.
+- On the same schema/8 artifact, Coordinator/Admission returns `SATISFIED`, a 64-character semantic proof digest, all replay tasks PASS, and durable plan/task/receipt/new-proof readback plus replay/bundle/local-scope/artifact store integrity pass. The exact semantic digest and relation graph binding pass `OpenDomainSIRBuilder._validate_relation_gate_binding`.
+- Shared protocol application tests separately exercise trusted positive `SATISFIED/TRUE → SIR → protocol` and fail-closed FALSE/UNKNOWN/CONFLICT/INCONCLUSIVE paths. Treat this as software integration evidence, not a claim of production deployment.
+- Previously accepted R01 gates remain frozen: 13/13 role/subject source proofs; same schema/8 semantic recomputation PROVEN; exact full-root V6 replay; same-artifact PostgreSQL artifact roundtrip. Never rebuild these absent a concrete regression.
+
+### R01 adversarial matrix evidence and one remaining coverage check
+R01 semantic tests cover environment-parameter proof tampering, counterfactual witness digest tampering, UNKNOWN/CONFLICT, scope-anchor drift, denial evidence outside snapshot, root-certificate/recomputed-relation mismatch, exact obligation/ref coverage, unbound direct attestation, missing non-alienation, wrong-element minimality, missing non-substitutability, and wrong-side/missing target-independence witnesses. Source-attestation tests cover revoked identity receipts/attestations. Shared proof-revalidation tests cover revoked-evidence invalidation, preserved history, receipt signature/scope/expiry, and atomic/idempotent store behavior. The exact canonical shared V6/finite-rule resource-budget-exhaustion acceptance case still must be located and recorded; do not invent a relation-specific duplicate if an existing shared test owns it. R01 is therefore FORMALIZED and Coordinator/Admission accepted, but parent freeze remains pending this one finite matrix-coverage check.
+
+### Bounded M1 shared-kernel readiness audit (one pass; no speculative refactor)
+| Capability | Existing canonical owner | Result for R02+ |
+|---|---|---|
+| Taxonomy/identity | `relation_semantics.py`, `EcologicalRelationKind` | Reuse; R01 and bounded #5/#6 registered. |
+| Participant P(S)/P_id and signed receipts | Existing identity projector, receipt and attestation providers | Reuse unchanged. |
+| Relation/R(S_n) typed inputs | `EcologicalRelationProofInputs` and precondition resolver | Partial: R01/R02/R03/R08 first-wave fields exist; R04/R05–R07/R09–R11 need relation-local typed contracts. Enum presence is not implementation. |
+| Semantic evaluation | `ecological_relation_semantics.py` | R01 and bounded #5/#6 only; implement R02–R11 predicates in this owner. |
+| Artifact/proof graph | `ecological_relation_replay.py`, schema/8 | R01 schema/8 is specialized. Compare actual R02 typed contract to schema/8 before choosing compatibility extension vs one shared versioned discriminated relation-artifact contract with R01 schema/8 reader. Never create one schema per relation. |
+| Source closure/V6 | Existing attestation/provider/replay service and isolated V6 worker | Reuse unchanged. |
+| Durable persistence | Existing PostgreSQL relation artifact store/migrations | Reuse unchanged. |
+| Coordinator/admission/SIR | Existing coordinator, AdmissionGate, SIR/RuleProtocol | Reuse unchanged. |
+| Status/invalidation/budget | Existing snapshots, revalidation planner, signed receipts and shared resource bounds | Reuse; relation plugins declare dependencies, not invalidation engines. |
+
+M1 conclusion: shared infrastructure is sufficient; missing work is relation-specific typed inputs/predicates/witnesses in canonical owners, not a new middleware layer. No speculative abstraction is justified. Defer schema compatibility decision until R02's finite contract is frozen. Known R08 mismatch: theory requires arity ≥2 while current resolver/proof-ref tuple is exact-two; correct the shared representation only when R08 is active.
+
+**Next single predicate:** locate and record the existing shared V6/finite-rule resource-budget-exhaustion test. If none exists, add exactly one shared-worker resource-bound test in its canonical existing owner. Run focused test and required CI, freeze R01 immediately, then start R02. No other R01 work is authorized.
 # ODC-05 Unified Relation Semantics — Engineering Execution Blueprint
 
 - Status: **NORMATIVE ODC-05 EXECUTION CONTROL**

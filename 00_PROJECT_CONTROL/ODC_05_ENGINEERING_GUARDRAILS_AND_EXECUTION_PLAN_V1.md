@@ -1,3 +1,19 @@
+
+
+## 27. Live ODC-05 checkpoint override — 2026-12-30 16:00Z
+
+This addendum supersedes stale R01 failure/next-step claims in earlier sections; those entries remain historical.
+
+- Authorized repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence` only.
+- Active branch: `research/r01-current-recovery-2026-12-29`; HEAD `697bd240e00446b23874fa8543a0484159088b2b7f6e876b48aab65ba8ed2040`; repository API `pushed_at=2026-12-30T16:00:42Z`.
+- Latest CI [52786720855](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52786720855): SUCCESS, 5/5 jobs (Python 3.11/3.12/3.13, PostgreSQL 16, Alpha Compose).
+- R01 public availability is `FORMALIZED`; default Coordinator/AdmissionGate returns `SATISFIED` on the same schema/8 artifact. The gate uses the identical complete pinned trust profile as V6; replay plan/tasks/receipts/new proofs are read back and integrity checked. The staged monkeypatch is removed. Exact semantic digest/graph binding passes the SIR builder's relation-gate validator; shared protocol tests cover positive trusted SIR/protocol and fail-closed states.
+- R01 parent freeze has one finite remaining item: locate/record the canonical shared V6/finite-rule resource-budget-exhaustion test for the frozen adversarial matrix (or add one shared test only if absent). Do not reopen accepted R01 proof/root/artifact/coordinator gates.
+- One-pass M1 audit is recorded in the execution blueprint. Shared identity/proof/V6/PG/coordinator/admission/SIR/invalidation infrastructure is reusable; R02–R11 need only relation-specific typed inputs/predicates/witnesses in canonical owners. No duplicate infrastructure or speculative refactor. Defer schema compatibility until R02 contract review; preserve schema/8.
+
+Fixed order: finish the one R01 matrix check → freeze R01 → R02 → R03 → R04 → R05 → R06 → R07 → R08 → R09 → R10 → R11, each accepted/frozen immediately → one aggregate thirteen-kind consistency gate → ODC-05 release manifest/closure → SCO. #5/#6 reused; #14 excluded. R08 arity ≥2 correction belongs to R08 activation.
+
+Anti-loop: each change closes one named predicate; accepted child gates are immutable; after two focused attempts without progress, inspect earliest failing layer; no parallel relation engines, stores, workers, admission gates or test harnesses.
 # ODC-05 Engineering Guardrails and Finite Execution Plan
 
 - Status: **NORMATIVE PROJECT CONTROL — supersedes conflicting process guidance**

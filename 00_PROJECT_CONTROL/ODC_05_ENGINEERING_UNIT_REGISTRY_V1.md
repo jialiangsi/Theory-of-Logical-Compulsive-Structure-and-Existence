@@ -1,3 +1,36 @@
+
+
+## 10. Live unit registry checkpoint — 2026-12-30 16:00Z
+
+| Global ID | Canonical relation | Work unit | Live status |
+|---:|---|---|---|
+| 1 | LOGICAL_ENVIRONMENT_DERIVATION | R01 | FORMALIZED; Coordinator/Admission SATISFIED; parent freeze pending final shared resource-budget matrix evidence |
+| 2 | LOGICAL_ENVIRONMENT_EVOLUTION | R02 | NOT STARTED; next after R01 freeze |
+| 3 | LOGICAL_NECESSARY_CAUSAL_POSITION_GENERATION | R03 | NOT STARTED |
+| 4 | LOGICAL_SET_RELATION | R04 | NOT STARTED |
+| 5 | LOGICAL_BOUNDARY_MUTUAL_EXCLUSION | Reuse | Existing bounded formalization; do not rebuild |
+| 6 | LOGICAL_BINARY_OPPOSITION | Reuse | Existing bounded formalization; do not rebuild |
+| 7 | LOGICAL_CORRESPONDING_MAPPING | R05 | NOT STARTED |
+| 8 | LOGICAL_ISOMORPHISM | R06 | NOT STARTED |
+| 9 | LOGICAL_INTERACTION | R07 | NOT STARTED |
+| 10 | LOGICAL_SYMBIOSIS | R08 | NOT STARTED; arity ≥2 mismatch recorded |
+| 11 | LOGICAL_FAMILY_STRUCTURE | R09 | NOT STARTED |
+| 12 | LOGICAL_PARASITIC_CONSTRAINT | R10 | NOT STARTED |
+| 13 | LOGICAL_RECURSION_SELF_REFERENCE_FEEDBACK | R11 | NOT STARTED |
+| 14 | LOGICAL_ABSOLUTE_DOMAIN | — | Independent-rank boundary; excluded from same-rank relation engine |
+
+### Latest verified evidence
+- Branch `research/r01-current-recovery-2026-12-29`; HEAD `697bd240e00446b23874fa8543a0484159088b2b7f6e876b48aab65ba8ed2040`; repository API `pushed_at=2026-12-30T16:00:42Z`.
+- CI [52786720855](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52786720855) SUCCESS, 5/5 jobs.
+- Frozen R01 child gates: 13/13 local source proofs; same schema/8 semantic PROVEN; exact root V6 PASS; PostgreSQL artifact write/readback and integrity parity.
+- New R01 integration: default Coordinator/Admission returns SATISFIED on same artifact; complete pinned trust profile shared with worker; replay plan/tasks/receipts/new proofs read back; stores verify integrity; semantic digest/graph binding validated by SIR builder gate. Shared protocol tests cover trusted positive SIR and fail-closed outcomes.
+- R01 semantic adversarial tests cover parameter/counterfactual tampering, UNKNOWN/CONFLICT, scope/evidence drift, root claim mismatch, obligation/ref coverage and missing/wrong R(S_n)/target witnesses. Shared attestation/revalidation tests cover revocation, invalidation, receipt signature/scope/expiry and history. Remaining: record the canonical shared resource-budget exhaustion test; if absent, add one shared test only. Parent R01 freeze remains pending that finite matrix item.
+
+### M1 bounded architecture audit
+Identity, proof certificate, V6, source closure, PostgreSQL, coordinator, admission, SIR and invalidation owners are reusable. R02–R11 gaps are relation-specific typed input/predicate/witness contracts in existing owners. R01 schema/8 remains intact; decide artifact compatibility once after freezing R02 contract. No new generic infrastructure is justified.
+
+### Exact next task
+Find the shared worker's finite resource-budget-exhaustion test and record it in the R01 matrix. If missing, add one test to the existing canonical V6/finite-rule owner and run focused test plus required CI. Then freeze R01 and start R02. Do not repeat any accepted R01 child gate.
 # ODC-05 Engineering Unit Registry V1
 
 Status: normative engineering ownership and traceability registry.
