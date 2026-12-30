@@ -6852,17 +6852,17 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
         )))
         assert all(item.validate() == () for item in schema8_root_attestations)
-        # The counterfactual frames are now transported by the root relation
-        # task, whose target contract changes the full scope digest but not the
-        # relation basis or any counterfactual semantic input. Rebind only the
-        # explicit base-scope reference to that exact root-task snapshot.
-        schema8_root_counterfactual_frames = tuple(sorted((
-            replace(item, base_scope_digest=schema8_root_scope_snapshot.scope_digest)
-            for item in (frame, target_denial_frame)
-        ), key=lambda item: (
-            item.relation_ref, item.denied_target_ref,
-            getattr(item, "denied_constraint_ref", ""),
-        )))
+        # These are source-local counterfactual frames. Their base digest
+        # remains bound to each denial source task's own expanded scope
+        # snapshot; the root relation bundle validates that source-scope edge
+        # against the corresponding signed local-proof attestation.
+        schema8_root_counterfactual_frames = tuple(sorted(
+            (frame, target_denial_frame),
+            key=lambda item: (
+                item.relation_ref, item.denied_target_ref,
+                getattr(item, "denied_constraint_ref", ""),
+            ),
+        ))
         schema8_root_bundle = schema8_builder.build(
             schema8_root_plan,
             schema8_root_task,
