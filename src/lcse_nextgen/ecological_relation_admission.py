@@ -3,6 +3,8 @@
 An ecological relation artifact and a successful replay result are inputs, not
 an admission decision. This gate independently checks their exact bindings.
 """
+
+import traceback
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -715,9 +717,13 @@ class EcologicalRelationAdmissionGate:
                 verified_refs, (), semantic_proof_digest,
             )
         except Exception as exc:
-            self.last_failure_detail = (
-                type(exc).__name__ + ":" + str(exc)[:256]
+            frames = traceback.extract_tb(exc.__traceback__)[-8:]
+            frame_detail = ">".join(
+                item.name + ":" + str(item.lineno) for item in frames
             )
+            self.last_failure_detail = (
+                type(exc).__name__ + ":" + str(exc)[:160] + ":" + frame_detail
+            )[:1024]
             code = str(exc).split("|", 1)[0]
             if not code or not all(ch.isupper() or ch.isdigit() or ch == "_" for ch in code):
                 code = "ECOLOGICAL_ADMISSION_UNCLASSIFIED_FAILURE"
