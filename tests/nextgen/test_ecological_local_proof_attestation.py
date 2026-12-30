@@ -6894,6 +6894,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             direct_schema8_root_decision,
             getattr(state["pinned_profile"], "last_local_proof_attestation_failure", ""),
             getattr(state["pinned_profile"], "_last_p_id_attestation_error", ""),
+            getattr(state["pinned_profile"], "last_ecological_artifact_inconclusive_reasons", ()),
         )
         schema8_root_decision = state["worker"].check_with_bundle(
             schema8_root_plan,
