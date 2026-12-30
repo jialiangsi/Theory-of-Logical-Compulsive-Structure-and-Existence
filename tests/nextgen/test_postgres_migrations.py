@@ -4961,3 +4961,68 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
         integration_callback=run_postgres_closure,
         include_claim_predicate_binding=True,
     )
+
+def test_postgres_r01_schema8_artifact_roundtrip_uses_full_v6_root(
+    tmp_path, monkeypatch, migrated_postgres_runtime,
+):
+    """Persist the exact schema/8 artifact used by the full-root V6 replay."""
+    from datetime import datetime, timezone
+
+    from lcse_nextgen.postgres_ecological_relation_proof_artifact_store import (
+        PostgresEcologicalRelationProofArtifactStore,
+    )
+    from test_ecological_local_proof_attestation import (
+        _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame,
+    )
+
+    app_factory, _, _ = migrated_postgres_runtime
+    persisted = {}
+    original_hydrator = PostgresEcologicalRelationProofArtifactStore._artifact_from_payload
+
+    def persist_schema8_payload(payload):
+        artifact = original_hydrator(payload)
+        if artifact.schema_version != "lcse-ecological-relation-proof/8":
+            return artifact
+        artifact_digest = artifact.content_digest
+        if artifact_digest not in persisted:
+            persisted[artifact_digest] = "persisting"
+            store = PostgresEcologicalRelationProofArtifactStore(
+                app_factory,
+                tenant_context=lambda: artifact.tenant_ref,
+                verify_on_startup=False,
+            )
+            inserted = store.put(artifact, now=datetime.now(timezone.utc))
+            readback = store.get_by_digest(artifact_digest)
+            assert readback is not None
+            assert readback.content_digest == artifact.content_digest
+            assert readback.artifact_ref == artifact.artifact_ref
+            assert readback.certificate_digest == artifact.certificate_digest
+            assert readback.body() == artifact.body()
+            assert store.verify_integrity() is True
+            persisted[artifact_digest] = {
+                "inserted": inserted,
+                "content_digest": readback.content_digest,
+                "certificate_digest": readback.certificate_digest,
+                "artifact_ref": readback.artifact_ref,
+            }
+        return artifact
+
+    monkeypatch.setattr(
+        PostgresEcologicalRelationProofArtifactStore,
+        "_artifact_from_payload",
+        staticmethod(persist_schema8_payload),
+    )
+    fixture_dir = tmp_path / "r01-schema8-full-root"
+    fixture_dir.mkdir()
+    observed = _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame(
+        fixture_dir,
+    )
+    artifact = observed["schema8_integrated_artifact"]
+    assert len(persisted) == 1
+    stored = persisted[artifact.content_digest]
+    assert stored["content_digest"] == artifact.content_digest
+    assert stored["certificate_digest"] == observed["schema8_root_certificate"].certificate_digest
+    assert observed["schema8_full_root_v6"].status.value == "PASS"
+    assert observed["schema8_full_root_v6"].input_bundle_digest == (
+        observed["schema8_full_root_bundle_digest"]
+    )
