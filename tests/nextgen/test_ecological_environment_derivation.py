@@ -1511,10 +1511,14 @@ def test_candidate_r01_schema5_stays_inconclusive_until_schema7_element_proofs()
     )
     public_result = verify_ecological_relation_semantics(**args)
     assert public_result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
-    assert "ECOLOGICAL_RELATION_KIND_NOT_FORMALIZED" in public_result.issues
+    assert public_result.issues == (
+        "ECOLOGICAL_R01_SCHEMA7_ELEMENT_COUNTERFACTUAL_PROOFS_REQUIRED",
+    )
+    # R01 is formally registered, but the legacy schema5 artifact remains
+    # inadmissible because it lacks the complete A10-3 element-denial proof set.
     assert ecological_relation_availability(
         EcologicalRelationKind.ENVIRONMENT_DERIVATION
-    ) is EcologicalRelationAvailability.DECLARED_NOT_FORMALIZED
+    ) is EcologicalRelationAvailability.FORMALIZED
 
 
 
