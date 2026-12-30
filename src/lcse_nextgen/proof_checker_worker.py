@@ -1645,6 +1645,9 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                 and item.parent_proof_ref == expected_parent_ref
             )
             if not source_attestations:
+                profile.last_v6_failure_reason = (
+                    "P_ID_RECEIPT_SOURCE_EDGE_MISSING:" + expected_parent_ref
+                )
                 return CheckerDecision(
                     checker_ref=profile.checker_ref,
                     checker_version=profile.checker_version,
