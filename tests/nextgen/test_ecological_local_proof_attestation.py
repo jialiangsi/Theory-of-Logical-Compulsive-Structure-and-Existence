@@ -6859,10 +6859,15 @@ def _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         schema8_root_parameters["target_contract"] = digest(
             schema8_root_target_contract.contract_ref
         )
+        schema8_root_constraint = replace(
+            relation_constraint,
+            proof_target_contract_ref=schema8_root_target_contract.contract_ref,
+        )
         schema8_root_scope_snapshot = replace(
             base_scope_template,
             target_contract_ref=schema8_root_target_contract.contract_ref,
             parameter_digests=tuple(sorted(schema8_root_parameters.items())),
+            relation_constraints=(schema8_root_constraint,),
         )
         schema8_root_scope = schema8_root_scope_snapshot.to_local_scope()
         schema8_root_plan = build_proof_revalidation_plan(
