@@ -857,7 +857,10 @@ class FiniteRuleCompositionalCertificateChecker:
         }
         expected_relation_frame = None
         if (
-            isinstance(root_certificate_assignment, Mapping)
+            isinstance(root_certificate_output, Mapping)
+            and root_certificate_output.get("effect")
+                == "ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN"
+            and isinstance(root_certificate_assignment, Mapping)
             and root_certificate_assignment.get("relation_ref")
         ):
             expected_relation_frame = {
