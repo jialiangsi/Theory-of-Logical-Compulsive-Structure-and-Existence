@@ -825,6 +825,53 @@ class FiniteRuleCompositionalCertificateChecker:
             ): frame
             for frame in ecological_counterfactual_frames
         }
+        # Schema/7+ R01 reference nodes carry the same frozen relation frame
+        # as the relation root. Compare every typed proof-reference leaf to
+        # that root frame so the source DAG cannot be transplanted across a
+        # different relation, scope, evidence, rule or R(S_n) manifest.
+        root_certificate_node = next(
+            (item for item in certificate.nodes if item.node_ref == certificate.root_node_ref),
+            None,
+        )
+        root_certificate_output = getattr(root_certificate_node, "output_structure", None)
+        root_certificate_assignment = (
+            root_certificate_output.get("assignment")
+            if isinstance(root_certificate_output, Mapping) else None
+        )
+        relation_frame_binding_to_root = {
+            "relation_ref": "relation_ref",
+            "relation_constraint_basis_digest": "relation_constraint_basis_digest",
+            "proof_target_assignment_digest": "proof_target_assignment_digest",
+            "relation_scope_basis_digest": "scope_basis_digest",
+            "relation_evidence_snapshot_digest": "evidence_snapshot_digest",
+            "relation_rule_snapshot_digest": "rule_snapshot_digest",
+            "participant_refs_digest": "participant_refs_digest",
+            "participant_identity_bindings_digest": "participant_identity_bindings_digest",
+            "environment_derivation_binding_digest": "environment_derivation_binding_digest",
+            "environment_source_ref": "environment_source_ref",
+            "environment_target_refs_digest": "environment_target_refs_digest",
+            "environment_parameter_boundary_digest": "environment_parameter_boundary_digest",
+            "relation_constraint_element_refs_digest": "relation_constraint_element_refs_digest",
+            "relation_constraint_element_bindings_digest": "relation_constraint_element_bindings_digest",
+            "obligation_witness_manifest_digest": "obligation_witness_manifest_digest",
+        }
+        expected_relation_frame = None
+        if (
+            isinstance(root_certificate_assignment, Mapping)
+            and root_certificate_assignment.get("relation_ref")
+        ):
+            expected_relation_frame = {
+                binding_field: root_certificate_assignment[root_field]
+                for binding_field, root_field in relation_frame_binding_to_root.items()
+                if root_field in root_certificate_assignment
+            }
+            if any(
+                root_field not in root_certificate_assignment
+                for binding_field, root_field in relation_frame_binding_to_root.items()
+                if binding_field != "obligation_witness_manifest_digest"
+            ):
+                self.last_failure_reason = "R01_ROOT_RELATION_FRAME_INCOMPLETE"
+                return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         local_reference_proof_refs: list[str] = []
         total_assignments = 0
         trusted_open_domain_scope = None
@@ -904,6 +951,15 @@ class FiniteRuleCompositionalCertificateChecker:
                     "relation_scope_basis_digest",
                     "relation_evidence_snapshot_digest",
                     "relation_rule_snapshot_digest",
+                    "relation_ref", "relation_constraint_basis_digest",
+                    "proof_target_assignment_digest", "participant_refs_digest",
+                    "participant_identity_bindings_digest",
+                    "environment_derivation_binding_digest", "environment_source_ref",
+                    "environment_target_refs_digest",
+                    "environment_parameter_boundary_digest",
+                    "relation_constraint_element_refs_digest",
+                    "relation_constraint_element_bindings_digest",
+                    "obligation_witness_manifest_digest",
                     "semantic_role", "subject_ref", "semantic_fact_digest",
                     "source_root_output_digest", "member_proof_refs",
                 }
@@ -911,7 +967,15 @@ class FiniteRuleCompositionalCertificateChecker:
                     "relation_scope_basis_digest",
                     "relation_evidence_snapshot_digest",
                     "relation_rule_snapshot_digest", "semantic_fact_digest",
-                    "source_root_output_digest",
+                    "source_root_output_digest", "relation_constraint_basis_digest",
+                    "proof_target_assignment_digest", "participant_refs_digest",
+                    "participant_identity_bindings_digest",
+                    "environment_derivation_binding_digest",
+                    "environment_target_refs_digest",
+                    "environment_parameter_boundary_digest",
+                    "relation_constraint_element_refs_digest",
+                    "relation_constraint_element_bindings_digest",
+                    "obligation_witness_manifest_digest",
                 }
                 digest_fields = {
                     "source_scope_digest", "source_certificate_digest",
@@ -999,6 +1063,37 @@ class FiniteRuleCompositionalCertificateChecker:
                     )
                 ):
                     self.last_failure_reason = "ECOLOGICAL_PROOF_REFERENCE_NODE_INVALID:" + node.node_ref
+                    return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+                relation_frame_fields = set(relation_frame_binding_to_root)
+                if (
+                    expected_relation_frame is not None
+                    and (
+                        not relation_frame_fields.intersection(assignment)
+                        or any(
+                            assignment.get(field) != expected
+                            for field, expected in expected_relation_frame.items()
+                        )
+                    )
+                ) or (
+                    expected_relation_frame is None
+                    and relation_frame_fields.intersection(assignment)
+                ):
+                    self.last_failure_reason = (
+                        "ECOLOGICAL_PROOF_REFERENCE_RELATION_FRAME_MISMATCH:" + node.node_ref
+                    )
+                    return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+                if (
+                    "relation_ref" in assignment
+                    and (
+                        not isinstance(assignment.get("relation_ref"), str)
+                        or not assignment["relation_ref"].startswith("relation:")
+                        or not isinstance(assignment.get("environment_source_ref"), str)
+                        or not assignment["environment_source_ref"].startswith(("object:", "structure:"))
+                    )
+                ):
+                    self.last_failure_reason = (
+                        "ECOLOGICAL_PROOF_REFERENCE_RELATION_FRAME_INVALID:" + node.node_ref
+                    )
                     return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
                 if source_kind == "LOCAL_PROOF_CERTIFICATE":
                     local_reference_proof_refs.append(assignment["proof_ref"])
