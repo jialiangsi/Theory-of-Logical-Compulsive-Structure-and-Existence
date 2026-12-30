@@ -615,7 +615,7 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
         rule_snapshot_digest=root_bundle.rule_snapshot.snapshot_digest,
     )
     assert decision.status == "SATISFIED", (
-        decision.status, decision.issues, gate.last_failure_detail,
+        decision.status, decision.issues, coordinator.last_failure_detail,
     )
     assert decision.satisfied
     assert decision.relation_ref == artifact.relation_ref
