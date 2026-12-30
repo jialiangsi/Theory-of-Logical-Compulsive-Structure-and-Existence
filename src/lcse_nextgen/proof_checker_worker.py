@@ -1629,19 +1629,22 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                     input_bundle_digest=bundle.bundle_digest,
                 )
             source_proof_ref = denial_assignment.get("source_identity_proof_ref")
-            # P_ID receipt proofs may be nested under any independently
-            # verified source-proof edge in the relation's bounded DAG. The
-            # trust-profile pass above has already authenticated every edge and
-            # populated the service map by proof_ref. Requiring the receipt's
-            # parent to equal the relation-root proof would incorrectly reject
-            # legitimate transitive reuse of the same participant identity.
+            # Select the proof-reference edge that belongs to this replay
+            # root. A standalone P_ID-denial source task binds its receipt as a
+            # child of the current proof; an ecological relation-root bundle
+            # binds participant receipts as direct root edges (empty parent).
+            # Other transitive copies are validated by the source-closure pass
+            # but must not be replayed in this task's scope.
+            relation_root_bundle = bool(bundle.ecological_relation_artifacts)
+            expected_parent_ref = "" if relation_root_bundle else bundle.proof.proof_ref
             source_attestations = tuple(
                 item for item in bundle.ecological_proof_reference_attestations
                 if item.relation_ref == denial_assignment.get("relation_ref")
                 and item.binding.source_kind == "P_ID_RECEIPT"
                 and item.binding.proof_ref == source_proof_ref
+                and item.parent_proof_ref == expected_parent_ref
             )
-            if not source_attestations:
+            if len(source_attestations) != 1:
                 return CheckerDecision(
                     checker_ref=profile.checker_ref,
                     checker_version=profile.checker_version,
