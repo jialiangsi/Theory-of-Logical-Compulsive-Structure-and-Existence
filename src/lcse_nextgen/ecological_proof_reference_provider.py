@@ -269,6 +269,47 @@ class EcologicalProofReferenceAttestationProvider:
                 rule_version=node.rule_version,
                 rule_digest=node.rule_digest,
                 expected_output_digest=node.output_digest,
+                semantic_role=assignment.get("semantic_role", ""),
+                subject_ref=assignment.get("subject_ref", ""),
+                semantic_fact_digest=assignment.get("semantic_fact_digest", ""),
+                source_root_output_digest=assignment.get("source_root_output_digest", ""),
+                relation_scope_basis_digest=assignment.get("relation_scope_basis_digest", ""),
+                relation_evidence_snapshot_digest=assignment.get(
+                    "relation_evidence_snapshot_digest", "",
+                ),
+                relation_rule_snapshot_digest=assignment.get(
+                    "relation_rule_snapshot_digest", "",
+                ),
+                relation_ref=assignment.get("relation_ref", ""),
+                relation_constraint_basis_digest=assignment.get(
+                    "relation_constraint_basis_digest", "",
+                ),
+                proof_target_assignment_digest=assignment.get(
+                    "proof_target_assignment_digest", "",
+                ),
+                participant_refs_digest=assignment.get("participant_refs_digest", ""),
+                participant_identity_bindings_digest=assignment.get(
+                    "participant_identity_bindings_digest", "",
+                ),
+                environment_derivation_binding_digest=assignment.get(
+                    "environment_derivation_binding_digest", "",
+                ),
+                environment_source_ref=assignment.get("environment_source_ref", ""),
+                environment_target_refs_digest=assignment.get(
+                    "environment_target_refs_digest", "",
+                ),
+                environment_parameter_boundary_digest=assignment.get(
+                    "environment_parameter_boundary_digest", "",
+                ),
+                relation_constraint_element_refs_digest=assignment.get(
+                    "relation_constraint_element_refs_digest", "",
+                ),
+                relation_constraint_element_bindings_digest=assignment.get(
+                    "relation_constraint_element_bindings_digest", "",
+                ),
+                obligation_witness_manifest_digest=assignment.get(
+                    "obligation_witness_manifest_digest", "",
+                ),
                 source_evidence_refs=node.evidence_refs,
             )
             if (
