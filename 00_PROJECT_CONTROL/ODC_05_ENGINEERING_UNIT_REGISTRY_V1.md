@@ -280,3 +280,57 @@ Verified code/test checkpoint before the documentation synchronization: HEAD `b5
 The earlier R01.3.5 record that four local refs remained is historical and is superseded by this section: those 13 local refs are now all accepted. Do not rebuild them. The schema/4 PostgreSQL test remains a negative fail-closed regression, not the positive schema/8 admission path.
 
 **Next single unit:** continue the existing coordinator → admission → authorized SIR path and the frozen adversarial matrix on the same schema/8 artifact. Only after all gates pass, freeze R01 immediately and start R02. R02–R11 remain unstarted; ODC-05 remains OPEN; SCO has not started.
+
+
+---
+
+## 10. Authoritative execution blueprint and live recovery ledger — 2026-12-30
+
+**Normative plan:** `00_PROJECT_CONTROL/ODC_05_UNIFIED_EXECUTION_BLUEPRINT_V1.md`  
+**Guardrails:** `ODC_05_ENGINEERING_GUARDRAILS_AND_EXECUTION_PLAN_V1.md`  
+This section supersedes stale current-state claims in earlier registry sections; older entries remain historical audit records.
+
+### Live baseline audited before this documentation-only synchronization
+- Repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`.
+- Branch: `research/r01-current-recovery-2026-12-29`.
+- Code HEAD: `0ae9cd02894dd1f6939c3cbb1e08b5d510568837f8bb2cfe952fdacbb226148e`.
+- Repository API pushed_at: `2026-12-30T12:23:09Z`.
+- CI run [52749164545](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52749164545): Python 3.11/3.12/3.13 passed; PostgreSQL 16 and Alpha Compose failed.
+- Both failing jobs report the same test: `test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff`, 85 passed / 1 failed, final `INCONCLUSIVE` with `ECOLOGICAL_ADMISSION_V6_PROOF_SOURCE_CLOSURE_INVALID`.
+
+### R01 accepted gates — frozen, not to be repeated
+1. 13/13 unique local role/subject source proofs: independent source-task V6 PASS and valid attestations.
+2. Same schema/8 artifact: independent semantic recomputation PROVEN.
+3. Same artifact/root bundle: full-root V6 PASS.
+4. Same schema/8 artifact: PostgreSQL write/readback, body/content-digest/artifact-ref/certificate-digest and store-integrity parity.
+
+### R01 remaining work — one integration seam
+The PG E2E fixture constructs AdmissionGate with `state["profile"]`, an `object.__new__(HMACReferenceTrustProfile)` legacy partial profile populated with limited obligation/source rules. The V6 worker and coordinator root source replay use `state["pinned_profile"]`, built from the full schema/8 trust profile including all schema/8 obligation rules. Static comparison and the latest CI failure establish a concrete configuration mismatch: AdmissionGate's `verify_ecological_artifacts()` rejects the schema/8 proof bundle because the partial profile does not authorize the full obligation set.
+
+Required minimal correction:
+- wire AdmissionGate to the same complete pinned trust profile used by the worker;
+- add an identity/configuration consistency assertion so worker and gate cannot silently diverge;
+- expose the precise profile/source-closure rejection detail in the existing diagnostic channel;
+- do not weaken trust verification or widen trust roots;
+- remove the staged monkeypatch that advertises R01 FORMALIZED in the final acceptance path;
+- prove real public availability transition, Coordinator PROVEN, Admission SATISFIED and authorized SIR handoff on the same artifact/digests;
+- run the frozen adversarial/invalidation matrix and freeze R01 immediately.
+
+No R01 semantic artifact, accepted local proof, full-root V6, or PG artifact round-trip is to be rebuilt.
+
+### Work-unit state
+- R01: PARTIAL; four child gates above accepted; coordinator/admission/SIR + adversarial + freeze open.
+- R02–R11: NOT STARTED / NOT ACCEPTED.
+- Global #5/#6: reuse existing bounded-formalized implementations.
+- #14 LOGICAL_ABSOLUTE_DOMAIN: reserved independent-rank boundary, outside ODC-05 closure.
+
+### Fixed order and architecture
+R01 freeze → one bounded shared-kernel readiness audit → R02 → R03 → R04 → R05 → R06 → R07 → R08 → R09 → R10 → R11, each individually accepted/frozen → one aggregate thirteen-kind consistency gate → ODC-05 release manifest/closure. All eleven relation semantics use the one shared kernel, proof graph, V6, PostgreSQL store, coordinator, AdmissionGate and SIR/RuleProtocol path. No per-relation middleware/proof/store/worker/admission engines.
+
+### Known semantic/code mismatches to resolve only at the owning milestone
+- Guardrails Phase 2 label corrected from R07–R11 to R05–R11.
+- R08 theory arity is at least two; current resolver and mutual-necessity proof-ref representation constrain exactly two. Correct shared types when R08 is active.
+- Partial enum/input support for R02/R03/R08 is not accepted executable semantics. R04/R05–R07/R09–R11 need their own bounded audit when active.
+- Do not preselect schema/9. Decide once in shared-kernel readiness audit whether schema/8 is compatible with a generic relation-discriminated artifact contract; preserve R01 schema/8 compatibility.
+
+Every future session must read the blueprint, guardrails and this registry; refresh branch HEAD/CI; select one open predicate; preserve accepted evidence; and append a concise session completion record. See blueprint §0 and §6.
