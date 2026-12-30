@@ -470,6 +470,10 @@ def validate_nested_proof_source_edge(
         # check symmetric with that canonical assignment schema; otherwise a
         # correctly bound schema/8 source edge is rejected as an extra-key
         # mismatch even though its digest and proof subject are exact.
+        if child_binding.obligation_witness_manifest_digest:
+            expected_assignment["obligation_witness_manifest_digest"] = (
+                child_binding.obligation_witness_manifest_digest
+            )
         if child_binding.semantic_fact_digest:
             expected_assignment["semantic_fact_digest"] = child_binding.semantic_fact_digest
         if child_binding.source_root_output_digest:
