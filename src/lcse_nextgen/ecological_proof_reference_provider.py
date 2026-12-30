@@ -221,7 +221,11 @@ class EcologicalProofReferenceAttestationProvider:
                 source_revalidation_receipt=source_receipt,
                 source_revalidation_scope=source_bundle.plan.new_scope,
                 source_replay_bundle_digest=bundle_digest,
-                schema_version="lcse-ecological-proof-reference-attestation/3",
+                schema_version=(
+                    "lcse-ecological-proof-reference-attestation/4"
+                    if binding.semantic_role or binding.subject_ref
+                    else "lcse-ecological-proof-reference-attestation/3"
+                ),
             )
 
         return cls(
