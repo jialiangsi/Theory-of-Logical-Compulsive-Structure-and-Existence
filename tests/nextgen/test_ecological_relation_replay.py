@@ -1058,3 +1058,43 @@ def test_schema9_generic_witness_manifest_v2_rejects_duplicate_or_unsorted_cover
         entries=(entry, entry),
     )
     assert "ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_ENTRIES_INVALID" in manifest.validate()
+
+
+def test_schema9_generic_witness_manifest_v2_rejects_noncanonical_entry_order_on_hydration():
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalRelationObligationWitnessEntryV1,
+        EcologicalRelationObligationWitnessManifestV2,
+    )
+
+    first = EcologicalRelationObligationWitnessEntryV1(
+        obligation_kind="R02_A_SOURCE",
+        subject_ref="structure:A",
+        facts=(("proof_digest", "a" * 64),),
+    )
+    second = EcologicalRelationObligationWitnessEntryV1(
+        obligation_kind="R02_B_SUCCESSOR",
+        subject_ref="structure:B",
+        facts=(("proof_digest", "b" * 64),),
+    )
+    manifest = EcologicalRelationObligationWitnessManifestV2(
+        relation_ref="relation:evolution:A:B",
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        scope_basis_digest="1" * 64,
+        evidence_snapshot_digest="2" * 64,
+        rule_snapshot_digest="3" * 64,
+        relation_constraint_basis_digest="4" * 64,
+        parameter_boundary_digest="5" * 64,
+        proof_target_assignment_digest="6" * 64,
+        semantic_binding_digest="7" * 64,
+        participant_refs=("structure:A", "structure:B"),
+        element_refs=(),
+        entries=(first, second),
+    )
+    payload = manifest.body()
+    payload["entries"] = list(reversed(payload["entries"]))
+    try:
+        EcologicalRelationObligationWitnessManifestV2.from_body(payload)
+    except ValueError as exc:
+        assert "ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_INVALID" in str(exc)
+    else:
+        raise AssertionError("noncanonical witness order was normalized and accepted")
