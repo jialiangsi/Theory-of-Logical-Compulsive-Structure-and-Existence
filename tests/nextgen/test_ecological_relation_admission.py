@@ -540,11 +540,11 @@ def test_admission_binds_revalidated_record_to_immutable_historical_certificate(
     now = datetime(2026, 12, 30, 6, 0, tzinfo=timezone.utc)
     historical_scope = LocalScope(
         "tenant:r01-admission", "target:r01", "anchor:r01", "universe:r01",
-        "goal:r01", "sem:r01", "rules:r01", "evidence:r01:old", "precision:exact",
+        "goal:r01", "sem:r01", "rules:r01", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "precision:exact",
         ("assumption:bounded",), tenant_ref="tenant:r01-admission",
     )
     new_scope = replace(
-        historical_scope, evidence_snapshot_digest="evidence:r01:new",
+        historical_scope, evidence_snapshot_digest="bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
     )
     output = {
         "structure_ref": "structure:r01",
