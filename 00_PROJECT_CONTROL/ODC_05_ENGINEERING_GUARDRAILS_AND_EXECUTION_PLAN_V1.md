@@ -526,3 +526,32 @@ Build the remaining four source proofs from their own typed facts, actual P_id p
 After all thirteen local refs are source-attested, rerun semantic recomputation on the same schema/8 artifact and require PROVEN. Then complete the same-artifact full-root V6, PostgreSQL write/readback digest parity, coordinator PROVEN, admission SATISFIED, authorized SIR handoff and frozen adversarial matrix. Freeze R01 immediately after every gate passes; only then start R02.
 
 **R01 remains PARTIAL / public availability DECLARED_NOT_FORMALIZED. ODC-05 remains OPEN. SCO has not started.**
+
+## 25. 2026-12-30 R01 schema/8 full-root + PostgreSQL artifact acceptance checkpoint
+
+**Verified checkpoint:** code/test HEAD before this documentation update `b517bdf5f3f1b26de92c36daad3c48901209c9b121d1f6aedf6da691184a1422`; repository API `pushed_at=2026-12-30T04:06:50Z`; CI [52676309096](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52676309096) SUCCESS, 5/5 jobs. Python 3.11/3.12/3.13 each 1028 passed, 7 skipped, 1 warning; PostgreSQL 16 integration 85 passed; Alpha Compose/API acceptance 85 passed.
+
+### Accepted subgates — freeze these; do not reopen
+
+1. All thirteen unique local R01 role/subject refs have source-attested V6 PASS. The two participant P_id receipt attestations remain separate; the A10-3 element-denial proof and derived-target P_id denial remain distinct typed proof classes.
+2. The same schema/8 artifact is independently semantically recomputed as `PROVEN` with no issues.
+3. The same artifact's root certificate and V6 bundle are replayed by the existing isolated V6 worker; full relation-root status is PASS and bound to the exact root bundle digest.
+4. PostgreSQL persists and reads back that exact schema/8 artifact used by the full-root fixture. Content digest, artifact ref, certificate digest, canonical body and store-integrity verification agree. The new PG test reuses the existing full-root fixture, existing artifact store and existing V6 worker; it does not create a parallel engine.
+5. Evidence-closure binding is now explicit and type-correct: proof-reference node `evidence_refs` carries the child proof's complete evidence closure; nested typed attestations must match their parent certificate node; schema/8 relation-root direct nodes must match their typed source bindings. Evidence refs are not inserted as generic finite-rule output fields. PostgreSQL hydration converts the source-evidence collection back to its immutable tuple type. Root evidence checks are schema/8-gated so legacy schema/3–7 artifacts preserve their historical contract.
+
+### Remaining R01 gates — the only next direction
+
+R01 remains **PARTIAL / public availability DECLARED_NOT_FORMALIZED** until all of the following pass on the same schema/8 root artifact and exact proof closure:
+
+- **Coordinator:** root and all required local source proofs are read from the durable revalidation plan/store and the coordinator returns relation `PROVEN`.
+- **Admission:** the public R01 availability is formally `FORMALIZED`; the real gate recomputes semantics with the V6 bundle, validates the signed replay plan/tasks/receipts/new proofs and all durable store-integrity/readback constraints, then returns `SATISFIED`.
+- **SIR:** the trusted SIR builder verifies the admitted result and the authorized handoff reaches the existing protocol runtime. No bypass or mock-only success is accepted as the R01 end-to-end gate.
+- **Adversarial closure:** freeze and execute the already-defined invalidation matrix for source/binding/certificate tamper, receipt revocation, scope/evidence/rule/parameter drift, counterfactual denial, multi-relation conflict, UNKNOWN/CONFLICT, invalidation/revocation and resource exhaustion.
+- **Freeze:** record immutable R01 contract/checker/fixtures/digests, source graph, exact semantic proof digest, root bundle digest, PG artifact digest/readback and coordinator/admission/SIR acceptance receipts. Immediately move the registry to FROZEN/ACCEPTED and begin R02.
+
+### Exact continuation discipline
+
+- Do not reopen the thirteen accepted local source proofs, same-artifact semantic recomputation, full-root V6 PASS or PostgreSQL artifact round-trip unless a new concrete regression demonstrates a defect.
+- Keep the legacy schema/4 PostgreSQL source-DAG test as a negative fail-closed regression; do not treat it as the positive schema/8 gate.
+- Do not mark R01 `FORMALIZED` until the real coordinator/admission/SIR and adversarial gates pass. The current schema/8 semantic fixture still uses `allow_unformalized_candidate=True`; remove that allowance only after formalization and prove the default public path.
+- Do not start R02 before R01 is immediately frozen. R02–R11 remain unstarted. ODC-05 remains OPEN; SCO remains blocked.
