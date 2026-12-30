@@ -887,9 +887,36 @@ class ProofReplayInputBundle:
                             target_anchor_valid
                             and frame.denied_target_ref in base.identity_target_refs
                         )
+                    denial_role = (
+                        "R01_PARTICIPANT_P_ID_DENIAL"
+                        if element_frame else "R01_DERIVED_TARGET_P_ID_DENIAL"
+                    )
+                    source_attestations = tuple(
+                        item for item in self.ecological_proof_reference_attestations
+                        if item.relation_ref == frame.relation_ref
+                        and item.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
+                        and item.binding.semantic_role == denial_role
+                        and item.binding.subject_ref == frame.denied_target_ref
+                    )
+                    expected_frame_base_digest = base.scope_digest
+                    if len(source_attestations) == 1:
+                        source_revalidation_scope = getattr(
+                            source_attestations[0], "source_revalidation_scope", None,
+                        )
+                        source_snapshot_ref = getattr(
+                            source_revalidation_scope, "open_domain_scope_snapshot_ref", "",
+                        )
+                        if (
+                            isinstance(source_snapshot_ref, str)
+                            and source_snapshot_ref.startswith("open-domain-scope-sha256:")
+                        ):
+                            expected_frame_base_digest = source_snapshot_ref.removeprefix(
+                                "open-domain-scope-sha256:"
+                            )
                     if (
                         frame.relation_ref not in relation_refs
-                        or frame.base_scope_digest != base.scope_digest
+                        or len(source_attestations) > 1
+                        or frame.base_scope_digest != expected_frame_base_digest
                         or frame_scope.tenant_ref != base.tenant_ref
                         or frame_scope.scope_id != base.scope_id
                         or frame_scope.anchor_ref != base.anchor_ref
