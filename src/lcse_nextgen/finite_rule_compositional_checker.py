@@ -1343,7 +1343,10 @@ class FiniteRuleCompositionalCertificateChecker:
                 if root_node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
                 else (
                     target.target_ref
-                    if source_proof_target_contract is not None
+                    if (
+                        source_proof_target_contract is not None
+                        or str(root_output.get("effect", "")).startswith("ECOLOGICAL_RELATION:")
+                    )
                     else root_output["structure_ref"]
                 )
             )
