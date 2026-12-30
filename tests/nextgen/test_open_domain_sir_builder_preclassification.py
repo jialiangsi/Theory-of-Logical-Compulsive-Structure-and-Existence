@@ -126,3 +126,49 @@ def test_sir_builder_rejects_unimplemented_paradox_branch():
         match="OPEN_DOMAIN_SIR_REDUCTION_PLAN_BRANCH_UNSUPPORTED",
     ):
         OpenDomainSIRBuilder._validate_reduction_plan_binding(context, build_input)
+
+def test_sir_handoff_requires_a_satisfied_relation_gate():
+    scope = SimpleNamespace(relation_constraints=(object(),))
+    result = SimpleNamespace(
+        relation_value="TRUE",
+        relation_graph_digest="a" * 64,
+        relation_evaluation_digest="b" * 64,
+    )
+    OpenDomainSIRBuilder._validate_relation_gate_binding(scope, result)
+
+
+def test_sir_handoff_rejects_unknown_or_conflicting_relation_gate():
+    scope = SimpleNamespace(relation_constraints=(object(),))
+    for value in ("UNKNOWN", "CONFLICT", "FALSE", "NOT_REQUIRED"):
+        result = SimpleNamespace(
+            relation_value=value,
+            relation_graph_digest="a" * 64,
+            relation_evaluation_digest="b" * 64,
+        )
+        with pytest.raises(
+            ValueError, match="OPEN_DOMAIN_SIR_RELATION_GATE_NOT_SATISFIED",
+        ):
+            OpenDomainSIRBuilder._validate_relation_gate_binding(scope, result)
+
+
+def test_sir_handoff_rejects_missing_relation_gate_digest():
+    scope = SimpleNamespace(relation_constraints=(object(),))
+    result = SimpleNamespace(
+        relation_value="TRUE",
+        relation_graph_digest="a" * 64,
+        relation_evaluation_digest="",
+    )
+    with pytest.raises(
+        ValueError, match="OPEN_DOMAIN_SIR_RELATION_GATE_BINDING_INVALID",
+    ):
+        OpenDomainSIRBuilder._validate_relation_gate_binding(scope, result)
+
+
+def test_sir_handoff_does_not_require_relation_gate_when_scope_has_none():
+    scope = SimpleNamespace(relation_constraints=())
+    result = SimpleNamespace(
+        relation_value="NOT_REQUIRED",
+        relation_graph_digest="",
+        relation_evaluation_digest="",
+    )
+    OpenDomainSIRBuilder._validate_relation_gate_binding(scope, result)
