@@ -525,3 +525,69 @@ def test_admission_gate_accepts_v4_artifact_shape_but_keeps_unformalized_relatio
     assert missing_v6_decision.issues == (
         "ECOLOGICAL_ADMISSION_V6_PROOF_REPLAY_BUNDLE_REQUIRED",
     )
+
+
+def test_admission_binds_revalidated_record_to_immutable_historical_certificate():
+    from dataclasses import replace
+    from datetime import datetime, timezone
+
+    from lcse_nextgen.eag_ps import digest
+    from lcse_nextgen.locality import LocalProofRecord, LocalScope, ProofKind
+    from lcse_nextgen.proof_certificate_v2 import (
+        ProofCertificateNodeV2, ProofCertificateV2, rule_protocol_digest_v2,
+    )
+
+    now = datetime(2026, 12, 30, 6, 0, tzinfo=timezone.utc)
+    historical_scope = LocalScope(
+        "tenant:r01-admission", "target:r01", "anchor:r01", "universe:r01",
+        "goal:r01", "sem:r01", "rules:r01", "evidence:r01:old", "precision:exact",
+        ("assumption:bounded",), tenant_ref="tenant:r01-admission",
+    )
+    new_scope = replace(
+        historical_scope, evidence_snapshot_digest="evidence:r01:new",
+    )
+    output = {
+        "structure_ref": "structure:r01",
+        "assignment": {"historical_proof_ref": "proof:r01:historical"},
+        "effect": "R01_SOURCE_PROOF_PROVEN",
+    }
+    node = ProofCertificateNodeV2(
+        "proof-node:r01:historical", "rule:r01:historical", "1.0.0",
+        "a" * 64, (), (), "claim:r01", (), (), output, digest(output),
+    )
+    certificate = ProofCertificateV2(
+        "proof:r01:historical", historical_scope.scope_digest,
+        node.node_ref, (node,), (), (), now.isoformat(),
+        rule_protocol_digest_v2((node,)),
+    )
+    assert certificate.validate() == ()
+    historical = LocalProofRecord(
+        certificate.proof_ref, historical_scope, ProofKind.INSTANCE,
+        (), (), (), certificate.certificate_digest, "checker:r01:historical",
+        instance_ref="target:r01",
+    )
+    revalidated = LocalProofRecord(
+        "proof:revalidated:" + "b" * 64, new_scope, ProofKind.INSTANCE,
+        (), (), (), certificate.certificate_digest, "checker:r01:v6",
+        instance_ref="target:r01",
+    )
+    assert historical.validate() == ()
+    assert revalidated.validate() == ()
+    assert EcologicalRelationAdmissionGate._revalidated_certificate_matches_historical_proof(
+        historical, revalidated, certificate,
+    )
+
+    # The new-scope record must not pretend the immutable historical certificate
+    # was rewritten to a different proof_ref or scope_digest.
+    wrong_scope_certificate = replace(certificate, scope_digest=new_scope.scope_digest)
+    assert not EcologicalRelationAdmissionGate._revalidated_certificate_matches_historical_proof(
+        historical, revalidated, wrong_scope_certificate,
+    )
+    wrong_digest_proof = replace(revalidated, certificate_digest="c" * 64)
+    assert not EcologicalRelationAdmissionGate._revalidated_certificate_matches_historical_proof(
+        historical, wrong_digest_proof, certificate,
+    )
+    wrong_ref_proof = replace(revalidated, proof_ref=historical.proof_ref)
+    assert not EcologicalRelationAdmissionGate._revalidated_certificate_matches_historical_proof(
+        historical, wrong_ref_proof, certificate,
+    )
