@@ -4241,6 +4241,24 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         source = sources_by_letter[letter]
         source_bundle = source_bundles[proof_ref]
         source_task = source_tasks[proof_ref]
+        if letter == "B":
+            for proof_node in source["certificate"].nodes:
+                if proof_node.node_ref.endswith(":child-C"):
+                    assignment = proof_node.output_structure.get("assignment", {})
+                    source_refs = assignment.get("source_evidence_refs", ())
+                    if (
+                        not isinstance(source_refs, (tuple, list))
+                        or tuple(source_refs) != proof_node.evidence_refs
+                        or tuple(source_refs) != tuple(sorted(set(source_refs)))
+                        or any(
+                            not isinstance(item, str) or not item.startswith("evidence:")
+                            for item in source_refs
+                        )
+                    ):
+                        raise AssertionError(
+                            f"CHILD_C_EVIDENCE_BINDING|assignment={source_refs!r}"
+                            f"|node={proof_node.evidence_refs!r}"
+                        )
         decision = worker.check_with_bundle(
             source_plan,
             source_task,
