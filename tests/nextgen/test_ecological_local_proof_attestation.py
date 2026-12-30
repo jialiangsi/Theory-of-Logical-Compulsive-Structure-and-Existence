@@ -4251,7 +4251,9 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             heartbeat=lambda: None,
         )
         assert decision.status is ProofRevalidationStatus.PASS, (
-            letter, decision,
+            letter, decision.status,
+            getattr(state["pinned_profile"], "last_v6_failure_reason", ""),
+            decision,
         )
         assert decision.input_bundle_digest == source_bundle.bundle_digest
         source_worker_decisions[proof_ref] = decision
