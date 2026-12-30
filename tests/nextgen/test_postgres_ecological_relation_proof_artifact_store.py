@@ -137,3 +137,40 @@ def test_postgres_schema5_r01_artifact_put_get_by_digest_roundtrip(
     ):
         store.put(artifact)
     assert store.verify_integrity() is True
+
+
+def test_postgres_r01_schema8_artifact_roundtrip_uses_full_v6_root(
+    postgres_ecological_artifact_store, tmp_path,
+):
+    from test_ecological_local_proof_attestation import (
+        _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame,
+    )
+    from lcse_nextgen.proof_revalidation import ProofRevalidationStatus
+
+    store, tenant = postgres_ecological_artifact_store
+    observed = _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame(
+        tmp_path,
+    )
+    artifact = observed["schema8_integrated_artifact"]
+    root_bundle = observed["schema8_root_bundle"]
+    root_decision = observed["schema8_full_root_v6"]
+
+    assert artifact.schema_version == "lcse-ecological-relation-proof/8"
+    assert artifact.validate() == ()
+    assert root_decision.status is ProofRevalidationStatus.PASS
+    assert root_decision.input_bundle_digest == root_bundle.bundle_digest
+    assert observed["schema8_full_root_bundle_digest"] == root_bundle.bundle_digest
+
+    tenant["value"] = artifact.tenant_ref
+    assert store.put(artifact, now=NOW) is True
+    loaded = store.get_by_digest(artifact.content_digest)
+    assert loaded is not None
+    assert loaded == artifact
+    assert loaded.validate() == ()
+    assert loaded.content_digest == artifact.content_digest
+    assert loaded.artifact_ref == artifact.artifact_ref
+    assert loaded.obligation_witness_manifest == artifact.obligation_witness_manifest
+    assert loaded.environment_derivation_binding.body() == (
+        artifact.environment_derivation_binding.body()
+    )
+    assert store.verify_integrity() is True
