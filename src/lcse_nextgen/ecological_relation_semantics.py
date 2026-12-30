@@ -1649,10 +1649,14 @@ def _environment_derivation_semantics(
         item for item in proof_reference_attestations
         if getattr(item, "relation_ref", None) == constraint.relation_ref
     )
+    baseline_receipt_ref = getattr(
+        environment_binding, "baseline_source_receipt_ref", "",
+    )
     baseline_attestations = tuple(
         item for item in attestations
         if getattr(getattr(item, "binding", None), "source_kind", None) == "P_ID_RECEIPT"
         and getattr(item, "parent_proof_ref", "")
+        and getattr(item.binding, "source_receipt_ref", "") == baseline_receipt_ref
     )
     if len(baseline_attestations) != 1:
         return result(
