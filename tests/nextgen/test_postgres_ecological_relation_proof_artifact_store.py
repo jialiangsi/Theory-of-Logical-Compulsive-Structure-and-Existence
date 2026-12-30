@@ -179,7 +179,8 @@ def test_postgres_r01_schema8_artifact_roundtrip_uses_full_v6_root(
 def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
     postgres_ecological_artifact_store, tmp_path, monkeypatch,
 ):
-    from datetime import datetime
+    from dataclasses import replace
+    from datetime import datetime, timezone
     from types import SimpleNamespace
 
     from lcse_nextgen.checker_executor import ProofRevalidationCheckerExecutor
