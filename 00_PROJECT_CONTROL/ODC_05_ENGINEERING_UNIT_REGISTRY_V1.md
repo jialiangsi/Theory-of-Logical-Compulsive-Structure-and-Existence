@@ -412,3 +412,15 @@ R02 remains ACTIVE. Its shared schema/9 discriminated artifact contract is froze
 M1 is COMPLETE. The schema/9 architecture is one shared discriminated envelope and one generic witness manifest V2, not one artifact engine per relation. Canonical owners remain the existing relation-semantics, ecological-relation-semantics, ecological-relation-replay, PostgreSQL artifact-store, proof-replay-bundle, AdmissionGate and SIR owners. R02's typed successor proof bindings are part of the R02 semantic frame and do not create a new owner or store.
 
 Latest verified branch HEAD `a8982903818a99d17342909e82b9e688822304f218c50c3ad30fa230340e2258`; API pushed_at `2026-12-30T18:32:17Z`; CI [52813861961](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52813861961) SUCCESS 5/5. R02 remains ACTIVE, not ACCEPTED. Its next task is shared schema/9 artifact implementation; R03 remains blocked.
+
+
+## 14. R02-S9-WM2 — generic witness manifest V2 component checkpoint
+
+- Work-unit sub-ID: **R02-S9-WM2**. This is a bounded child of R02, not a new relation engine or shared service.
+- Status: **COMPONENT IMPLEMENTED / CI ACCEPTED; NOT AN R02 ACCEPTANCE GATE BY ITSELF**.
+- Canonical owner: `src/lcse_nextgen/ecological_relation_replay.py`; tests extend `tests/nextgen/test_ecological_relation_replay.py`.
+- Commits: `a7c844d753bf856a86dedcc409dc405db7508f1b22dedea5f920c008f5afe97b`, `1440286e577a937351b09ff09425d841b2679718ae1ba1410fddc27a1d9ba3a8`, `07094aa7746b51a5d5ec16a6508643afb478b318fea664ef6b7545f899a39582`.
+- Implemented: one generic V2 witness-manifest type; common frame digests including the semantic-binding digest; exact contract-supplied `(obligation_kind, subject_ref)` coverage; duplicate rejection; canonical ordering and strict noncanonical-order hydration rejection; content-digest round trip.
+- Verification: CI [52833895290](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52833895290) SUCCESS 5/5. Python 3.11/3.12/3.13 each 1037 passed, 7 skipped, 1 warning; PostgreSQL 16 and Alpha acceptance jobs passed.
+- Non-goals: no R01 schema/8 modification; no relation-specific witness policy in the generic manifest; no schema/9 artifact/store/replay integration claimed; no R02 evaluator or admission claim.
+- Next: add the shared schema/9 discriminated artifact envelope and R02 semantic-binding variant, then integrate existing PostgreSQL parser and V6 replay-bundle hydration. R02 remains ACTIVE; R03–R11 remain blocked.

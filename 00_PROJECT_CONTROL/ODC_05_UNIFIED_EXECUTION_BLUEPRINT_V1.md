@@ -349,3 +349,14 @@ The full field-level design and acceptance contract is frozen in [ODC_05_R02_SCH
 - R02 remains NOT ACCEPTED: schema/9 artifact envelope, generic manifest V2, serialization/hydration, R02 semantic evaluator, temporal P_ID baseline admission verification, and end-to-end V6/PG/Coordinator/Admission/SIR acceptance are still open.
 - Temporal identity rule: source A's P_ID evidence is the historical Γ0 identity; successor B_i P_ID evidence is independently established at Γ1. Reuse existing role-bound P_ID attestations with nested baseline `source_scope_snapshot` and `source_evidence_snapshot`; do not create a new P_ID engine/store. Admission must verify source against that nested baseline and successors against the expanded/current scope.
 - Next task is schema/9 shared artifact contract implementation in `ecological_relation_replay.py` and its existing store/replay owners. Do not activate R03 until R02 is fully accepted and frozen.
+
+
+## 14. R02 live implementation checkpoint — 2026-12-31 20:29Z
+
+The active branch now contains the generic obligation-witness manifest V2 component in the existing relation artifact owner. It binds relation identity/kind, scope/evidence/rule snapshots, relation-constraint basis, parameter boundary, proof-target assignment and semantic-binding digest. Exact witness coverage is generic and contract-supplied by `(obligation_kind, exact subject_ref)`; the V2 manifest does not embed R01-only coverage policy. Duplicate and noncanonical ordering are rejected; canonical body hydration preserves content digest.
+
+Code commits: `a7c844d753bf856a86dedcc409dc405db7508f1b22dedea5f920c008f5afe97b`, `1440286e577a937351b09ff09425d841b2679718ae1ba1410fddc27a1d9ba3a8`, `07094aa7746b51a5d5ec16a6508643afb478b318fea664ef6b7545f899a39582`.
+
+CI [52833895290](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52833895290) is SUCCESS 5/5: Python 3.11/3.12/3.13 each 1037 passed, 7 skipped, 1 warning; PostgreSQL 16 and Alpha Compose/acceptance passed.
+
+This closes only the generic manifest V2 component. Schema/9 artifact-envelope integration, R02 semantic-binding variant, PostgreSQL/V6 hydration, evaluator, Γ0/Γ1 temporal P-ID admission and same-artifact Coordinator/Admission/SIR remain open. R01 schema/8 stays immutable. Continue with the shared schema/9 envelope; do not start R03.

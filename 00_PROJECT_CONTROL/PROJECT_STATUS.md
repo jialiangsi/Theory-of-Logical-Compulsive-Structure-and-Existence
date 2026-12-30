@@ -1,3 +1,20 @@
+## ODC-05 LIVE AUTHORITY — 2026-12-31 20:29Z (latest verified code/test checkpoint)
+
+- Authorized repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence` only.
+- Repository API `pushed_at`: `2026-12-30T20:29:23Z`.
+- Active branch: `research/r01-current-recovery-2026-12-29`.
+- Code/test HEAD: `07094aa7746b51a5d5ec16a6508643afb478b318fea664ef6b7545f899a39582`.
+- Latest CI [52833895290](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52833895290): **SUCCESS, 5/5 jobs**. Python 3.11/3.12/3.13 each: 1037 passed, 7 skipped, 1 warning. PostgreSQL 16 tenant/RLS/store integration: success. Alpha PostgreSQL acceptance deployment, Alpha API configuration and provider-injection image build: success.
+- R01 remains **ACCEPTED / FROZEN**; do not repeat or modify absent a reproducible regression.
+- M1 bounded shared-kernel audit remains COMPLETE. R02 is the sole ACTIVE relation unit. R03–R11 remain sequentially blocked.
+- R02 typed precondition frame V2 remains implemented in `relation_semantics.py`. This checkpoint adds the generic `EcologicalRelationObligationWitnessManifestV2` in the existing `ecological_relation_replay.py` owner. It binds the common relation/scope/evidence/rule/parameter/assignment/semantic-binding digests and requires exact generic `(obligation_kind, subject_ref)` coverage supplied by the active relation contract. Strict canonical entry ordering is enforced during hydration. Focused tests cover exact coverage, round-trip digest parity, duplicate entries and noncanonical ordering.
+- Implementation commits: `a7c844d753bf856a86dedcc409dc405db7508f1b22dedea5f920c008f5afe97b`, `1440286e577a937351b09ff09425d841b2679718ae1ba1410fddc27a1d9ba3a8`, `07094aa7746b51a5d5ec16a6508643afb478b318fea664ef6b7545f899a39582`.
+- This is a **shared manifest component**, not the completed schema/9 artifact envelope and not R02 acceptance. R01 schema/8 and its frozen digests were not changed. PostgreSQL/V6 schema/9 hydration, R02 semantic evaluation, temporal P-ID baseline admission and same-artifact Coordinator/Admission/SIR acceptance remain open.
+- Next single engineering predicate: integrate one shared schema/9 discriminated relation artifact envelope with only the R02 typed semantic-binding variant in the existing artifact/replay owners, then wire PostgreSQL and V6 hydration. Do not start R03 before R02 is accepted and frozen.
+- Global #5/#6 remain reused. `LOGICAL_ABSOLUTE_DOMAIN` #14 remains an independent-rank boundary excluded from the thirteen same-rank relation engine and is not an ODC-05 closure gate.
+
+---
+
 > **ODC-05 LIVE AUTHORITY — 2026-12-30 R01 frozen:** Repository `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence`, branch `research/r01-current-recovery-2026-12-29`; checkpoint before this documentation update `597c582dc11a4b98c547b514fd675c8902b37ff8ee5955ea96479043dd869af2`; latest verified CI [52786720855](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52786720855) SUCCESS 5/5. R01 is ACCEPTED/FROZEN. Its budget matrix uses the existing shared finite-rule tests `test_finite_rule_v2_resource_exhaustion_is_unknown_not_false` and `test_finite_rule_v2_field_budget_is_bounded_and_inconclusive`; no duplicate test was added. R01's accepted source proofs, schema/8 semantic/root proofs, PostgreSQL readback, Coordinator/Admission SATISFIED and SIR gate binding remain frozen. **R02 is now the sole active relation unit.** Its source contract requires an anchored Γ0→Γ1 environment delta, independently proven reorganization/collapse/break of A's former P(S) and category/identity transition, independently established successor P(S)/P_id, no identity inheritance, and transition necessity. Unchanged A core is R01; same-identity state update is not R02. Freeze typed R(S_n)/A10-3/witness/denial/temporal/scope/evidence/resource obligations before implementation. Reuse the one shared kernel and all V6/PG/admission/SIR infrastructure. R03–R11 remain blocked until R02 acceptance/freeze. Historical records below are audit-only.
 
 ---

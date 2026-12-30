@@ -626,3 +626,12 @@ R02's typed Γ0→Γ1 precondition frame is implemented and CI-verified. It cont
 R02 is not accepted: the schema/9 artifact envelope and generic witness manifest V2, baseline-source P_ID admission handling, R02 semantic evaluator, artifact store/replay hydration, and full V6→PostgreSQL→Coordinator→AdmissionGate→SIR chain remain open. Source A's Γ0 identity must be validated using the existing nested-baseline P_ID attestation and its baseline scope/evidence snapshots; successor identities are verified at Γ1. No separate identity infrastructure is permitted.
 
 Next single task: implement the shared schema/9 envelope and generic witness manifest in the existing canonical artifact owner, leaving R01 schema/8 unchanged. R03 remains blocked until R02 acceptance and freeze.
+
+
+## 14. R02-S9-WM2 verified component — 2026-12-31
+
+The generic V2 obligation-witness manifest component is implemented in the existing `ecological_relation_replay.py` owner and tested in the existing relation-replay test owner. Its exact coverage key is `(obligation_kind, exact subject_ref)`, supplied by the active relation contract; it binds the common relation/scope/evidence/rule/parameter/assignment/semantic-binding frame. Duplicate witness subjects and noncanonical serialized entry order fail closed. The schema/8 R01 manifest and accepted artifact path remain unchanged.
+
+Verified HEAD `07094aa7746b51a5d5ec16a6508643afb478b318fea664ef6b7545f899a39582`; API pushed_at `2026-12-30T20:29:23Z`; CI [52833895290](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52833895290) SUCCESS 5/5 (Python 3.11/3.12/3.13 each 1037 passed, 7 skipped, 1 warning; PostgreSQL 16 success; Alpha acceptance success).
+
+This is a component subgate only. R02 remains ACTIVE and NOT ACCEPTED. Next: integrate the shared schema/9 discriminated artifact envelope and R02 typed semantic binding in the existing replay/artifact owners, then connect V6/PostgreSQL/Coordinator/Admission/SIR. No duplicate engine/store/worker/harness; no R01 reopening; #14 remains excluded.
