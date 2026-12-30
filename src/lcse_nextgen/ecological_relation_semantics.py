@@ -2643,60 +2643,82 @@ def _environment_derivation_semantics(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
             "ECOLOGICAL_ENVIRONMENT_RELATION_ROOT_ASSIGNMENT_MISSING",
         )
-    durable_binding = getattr(artifact, "environment_derivation_binding", None)
-    identity_bindings = tuple(getattr(artifact, "participant_identity_bindings", ()))
-    element_bindings = tuple(constraint.relation_constraint_element_bindings)
-    # The semantic constraint carries the legacy V1 element references, while
-    # schema/8's root frame binds the V2 element body through the artifact's
-    # canonical digest. Do not call body() on the V1 reference-only record.
-    element_bindings_digest = getattr(
-        artifact, "relation_constraint_element_bindings_digest", ""
-    )
-    manifest = getattr(artifact, "obligation_witness_manifest", None)
-    expected_root_frame = {
-        "relation_ref": constraint.relation_ref,
-        "relation_constraint_basis_digest": constraint.relation_constraint_basis_digest,
-        "proof_target_assignment_digest": constraint.proof_target_assignment_digest,
-        "scope_basis_digest": scope_snapshot.relation_basis_digest,
-        "evidence_snapshot_digest": evidence_snapshot_digest,
-        "rule_snapshot_digest": dict(scope_snapshot.parameter_digests).get("rule_snapshot", ""),
-        "participant_refs_digest": digest(list(sorted(participants))),
-        "participant_identity_bindings_digest": digest([
-            item.body() for item in identity_bindings
-        ]),
-        "environment_derivation_binding_digest": getattr(durable_binding, "content_digest", ""),
-        "environment_source_ref": source_ref,
-        "environment_target_refs_digest": digest(list(targets)),
-        "environment_parameter_boundary_digest": boundary.boundary_digest,
-        "relation_constraint_element_refs_digest": digest(sorted(
-            item.constraint_ref for item in element_bindings
-        )),
-        "relation_constraint_element_bindings_digest": element_bindings_digest,
-    }
-    if manifest is not None:
-        expected_root_frame["obligation_witness_manifest_digest"] = manifest.content_digest
-    root_assignment_mismatches = [
-        field.upper()
-        for field, expected in expected_root_frame.items()
-        if root_assignment.get(field) != expected
-    ]
-    if (
-        getattr(artifact, "relation_ref", None) != constraint.relation_ref
-        or getattr(getattr(artifact, "relation_kind", None), "value",
-                   getattr(artifact, "relation_kind", None))
-            != "ENVIRONMENT_DERIVATION"
-        or tuple(getattr(artifact, "participant_refs", ())) != tuple(sorted(participants))
-        or getattr(artifact, "relation_constraint_basis_digest", None)
-            != constraint.relation_constraint_basis_digest
-        or getattr(artifact, "proof_target_assignment_digest", None)
-            != constraint.proof_target_assignment_digest
-        or getattr(artifact, "scope_basis_digest", None)
-            != scope_snapshot.relation_basis_digest
-        or getattr(artifact, "evidence_snapshot_digest", None) != evidence_snapshot_digest
-        or getattr(artifact, "rule_snapshot_digest", None)
-            != dict(scope_snapshot.parameter_digests).get("rule_snapshot", "")
-    ):
-        root_assignment_mismatches.append("ARTIFACT_RELATION_FRAME")
+    schema_version = getattr(artifact, "schema_version", "")
+    if schema_version in {
+        "lcse-ecological-relation-proof/7",
+        "lcse-ecological-relation-proof/8",
+    }:
+        durable_binding = getattr(artifact, "environment_derivation_binding", None)
+        identity_bindings = tuple(getattr(artifact, "participant_identity_bindings", ()))
+        element_bindings = tuple(constraint.relation_constraint_element_bindings)
+        # Schema/8 carries a canonical digest of the typed V2 element bodies;
+        # schema/7 binds its typed V1 element records directly.
+        element_bindings_digest = getattr(
+            artifact, "relation_constraint_element_bindings_digest", ""
+        )
+        manifest = getattr(artifact, "obligation_witness_manifest", None)
+        expected_root_frame = {
+            "relation_ref": constraint.relation_ref,
+            "relation_constraint_basis_digest": constraint.relation_constraint_basis_digest,
+            "proof_target_assignment_digest": constraint.proof_target_assignment_digest,
+            "scope_basis_digest": scope_snapshot.relation_basis_digest,
+            "evidence_snapshot_digest": evidence_snapshot_digest,
+            "rule_snapshot_digest": dict(scope_snapshot.parameter_digests).get("rule_snapshot", ""),
+            "participant_refs_digest": digest(list(sorted(participants))),
+            "participant_identity_bindings_digest": digest([
+                item.body() for item in identity_bindings
+            ]),
+            "environment_derivation_binding_digest": getattr(durable_binding, "content_digest", ""),
+            "environment_source_ref": source_ref,
+            "environment_target_refs_digest": digest(list(targets)),
+            "environment_parameter_boundary_digest": boundary.boundary_digest,
+            "relation_constraint_element_refs_digest": digest(sorted(
+                item.constraint_ref for item in element_bindings
+            )),
+            "relation_constraint_element_bindings_digest": element_bindings_digest,
+        }
+        if manifest is not None:
+            expected_root_frame["obligation_witness_manifest_digest"] = manifest.content_digest
+        root_assignment_mismatches = [
+            field.upper()
+            for field, expected in expected_root_frame.items()
+            if root_assignment.get(field) != expected
+        ]
+        if (
+            getattr(artifact, "relation_ref", None) != constraint.relation_ref
+            or getattr(getattr(artifact, "relation_kind", None), "value",
+                       getattr(artifact, "relation_kind", None))
+                != "ENVIRONMENT_DERIVATION"
+            or tuple(getattr(artifact, "participant_refs", ())) != tuple(sorted(participants))
+            or getattr(artifact, "relation_constraint_basis_digest", None)
+                != constraint.relation_constraint_basis_digest
+            or getattr(artifact, "proof_target_assignment_digest", None)
+                != constraint.proof_target_assignment_digest
+            or getattr(artifact, "scope_basis_digest", None)
+                != scope_snapshot.relation_basis_digest
+            or getattr(artifact, "evidence_snapshot_digest", None) != evidence_snapshot_digest
+            or getattr(artifact, "rule_snapshot_digest", None)
+                != dict(scope_snapshot.parameter_digests).get("rule_snapshot", "")
+        ):
+            root_assignment_mismatches.append("ARTIFACT_RELATION_FRAME")
+    else:
+        # Schema/5 is a legacy candidate envelope retained for compatibility
+        # and negative regression coverage. It is not eligible for public
+        # schema/7-or-later formalization; preserve its legacy root assertion
+        # checks without requiring fields that did not exist in that schema.
+        root_checks = (
+            ("RELATION_TYPE", root_assignment.get("relation_type") == "env_derivation"),
+            ("SOURCE_REF", root_assignment.get("original_structure_id") == source_ref),
+            ("TARGETS", _environment_derivation_root_targets_match(root_assignment, targets)),
+            ("PARAMETER_BOUNDARY", root_assignment.get("environment_parameter_boundary_digest") == boundary.boundary_digest),
+            ("ORIGINAL_P_S_COMPLETE", root_assignment.get("original_ps_complete") is True),
+            ("DERIVED_INDEPENDENT_ONTOLOGY", root_assignment.get("derived_independent_ontology") is True),
+            ("NEGATION_TRIGGER", root_assignment.get("negation_derived_trigger_original_ca") is True),
+            ("RELATION_VALID", root_assignment.get("relation_valid") is True),
+        )
+        root_assignment_mismatches = [
+            name for name, passed in root_checks if not passed
+        ]
     if getattr(root_output, "get", lambda *_: None)("effect") != (
         "ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN"
     ):
