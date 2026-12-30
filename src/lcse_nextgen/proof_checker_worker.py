@@ -1635,7 +1635,11 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
             # binds participant receipts as direct root edges (empty parent).
             # Other transitive copies are validated by the source-closure pass
             # but must not be replayed in this task's scope.
-            relation_root_bundle = bool(bundle.ecological_relation_artifacts)
+            relation_root_bundle = any(
+                getattr(artifact, "certificate_digest", "")
+                == bundle.certificate.certificate_digest
+                for artifact in bundle.ecological_relation_artifacts
+            )
             expected_parent_ref = "" if relation_root_bundle else bundle.proof.proof_ref
             source_attestations = tuple(
                 item for item in bundle.ecological_proof_reference_attestations
