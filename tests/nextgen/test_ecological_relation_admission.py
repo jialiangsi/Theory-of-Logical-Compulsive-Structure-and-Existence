@@ -181,7 +181,7 @@ def test_admission_verifies_signed_participant_identity_contract_and_receipt():
             return tenant
         def verify_integrity(self):
             return True
-        def get(self, *args):
+        def get(self, *args, **kwargs):
             return self.value
 
     identity_binding = EcologicalParticipantIdentityProofBinding(
