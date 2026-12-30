@@ -321,7 +321,7 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
     identity_records = {}
     identity_contracts = {}
     revocation_snapshots = {}
-    baseline_scope_snapshots = []
+    baseline_scope_snapshots = {}
     baseline_evidence_snapshots = {}
     for attestation in root_attestations:
         source_scope_snapshot = getattr(attestation, "source_scope_snapshot", None)
@@ -348,12 +348,15 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
             and source_scope_snapshot is not None
             and getattr(attestation, "source_evidence_snapshot", None) is not None
         ):
-            baseline_scope_snapshots.append((
+            baseline_key = (
                 attestation.binding.participant_ref,
                 attestation.binding.source_scope_digest,
-                identity_contract,
-                source_scope_snapshot,
-            ))
+                identity_contract.contract_ref,
+            )
+            previous_snapshot = baseline_scope_snapshots.get(baseline_key)
+            if previous_snapshot is not None and previous_snapshot != source_scope_snapshot:
+                raise AssertionError("R01 baseline scope snapshot binding conflict")
+            baseline_scope_snapshots[baseline_key] = source_scope_snapshot
             snapshot = attestation.source_evidence_snapshot
             baseline_evidence_snapshots[snapshot.snapshot_digest] = snapshot
 
@@ -475,15 +478,12 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
         return snapshot
 
     def _baseline_scope_snapshot_resolver(participant_ref, scope_digest, identity_contract):
-        matches = [
-            snapshot for participant, digest_value, contract, snapshot
-            in baseline_scope_snapshots
-            if participant == participant_ref and digest_value == scope_digest
-            and contract.contract_ref == identity_contract.contract_ref
-        ]
-        if len(matches) != 1:
-            raise ValueError("R01_TEST_BASELINE_SCOPE_SNAPSHOT_AMBIGUOUS")
-        return matches[0]
+        snapshot = baseline_scope_snapshots.get((
+            participant_ref, scope_digest, identity_contract.contract_ref,
+        ))
+        if snapshot is None:
+            raise ValueError("R01_TEST_BASELINE_SCOPE_SNAPSHOT_MISSING")
+        return snapshot
 
     def _baseline_evidence_snapshot_resolver(snapshot_digest, tenant_ref):
         snapshot = baseline_evidence_snapshots.get(snapshot_digest)
