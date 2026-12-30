@@ -465,6 +465,17 @@ def validate_nested_proof_source_edge(
         if child_binding.semantic_role:
             expected_assignment["semantic_role"] = child_binding.semantic_role
             expected_assignment["subject_ref"] = child_binding.subject_ref
+        # The source-reference node mirrors these optional typed provenance
+        # fields from EcologicalProofReferenceBinding.body(). Keep the closure
+        # check symmetric with that canonical assignment schema; otherwise a
+        # correctly bound schema/8 source edge is rejected as an extra-key
+        # mismatch even though its digest and proof subject are exact.
+        if child_binding.semantic_fact_digest:
+            expected_assignment["semantic_fact_digest"] = child_binding.semantic_fact_digest
+        if child_binding.source_root_output_digest:
+            expected_assignment["source_root_output_digest"] = child_binding.source_root_output_digest
+        if child_binding.source_evidence_refs:
+            expected_assignment["source_evidence_refs"] = list(child_binding.source_evidence_refs)
         if (
             node.node_kind != "FINITE_RULE"
             or node.output_structure.get("effect") != child_binding.expected_effect
