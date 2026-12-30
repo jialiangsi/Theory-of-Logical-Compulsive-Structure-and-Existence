@@ -260,7 +260,7 @@ def test_admission_verifies_signed_participant_identity_contract_and_receipt():
         raise AssertionError("tampered participant identity contract was accepted")
 
 
-def test_admission_gate_accepts_v4_artifact_shape_but_keeps_unformalized_relation_blocked(monkeypatch):
+def test_admission_gate_keeps_r02_blocked_until_formalized(monkeypatch):
     from dataclasses import replace
     from datetime import datetime, timedelta, timezone
     from types import SimpleNamespace
@@ -285,7 +285,7 @@ def test_admission_gate_accepts_v4_artifact_shape_but_keeps_unformalized_relatio
     now = datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)
     participants = ("object:a", "object:b")
     scope = make_scope()
-    relation_ref = "relation:environment-derivation:gate-v4"
+    relation_ref = "relation:environment-evolution:gate-v4"
     relation_binding = SemanticBinding(
         relation_ref, "RELATION", "v1", digest({"relation": relation_ref}),
     )
@@ -304,7 +304,7 @@ def test_admission_gate_accepts_v4_artifact_shape_but_keeps_unformalized_relatio
     basis_digest = scope.relation_basis_digest
     obligation_kinds = ("SOURCE_CORE_PRESERVED",)
     assignment_digest = ecological_relation_assignment_digest(
-        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
         "a" * 64, obligation_kinds, (),
     )
     identity_bindings = tuple(
@@ -322,9 +322,9 @@ def test_admission_gate_accepts_v4_artifact_shape_but_keeps_unformalized_relatio
         for index, participant in enumerate(participants)
     )
     root_output = {
-        "structure_ref": "structure:environment-derivation",
+        "structure_ref": "structure:environment-evolution",
         "assignment": {"relation_ref": relation_ref},
-        "effect": "ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
+        "effect": "ECOLOGICAL_RELATION:ENVIRONMENT_EVOLUTION:PROVEN",
     }
     root = ProofCertificateNodeV2(
         "proof-node:gate-v4-root", "rule:gate-v4-root", "1.0.0", "b" * 64,
@@ -338,7 +338,7 @@ def test_admission_gate_accepts_v4_artifact_shape_but_keeps_unformalized_relatio
         tenant_ref=scope.tenant_ref,
         scope_id=scope.scope_id,
         relation_ref=relation_ref,
-        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
         participant_refs=participants,
         relation_constraint_basis_digest="a" * 64,
         proof_target_assignment_digest=assignment_digest,
@@ -364,8 +364,8 @@ def test_admission_gate_accepts_v4_artifact_shape_but_keeps_unformalized_relatio
         scope_id=scope.scope_id,
         target_ref=scope.target_ref,
         semantic_version=scope.semantic_domain.semantic_version,
-        expected_structure_ref="structure:environment-derivation",
-        expected_effect="ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
+        expected_structure_ref="structure:environment-evolution",
+        expected_effect="ECOLOGICAL_RELATION:ENVIRONMENT_EVOLUTION:PROVEN",
         expected_assignment_digest="f" * 64,
         relation_constraint_assignment_digest=assignment_digest,
         ecological_relation_artifact_digest=artifact.content_digest,
@@ -378,7 +378,7 @@ def test_admission_gate_accepts_v4_artifact_shape_but_keeps_unformalized_relatio
     constraint = EcologicalRelationConstraint(
         constraint_ref="constraint:gate-v4",
         relation_ref=relation_ref,
-        relation_kind=EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
         participant_refs=participants,
         relation_constraint_basis_digest="a" * 64,
         proof_target_assignment_digest=assignment_digest,
