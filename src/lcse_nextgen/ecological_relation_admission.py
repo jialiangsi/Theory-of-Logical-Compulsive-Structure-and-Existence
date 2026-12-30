@@ -428,30 +428,39 @@ class EcologicalRelationAdmissionGate:
             certificate = self.certificate_store.get(artifact.certificate_digest)
             if not isinstance(certificate, ProofCertificateV2) or certificate.validate():
                 raise ValueError("ECOLOGICAL_ADMISSION_ROOT_CERTIFICATE_INVALID")
-            if evidence_snapshot_digest is None:
-                evidence_snapshot = self.evidence_store.snapshot()
-            else:
+            evidence_snapshot = self.evidence_store.snapshot()
+            if (
+                not getattr(evidence_snapshot, "snapshot_digest", "")
+                or getattr(evidence_snapshot, "tenant_ref", None) != tenant
+            ):
+                raise ValueError("ECOLOGICAL_ADMISSION_EVIDENCE_SNAPSHOT_INVALID")
+            if evidence_snapshot_digest is not None:
                 if (
                     not isinstance(evidence_snapshot_digest, str)
                     or len(evidence_snapshot_digest) != 64
                     or any(ch not in "0123456789abcdef" for ch in evidence_snapshot_digest)
                 ):
                     raise ValueError("ECOLOGICAL_ADMISSION_FROZEN_EVIDENCE_DIGEST_INVALID")
-                evidence_snapshot = SimpleNamespace(
-                    tenant_ref=tenant, snapshot_digest=evidence_snapshot_digest,
-                )
-            if rule_snapshot_digest is None:
-                rule_snapshot = self.rule_store.snapshot()
-            else:
+                if evidence_snapshot.snapshot_digest != evidence_snapshot_digest:
+                    raise ValueError("ECOLOGICAL_ADMISSION_FROZEN_EVIDENCE_DIGEST_MISMATCH")
+            # R01 schema/8 artifact validation needs the actual immutable rule
+            # records, not a digest-only placeholder: each typed R(S_n) element
+            # is checked against its published rule version and digest.
+            rule_snapshot = self.rule_store.snapshot()
+            if (
+                not getattr(rule_snapshot, "snapshot_digest", "")
+                or getattr(rule_snapshot, "tenant_ref", None) != tenant
+            ):
+                raise ValueError("ECOLOGICAL_ADMISSION_RULE_SNAPSHOT_INVALID")
+            if rule_snapshot_digest is not None:
                 if (
                     not isinstance(rule_snapshot_digest, str)
                     or len(rule_snapshot_digest) != 64
                     or any(ch not in "0123456789abcdef" for ch in rule_snapshot_digest)
                 ):
                     raise ValueError("ECOLOGICAL_ADMISSION_FROZEN_RULE_DIGEST_INVALID")
-                rule_snapshot = SimpleNamespace(
-                    tenant_ref=tenant, snapshot_digest=rule_snapshot_digest,
-                )
+                if rule_snapshot.snapshot_digest != rule_snapshot_digest:
+                    raise ValueError("ECOLOGICAL_ADMISSION_FROZEN_RULE_DIGEST_MISMATCH")
             artifact_issues = artifact.validate_against(
                 constraint=constraint, scope_snapshot=scope_snapshot,
                 evidence_snapshot=evidence_snapshot, rule_snapshot=rule_snapshot,
