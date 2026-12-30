@@ -1672,6 +1672,29 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                     assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
                     input_bundle_digest=bundle.bundle_digest,
                 )
+            # Standalone P_ID-denial source tasks do not carry a parent
+            # ecological relation artifact, so the artifact-closure pass may
+            # not have populated the verified identity-service cache. Verify
+            # the matching receipt edge here as well; for relation-root tasks
+            # this is an idempotent recheck of the already authenticated edge.
+            for source_attestation in source_attestations:
+                source_status = profile._verify_p_id_attestation(
+                    bundle, source_attestation, profile.now(),
+                )
+                if source_status is not True:
+                    return CheckerDecision(
+                        checker_ref=profile.checker_ref,
+                        checker_version=profile.checker_version,
+                        status=(
+                            ProofRevalidationStatus.FAIL if source_status is False
+                            else ProofRevalidationStatus.INCONCLUSIVE
+                        ),
+                        certificate_digest=bundle.certificate.certificate_digest,
+                        dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
+                        evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
+                        assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
+                        input_bundle_digest=bundle.bundle_digest,
+                    )
             source_identity_service = profile._verified_p_id_identity_services.get(source_proof_ref)
             if source_identity_service is None:
                 return CheckerDecision(
