@@ -594,26 +594,40 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
         identity_contract_verifier=state["source_resolver"].contract_verifier,
         proof_reference_trust_profile=state["profile"],
     )
-    coordinator = EcologicalRelationAdmissionCoordinator(
-        replay_service, gate, proof_replay_bundle_store=bundle_store,
-    )
-
-    # The production registry is promoted only after this finite acceptance
-    # test passes. Here, temporarily exercise the final admission branch against
-    # the already independently PROVEN exact schema/8 root.
+    # Preflight must run against the declared-but-not-yet-public relation.
+    # Only after the real replay service completes do we exercise the final
+    # admission branch as if the finite R01 formalization gate had promoted it.
     original_availability = admission_module.ecological_relation_availability
-    original_semantic_availability = semantics_module.ecological_relation_availability
 
     def _candidate_formalized(kind):
         if kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION:
             return EcologicalRelationAvailability.FORMALIZED
         return original_availability(kind)
 
-    monkeypatch.setattr(
-        admission_module, "ecological_relation_availability", _candidate_formalized,
-    )
-    monkeypatch.setattr(
-        semantics_module, "ecological_relation_availability", _candidate_formalized,
+    class _StagedAdmissionGate:
+        def __init__(self, inner):
+            self.inner = inner
+
+        def preflight(self, *args, **kwargs):
+            return self.inner.preflight(*args, **kwargs)
+
+        def evaluate(self, *args, **kwargs):
+            monkeypatch.setattr(
+                admission_module, "ecological_relation_availability",
+                _candidate_formalized,
+            )
+            monkeypatch.setattr(
+                semantics_module, "ecological_relation_availability",
+                _candidate_formalized,
+            )
+            return self.inner.evaluate(*args, **kwargs)
+
+        def __getattr__(self, name):
+            return getattr(self.inner, name)
+
+    coordinator = EcologicalRelationAdmissionCoordinator(
+        replay_service, _StagedAdmissionGate(gate),
+        proof_replay_bundle_store=bundle_store,
     )
 
     decision = coordinator.evaluate(
