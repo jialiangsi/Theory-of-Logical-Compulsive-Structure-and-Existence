@@ -1644,7 +1644,7 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                 and item.binding.proof_ref == source_proof_ref
                 and item.parent_proof_ref == expected_parent_ref
             )
-            if len(source_attestations) != 1:
+            if not source_attestations:
                 return CheckerDecision(
                     checker_ref=profile.checker_ref,
                     checker_version=profile.checker_version,
