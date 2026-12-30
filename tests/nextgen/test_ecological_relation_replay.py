@@ -984,3 +984,77 @@ def test_independent_worker_recursively_verifies_nested_proof_source_attestation
     )
     assert profile.verify_ecological_artifacts(rejected_bundle) is False
 
+
+
+def test_schema9_generic_witness_manifest_v2_binds_frame_and_exact_relation_coverage():
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalRelationObligationWitnessEntryV1,
+        EcologicalRelationObligationWitnessManifestV2,
+    )
+
+    entries = tuple(sorted((
+        EcologicalRelationObligationWitnessEntryV1(
+            obligation_kind="R02_SOURCE_CORE_BREAKAGE",
+            subject_ref="structure:A",
+            facts=(("transition_digest", "a" * 64),),
+        ),
+        EcologicalRelationObligationWitnessEntryV1(
+            obligation_kind="R02_SUCCESSOR_NON_INHERITANCE",
+            subject_ref="structure:B",
+            facts=(("identity_projection_digest", "b" * 64),),
+        ),
+    ), key=lambda item: (item.obligation_kind, item.subject_ref)))
+    manifest = EcologicalRelationObligationWitnessManifestV2(
+        relation_ref="relation:evolution:A:B",
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        scope_basis_digest="1" * 64,
+        evidence_snapshot_digest="2" * 64,
+        rule_snapshot_digest="3" * 64,
+        relation_constraint_basis_digest="4" * 64,
+        parameter_boundary_digest="5" * 64,
+        proof_target_assignment_digest="6" * 64,
+        semantic_binding_digest="7" * 64,
+        participant_refs=("structure:A", "structure:B"),
+        element_refs=("rsn:environment-transition",),
+        entries=entries,
+    )
+    assert manifest.validate() == ()
+    expected = (
+        ("R02_SOURCE_CORE_BREAKAGE", "structure:A"),
+        ("R02_SUCCESSOR_NON_INHERITANCE", "structure:B"),
+    )
+    assert manifest.validate_coverage(expected) == ()
+    assert manifest.validate_coverage(expected[:-1]) == (
+        "ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_COVERAGE_MISMATCH",
+    )
+    restored = EcologicalRelationObligationWitnessManifestV2.from_body(manifest.body())
+    assert restored.body() == manifest.body()
+    assert restored.content_digest == manifest.content_digest
+
+
+def test_schema9_generic_witness_manifest_v2_rejects_duplicate_or_unsorted_coverage():
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalRelationObligationWitnessEntryV1,
+        EcologicalRelationObligationWitnessManifestV2,
+    )
+
+    entry = EcologicalRelationObligationWitnessEntryV1(
+        obligation_kind="R02_SOURCE_CORE_BREAKAGE",
+        subject_ref="structure:A",
+        facts=(("transition_digest", "a" * 64),),
+    )
+    manifest = EcologicalRelationObligationWitnessManifestV2(
+        relation_ref="relation:evolution:A:B",
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        scope_basis_digest="1" * 64,
+        evidence_snapshot_digest="2" * 64,
+        rule_snapshot_digest="3" * 64,
+        relation_constraint_basis_digest="4" * 64,
+        parameter_boundary_digest="5" * 64,
+        proof_target_assignment_digest="6" * 64,
+        semantic_binding_digest="7" * 64,
+        participant_refs=("structure:A", "structure:B"),
+        element_refs=("rsn:environment-transition",),
+        entries=(entry, entry),
+    )
+    assert "ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_ENTRIES_INVALID" in manifest.validate()

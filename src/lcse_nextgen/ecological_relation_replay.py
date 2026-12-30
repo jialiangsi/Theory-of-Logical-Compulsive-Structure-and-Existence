@@ -1648,6 +1648,155 @@ class EcologicalRelationObligationWitnessManifestV1:
         return manifest
 
 
+
+@dataclass(frozen=True)
+class EcologicalRelationObligationWitnessManifestV2:
+    """Generic, relation-discriminated witness manifest for schema/9 artifacts.
+
+    Coverage is supplied by the active relation contract; this shared type
+    deliberately contains no R01- or R02-specific obligation policy.
+    """
+
+    relation_ref: str
+    relation_kind: EcologicalRelationKind
+    scope_basis_digest: str
+    evidence_snapshot_digest: str
+    rule_snapshot_digest: str
+    relation_constraint_basis_digest: str
+    parameter_boundary_digest: str
+    proof_target_assignment_digest: str
+    semantic_binding_digest: str
+    participant_refs: tuple[str, ...]
+    element_refs: tuple[str, ...]
+    entries: tuple[EcologicalRelationObligationWitnessEntryV1, ...]
+    schema_version: str = "lcse-ecological-relation-obligation-witness-manifest/2"
+
+    def body(self) -> dict[str, Any]:
+        return {
+            "schema_version": self.schema_version,
+            "relation_ref": self.relation_ref,
+            "relation_kind": self.relation_kind.value,
+            "scope_basis_digest": self.scope_basis_digest,
+            "evidence_snapshot_digest": self.evidence_snapshot_digest,
+            "rule_snapshot_digest": self.rule_snapshot_digest,
+            "relation_constraint_basis_digest": self.relation_constraint_basis_digest,
+            "parameter_boundary_digest": self.parameter_boundary_digest,
+            "proof_target_assignment_digest": self.proof_target_assignment_digest,
+            "semantic_binding_digest": self.semantic_binding_digest,
+            "participant_refs": list(self.participant_refs),
+            "element_refs": list(self.element_refs),
+            "entries": [item.body() for item in self.entries],
+        }
+
+    @property
+    def content_digest(self) -> str:
+        return digest(self.body())
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if self.schema_version != "lcse-ecological-relation-obligation-witness-manifest/2":
+            issues.append("ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_SCHEMA_UNSUPPORTED")
+        if not _ref(self.relation_ref) or not self.relation_ref.startswith("relation:"):
+            issues.append("ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_RELATION_INVALID")
+        if not isinstance(self.relation_kind, EcologicalRelationKind):
+            issues.append("ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_KIND_INVALID")
+        for name, value in (
+            ("SCOPE", self.scope_basis_digest),
+            ("EVIDENCE", self.evidence_snapshot_digest),
+            ("RULE", self.rule_snapshot_digest),
+            ("RELATION_BASIS", self.relation_constraint_basis_digest),
+            ("PARAMETER_BOUNDARY", self.parameter_boundary_digest),
+            ("ASSIGNMENT", self.proof_target_assignment_digest),
+            ("SEMANTIC_BINDING", self.semantic_binding_digest),
+        ):
+            if not _sha(value):
+                issues.append("ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_" + name + "_DIGEST_INVALID")
+        if (
+            not isinstance(self.participant_refs, tuple)
+            or len(self.participant_refs) < 2
+            or self.participant_refs != tuple(sorted(set(self.participant_refs)))
+            or any(not _ref(item) for item in self.participant_refs)
+        ):
+            issues.append("ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_PARTICIPANTS_INVALID")
+        if (
+            not isinstance(self.element_refs, tuple)
+            or self.element_refs != tuple(sorted(set(self.element_refs)))
+            or any(not _ref(item) for item in self.element_refs)
+        ):
+            issues.append("ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_ELEMENTS_INVALID")
+        if (
+            not isinstance(self.entries, tuple)
+            or not self.entries
+            or any(
+                not isinstance(item, EcologicalRelationObligationWitnessEntryV1)
+                or item.validate()
+                for item in self.entries
+            )
+            or self.entries != tuple(sorted(
+                self.entries, key=lambda item: (item.obligation_kind, item.subject_ref),
+            ))
+            or len({
+                (item.obligation_kind, item.subject_ref)
+                for item in self.entries
+                if isinstance(item, EcologicalRelationObligationWitnessEntryV1)
+            }) != len(self.entries)
+        ):
+            issues.append("ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_ENTRIES_INVALID")
+        return tuple(sorted(set(issues)))
+
+    def validate_coverage(
+        self, expected_pairs: tuple[tuple[str, str], ...],
+    ) -> tuple[str, ...]:
+        if (
+            not isinstance(expected_pairs, tuple)
+            or not expected_pairs
+            or any(
+                not isinstance(item, tuple) or len(item) != 2
+                or not _ref(item[0]) or not _ref(item[1])
+                for item in expected_pairs
+            )
+            or expected_pairs != tuple(sorted(set(expected_pairs)))
+        ):
+            return ("ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_EXPECTED_COVERAGE_INVALID",)
+        actual_pairs = tuple(
+            (item.obligation_kind, item.subject_ref)
+            for item in self.entries
+            if isinstance(item, EcologicalRelationObligationWitnessEntryV1)
+        )
+        return () if actual_pairs == expected_pairs else (
+            "ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_COVERAGE_MISMATCH",
+        )
+
+    @classmethod
+    def from_body(cls, value: Mapping[str, Any]):
+        if not isinstance(value, Mapping):
+            raise ValueError("ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_BODY_INVALID")
+        manifest = cls(
+            relation_ref=value.get("relation_ref", ""),
+            relation_kind=EcologicalRelationKind(value.get("relation_kind")),
+            scope_basis_digest=value.get("scope_basis_digest", ""),
+            evidence_snapshot_digest=value.get("evidence_snapshot_digest", ""),
+            rule_snapshot_digest=value.get("rule_snapshot_digest", ""),
+            relation_constraint_basis_digest=value.get("relation_constraint_basis_digest", ""),
+            parameter_boundary_digest=value.get("parameter_boundary_digest", ""),
+            proof_target_assignment_digest=value.get("proof_target_assignment_digest", ""),
+            semantic_binding_digest=value.get("semantic_binding_digest", ""),
+            participant_refs=tuple(value.get("participant_refs", ())),
+            element_refs=tuple(value.get("element_refs", ())),
+            entries=tuple(sorted(
+                (EcologicalRelationObligationWitnessEntryV1.from_body(item)
+                 for item in value.get("entries", ())),
+                key=lambda item: (item.obligation_kind, item.subject_ref),
+            )),
+            schema_version=value.get(
+                "schema_version", "lcse-ecological-relation-obligation-witness-manifest/2",
+            ),
+        )
+        if manifest.validate():
+            raise ValueError("ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_INVALID")
+        return manifest
+
+
 @dataclass(frozen=True)
 class EcologicalRelationProofArtifact:
     tenant_ref: str
