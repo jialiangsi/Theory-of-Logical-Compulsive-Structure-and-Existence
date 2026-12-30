@@ -406,12 +406,15 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
 
     identity_contract_store = _IdentityContractStore()
 
+    underlying_evidence_store = base_builder.evidence_store
+    underlying_rule_store = base_builder.rule_store
+
     class _EvidenceStore:
         def snapshot(self):
             return state["bundle_evidence_snapshot"]
 
         def snapshot_for_claims(self, *args, **kwargs):
-            return base_builder.evidence_store.snapshot_for_claims(*args, **kwargs)
+            return underlying_evidence_store.snapshot_for_claims(*args, **kwargs)
 
         def tenant_context(self):
             return tenant["value"]
@@ -426,10 +429,10 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
 
     class _RuleStore:
         def snapshot(self):
-            return base_builder.rule_store.snapshot()
+            return underlying_rule_store.snapshot()
 
         def get_rule_with_receipt(self, *args, **kwargs):
-            return base_builder.rule_store.get_rule_with_receipt(*args, **kwargs)
+            return underlying_rule_store.get_rule_with_receipt(*args, **kwargs)
 
         def tenant_context(self):
             return tenant["value"]
