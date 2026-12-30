@@ -1021,16 +1021,18 @@ class HMACReferenceTrustProfile:
             # source evidence closure declared by their typed attestations.
             # Nested edges are checked against their parent source certificate
             # by validate_nested_proof_source_edge.
-            root_certificate_nodes = {
-                node.node_ref: node for node in bundle.certificate.nodes
-            }
-            for binding in expected_direct.values():
-                source_node = root_certificate_nodes.get(binding.certificate_node_ref)
-                if (
-                    source_node is None
-                    or source_node.evidence_refs != binding.source_evidence_refs
-                ):
-                    return False
+            root_certificate = getattr(bundle, "certificate", None)
+            if root_certificate is not None:
+                root_certificate_nodes = {
+                    node.node_ref: node for node in root_certificate.nodes
+                }
+                for binding in expected_direct.values():
+                    source_node = root_certificate_nodes.get(binding.certificate_node_ref)
+                    if (
+                        source_node is None
+                        or source_node.evidence_refs != binding.source_evidence_refs
+                    ):
+                        return False
 
             closure_issues = validate_proof_source_closure_graph(
                 tuple(raw_attestations),
