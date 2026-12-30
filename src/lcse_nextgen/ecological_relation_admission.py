@@ -105,6 +105,32 @@ class EcologicalRelationAdmissionGate:
         self.max_dependency_count = max_dependency_count
 
     @staticmethod
+    def _revalidated_certificate_matches_historical_proof(
+        historical_proof: LocalProofRecord,
+        revalidated_proof: LocalProofRecord,
+        certificate: Any,
+    ) -> bool:
+        """Bind a new-scope proof record to the unchanged historical certificate.
+
+        V6 revalidation certifies that the historical certificate remains valid
+        in the new scope; it does not rewrite the immutable certificate's
+        original proof_ref or scope_digest. The signed PASS receipt binds that
+        historical certificate to the new scope.
+        """
+        return (
+            isinstance(historical_proof, LocalProofRecord)
+            and isinstance(revalidated_proof, LocalProofRecord)
+            and isinstance(certificate, ProofCertificateV2)
+            and not certificate.validate()
+            and revalidated_proof.proof_ref.startswith("proof:revalidated:")
+            and revalidated_proof.proof_ref != historical_proof.proof_ref
+            and revalidated_proof.certificate_digest == historical_proof.certificate_digest
+            and certificate.certificate_digest == historical_proof.certificate_digest
+            and certificate.proof_ref == historical_proof.proof_ref
+            and certificate.scope_digest == historical_proof.scope.scope_digest
+        )
+
+    @staticmethod
     def _tenant(store: Any) -> str:
         resolver = getattr(store, "tenant_context", None)
         if not callable(resolver):
@@ -679,11 +705,8 @@ class EcologicalRelationAdmissionGate:
                 if stored is None or getattr(stored, "proof", None) != new_proof:
                     raise ValueError("ECOLOGICAL_ADMISSION_NEW_PROOF_READBACK_MISMATCH")
                 new_certificate = self.certificate_store.get(new_proof.certificate_digest)
-                if (
-                    not isinstance(new_certificate, ProofCertificateV2)
-                    or new_certificate.validate()
-                    or new_certificate.proof_ref != new_proof.proof_ref
-                    or new_certificate.scope_digest != new_proof.scope.scope_digest
+                if not self._revalidated_certificate_matches_historical_proof(
+                    old_proof, new_proof, new_certificate,
                 ):
                     raise ValueError("ECOLOGICAL_ADMISSION_NEW_CERTIFICATE_INVALID")
             return EcologicalRelationAdmissionDecision(
