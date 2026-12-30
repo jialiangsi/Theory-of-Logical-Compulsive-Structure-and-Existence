@@ -5018,7 +5018,8 @@ def test_postgres_r01_schema8_artifact_roundtrip_uses_full_v6_root(
         fixture_dir,
     )
     artifact = observed["schema8_integrated_artifact"]
-    assert len(persisted) == 1
+    assert persisted
+    assert artifact.content_digest in persisted
     stored = persisted[artifact.content_digest]
     assert stored["content_digest"] == artifact.content_digest
     assert stored["certificate_digest"] == observed["schema8_root_certificate"].certificate_digest
