@@ -2609,9 +2609,11 @@ def _environment_derivation_semantics(
             extensions=tuple((key, value) for key, value in sorted(extensions.items())),
         )
 
-    # The relation-root certificate must state the RuleProtocol REL-01
-    # conclusion schema, and every boolean is recomputed above rather than
-    # accepted as a model-authored assertion.
+    # The canonical V3 root is a transport node over the twelve typed
+    # obligation nodes. Its assignment intentionally contains only the frozen
+    # relation frame; it does not repeat legacy prose/boolean claims such as
+    # "original_ps_complete" or "relation_valid". Those predicates are
+    # independently recomputed above from P_id, R(S_n), scope and witnesses.
     if relation_certificate is None or not callable(getattr(relation_certificate, "validate", None)):
         return result(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
@@ -2641,25 +2643,52 @@ def _environment_derivation_semantics(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
             "ECOLOGICAL_ENVIRONMENT_RELATION_ROOT_ASSIGNMENT_MISSING",
         )
-    root_assignment_mismatches = []
-    root_checks = (
-        ("RELATION_TYPE", root_assignment.get("relation_type") == "env_derivation"),
-        ("SOURCE_REF", root_assignment.get("original_structure_id") == source_ref),
-        ("TARGETS", _environment_derivation_root_targets_match(root_assignment, targets)),
-        ("PARAMETER_BOUNDARY", root_assignment.get("environment_parameter_boundary_digest") == boundary.boundary_digest),
-        ("ORIGINAL_P_S_COMPLETE", root_assignment.get("original_ps_complete") is True),
-        ("DERIVED_INDEPENDENT_ONTOLOGY", root_assignment.get("derived_independent_ontology") is True),
-        ("NEGATION_TRIGGER", root_assignment.get("negation_derived_trigger_original_ca") is True),
-        ("RELATION_VALID", root_assignment.get("relation_valid") is True),
-        (
-            "ROOT_EFFECT",
-            getattr(root_nodes[0], "output_structure", {}).get("effect")
-                == "ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN",
-        ),
-    )
-    root_assignment_mismatches.extend(name for name, passed in root_checks if not passed)
+    durable_binding = getattr(artifact, "environment_derivation_binding", None)
+    identity_bindings = tuple(getattr(relation_certificate, "participant_identity_bindings", ()))
+    element_bindings = tuple(constraint.relation_constraint_element_bindings)
+    manifest = getattr(artifact, "obligation_witness_manifest", None)
+    expected_root_frame = {
+        "relation_ref": constraint.relation_ref,
+        "relation_constraint_basis_digest": constraint.relation_constraint_basis_digest,
+        "proof_target_assignment_digest": constraint.proof_target_assignment_digest,
+        "scope_basis_digest": scope_snapshot.relation_basis_digest,
+        "evidence_snapshot_digest": evidence_snapshot_digest,
+        "rule_snapshot_digest": dict(scope_snapshot.parameter_digests).get("rule_snapshot", ""),
+        "participant_refs_digest": digest(list(sorted(participants))),
+        "participant_identity_bindings_digest": digest([
+            item.body() for item in identity_bindings
+        ]),
+        "environment_derivation_binding_digest": getattr(durable_binding, "content_digest", ""),
+        "environment_source_ref": source_ref,
+        "environment_target_refs_digest": digest(list(targets)),
+        "environment_parameter_boundary_digest": boundary.boundary_digest,
+        "relation_constraint_element_refs_digest": digest(sorted(
+            item.constraint_ref for item in element_bindings
+        )),
+        "relation_constraint_element_bindings_digest": digest([
+            item.body() for item in element_bindings
+        ]),
+    }
+    if manifest is not None:
+        expected_root_frame["obligation_witness_manifest_digest"] = manifest.content_digest
+    root_assignment_mismatches = [
+        field.upper()
+        for field, expected in expected_root_frame.items()
+        if root_assignment.get(field) != expected
+    ]
+    if (
+        getattr(relation_certificate, "relation_ref", None) != constraint.relation_ref
+        or getattr(getattr(relation_certificate, "relation_kind", None), "value",
+                   getattr(relation_certificate, "relation_kind", None))
+            != "LOGICAL_ENVIRONMENT_DERIVATION"
+    ):
+        root_assignment_mismatches.append("CERTIFICATE_RELATION_IDENTITY")
+    if getattr(root_output, "get", lambda *_: None)("effect") != (
+        "ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN"
+    ):
+        root_assignment_mismatches.append("ROOT_EFFECT")
     if root_assignment_mismatches:
-        extensions["root_assignment_mismatches"] = tuple(root_assignment_mismatches)
+        extensions["root_assignment_mismatches"] = tuple(sorted(set(root_assignment_mismatches)))
         return result(
             EcologicalRelationSemanticStatus.REJECTED,
             "ECOLOGICAL_ENVIRONMENT_RELATION_ROOT_CONCLUSION_MISMATCH",
