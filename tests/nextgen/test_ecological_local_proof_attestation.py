@@ -4068,6 +4068,29 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
 
     first_receipt = participant_records[participants[0]].receipt
     first_contract = participant_contracts[participants[0]]
+    # Pin every authority tuple used by direct participant receipts and by
+    # nested baseline-source attestations. A single first-participant entry
+    # is insufficient when a relation combines independently issued contracts.
+    identity_authority_material = [
+        (participant_contracts[ref], participant_records[ref].receipt)
+        for ref in participants
+    ]
+    identity_authority_material.append((baseline_contract, baseline_record.receipt))
+    identity_authority_entries = {}
+    for contract, receipt in identity_authority_material:
+        authority_key = (
+            contract.issuer_ref, contract.verifier_id,
+            receipt.issuer_ref, receipt.verifier_id, receipt.checker_ref,
+        )
+        identity_authority_entries[authority_key] = {
+            "contract_issuer_ref": contract.issuer_ref,
+            "contract_verifier_id": contract.verifier_id,
+            "contract_key_b64": public_key_b64(_contract_verifier.verification_key),
+            "receipt_issuer_ref": receipt.issuer_ref,
+            "receipt_verifier_id": receipt.verifier_id,
+            "receipt_checker_ref": receipt.checker_ref,
+            "receipt_key_b64": public_key_b64(receipt_verifier.verification_key),
+        }
     from lcse_nextgen.proof_certificate_v2 import (
         P_ID_COUNTERFACTUAL_DENIAL_RULE_REF,
         P_ID_COUNTERFACTUAL_DENIAL_RULE_VERSION,
@@ -4165,15 +4188,10 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                 ],
             },
         ],
-        "ps_identity_authorities": [{
-            "contract_issuer_ref": first_contract.issuer_ref,
-            "contract_verifier_id": first_contract.verifier_id,
-            "contract_key_b64": public_key_b64(_contract_verifier.verification_key),
-            "receipt_issuer_ref": first_receipt.issuer_ref,
-            "receipt_verifier_id": first_receipt.verifier_id,
-            "receipt_checker_ref": first_receipt.checker_ref,
-            "receipt_key_b64": public_key_b64(receipt_verifier.verification_key),
-        }],
+        "ps_identity_authorities": [
+            identity_authority_entries[key]
+            for key in sorted(identity_authority_entries)
+        ],
         "ps_identity_revocation_authorities": [{
             "issuer_ref": revocation_issuer,
             "verifier_id": revocation_verifier_id,
