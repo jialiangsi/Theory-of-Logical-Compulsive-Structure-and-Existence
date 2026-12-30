@@ -1934,6 +1934,7 @@ class EcologicalRelationProofArtifact:
                 "lcse-ecological-relation-proof/6",
                 "lcse-ecological-relation-proof/7",
                 "lcse-ecological-relation-proof/8",
+                "lcse-ecological-relation-proof/9",
             } else {}),
             **({
                 "environment_derivation_binding": self.environment_derivation_binding.body(),
