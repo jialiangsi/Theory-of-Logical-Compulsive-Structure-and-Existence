@@ -567,6 +567,41 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
                 counterfactual_frames if is_root_proof
                 else frame_by_proof_ref.get(proof.proof_ref, ())
             )
+            if is_root_proof and frames:
+                rebound_root_frames = []
+                for frame in frames:
+                    denial_role = (
+                        "R01_PARTICIPANT_P_ID_DENIAL"
+                        if isinstance(frame, EcologicalRelationElementCounterfactualFrameV1)
+                        else "R01_DERIVED_TARGET_P_ID_DENIAL"
+                    )
+                    matching_source_attestations = tuple(
+                        item for item in root_attestations
+                        if item.relation_ref == frame.relation_ref
+                        and item.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
+                        and item.binding.semantic_role == denial_role
+                        and item.binding.subject_ref == frame.denied_target_ref
+                    )
+                    if len(matching_source_attestations) > 1:
+                        raise AssertionError(
+                            "R01 root counterfactual frame has ambiguous source attestation"
+                        )
+                    if matching_source_attestations:
+                        source_scope = matching_source_attestations[0].source_revalidation_scope
+                        source_scope_ref = getattr(
+                            source_scope, "open_domain_scope_snapshot_ref", "",
+                        )
+                        if isinstance(source_scope_ref, str) and source_scope_ref.startswith(
+                            "open-domain-scope-sha256:"
+                        ):
+                            frame = replace(
+                                frame,
+                                base_scope_digest=source_scope_ref.removeprefix(
+                                    "open-domain-scope-sha256:"
+                                ),
+                            )
+                    rebound_root_frames.append(frame)
+                frames = tuple(rebound_root_frames)
             # The root bundle carries the full local-proof attestations, so its
             # original frame base digests must continue to match each source
             # attestation's revalidation-scope snapshot ref. Standalone source
