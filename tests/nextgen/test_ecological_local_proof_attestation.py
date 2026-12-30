@@ -4252,8 +4252,8 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         )
         if decision.status is not ProofRevalidationStatus.PASS:
             from lcse_nextgen.proof_checker_worker import evaluate_bundle
-            diagnostic_decision = evaluate_bundle(source_bundle, profile)
-            diagnostic_reason = getattr(profile, "last_v6_failure_reason", "")
+            diagnostic_decision = evaluate_bundle(source_bundle, pinned_profile)
+            diagnostic_reason = getattr(pinned_profile, "last_v6_failure_reason", "")
         else:
             diagnostic_decision = None
             diagnostic_reason = ""
