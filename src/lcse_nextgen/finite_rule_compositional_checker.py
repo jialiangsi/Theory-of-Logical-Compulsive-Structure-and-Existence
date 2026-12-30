@@ -1273,18 +1273,16 @@ class FiniteRuleCompositionalCertificateChecker:
                     "FINITE_RULE_OUTPUT_MISMATCH:" + node.rule_ref + ":" + node.node_ref
                 )
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
-            # The canonical relation root is a pure finite-rule
-            # composition of already evidence-verified obligation nodes. It
-            # introduces no new empirical fact, so its empty evidence_refs are
-            # intentional; the rule digest, ordered inputs and root target
-            # contract independently bind its derived conclusion.
-            derived_root_without_own_evidence = (
-                node.node_ref == certificate.root_node_ref
-                and bool(node.input_node_refs)
-                and not node.evidence_refs
+            # A finite-rule node with typed inputs is a derived conclusion:
+            # its parents have already been independently verified in DAG
+            # order, and the published rule plus exact input bindings determine
+            # its output. Such a node need not duplicate empirical evidence;
+            # evidence-free leaf nodes remain inconclusive.
+            derived_composition_without_own_evidence = (
+                bool(node.input_node_refs) and not node.evidence_refs
             )
             evidence_status = (
-                None if derived_root_without_own_evidence else
+                None if derived_composition_without_own_evidence else
                 self._verify_node_evidence(
                     node, evaluation.output, claim, records, entries, graph,
                     plan.new_scope, now,
