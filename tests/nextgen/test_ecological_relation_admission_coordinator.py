@@ -134,6 +134,10 @@ def _coordinator(*, include_local=True):
         scope_id=new_scope.scope_id,
         relation_ref="relation:eco-replay",
         required_proof_refs=("proof:local-obligation",),
+        participant_identity_bindings=(
+            SimpleNamespace(proof_ref="proof:p-id:A"),
+            SimpleNamespace(proof_ref="proof:p-id:B"),
+        ),
         proof_reference_bindings=(
             SimpleNamespace(
                 source_kind="LOCAL_PROOF_CERTIFICATE",
