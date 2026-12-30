@@ -720,7 +720,8 @@ class EcologicalRelationAdmissionGate:
         except Exception as exc:
             frames = traceback.extract_tb(exc.__traceback__)[-8:]
             frame_detail = ">".join(
-                item.name + ":" + str(item.lineno) for item in frames
+                item.filename.rsplit("/", 1)[-1] + ":" + item.name
+                + ":" + str(item.lineno) for item in frames
             )
             self.last_failure_detail = (
                 type(exc).__name__ + ":" + str(exc)[:160] + ":" + frame_detail
