@@ -738,8 +738,15 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
         identity_receipt_verifier=state["receipt_verifier"],
         identity_contract_store=identity_contract_store,
         identity_contract_verifier=state["source_resolver"].contract_verifier,
-        proof_reference_trust_profile=state["profile"],
+        proof_reference_trust_profile=state["pinned_profile"],
     )
+    # The coordinator's V6 worker and AdmissionGate must share the exact same
+    # complete schema/8 trust profile; a legacy partial profile is not an
+    # acceptable substitute for the independently pinned worker authority.
+    assert gate.proof_reference_trust_profile is state["pinned_profile"]
+    assert gate.proof_reference_trust_profile.verify_ecological_artifacts(
+        root_bundle,
+    ) is True
     # Preflight must run against the declared-but-not-yet-public relation.
     # Only after the real replay service completes do we exercise the final
     # admission branch as if the finite R01 formalization gate had promoted it.
