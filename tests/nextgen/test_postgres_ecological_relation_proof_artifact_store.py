@@ -423,7 +423,7 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
             return state["bundle_evidence_snapshot"].validate() == ()
 
         def __getattr__(self, name):
-            return getattr(base_builder.evidence_store, name)
+            return getattr(underlying_evidence_store, name)
 
     evidence_store = _EvidenceStore()
 
