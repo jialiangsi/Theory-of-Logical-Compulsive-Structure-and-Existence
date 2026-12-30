@@ -6890,6 +6890,60 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             ecological_counterfactual_frames=schema8_root_counterfactual_frames,
         )
         assert schema8_root_bundle.validate() == ()
+        assert integrated_schema8_artifact.certificate_digest == (
+            schema8_root_certificate.certificate_digest
+        )
+        schema8_root_constraints = tuple(
+            item for item in schema8_root_bundle.new_scope_snapshot.relation_constraints
+            if isinstance(item, EcologicalRelationConstraint)
+            and item.relation_ref == integrated_schema8_artifact.relation_ref
+        )
+        assert len(schema8_root_constraints) == 1
+        schema8_relation_attestations = tuple(
+            item for item in schema8_root_bundle.ecological_proof_reference_attestations
+            if item.relation_ref == integrated_schema8_artifact.relation_ref
+        )
+        schema8_participant_identity_evidence = {
+            item.binding.participant_ref: (
+                item.identity_contract, item.identity_record,
+            )
+            for item in schema8_relation_attestations
+            if item.binding.source_kind == "P_ID_RECEIPT"
+            and not item.parent_proof_ref
+        }
+        schema8_verified_local_proof_refs = tuple(sorted({
+            item.binding.proof_ref
+            for item in schema8_relation_attestations
+            if item.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
+        }))
+        schema8_verified_p_id_receipt_refs = tuple(sorted({
+            item.identity_record.receipt.receipt_ref
+            for item in schema8_relation_attestations
+            if item.binding.source_kind == "P_ID_RECEIPT"
+            and item.identity_record is not None
+            and item.identity_record.receipt is not None
+        }))
+        from lcse_nextgen.ecological_relation_semantics import (
+            verify_ecological_relation_semantics,
+        )
+        schema8_worker_semantic_result = verify_ecological_relation_semantics(
+            constraint=schema8_root_constraints[0],
+            scope_snapshot=schema8_root_bundle.new_scope_snapshot,
+            evidence_snapshot_digest=schema8_root_bundle.evidence_snapshot.snapshot_digest,
+            participant_identity_evidence=schema8_participant_identity_evidence,
+            artifact=integrated_schema8_artifact,
+            proof_reference_attestations=schema8_relation_attestations,
+            verified_proof_refs=schema8_verified_local_proof_refs,
+            verified_p_id_receipt_refs=schema8_verified_p_id_receipt_refs,
+            relation_certificate=schema8_root_bundle.certificate,
+            allow_unformalized_candidate=True,
+            counterfactual_frames=schema8_root_bundle.ecological_counterfactual_frames,
+        )
+        assert schema8_worker_semantic_result.status is EcologicalRelationSemanticStatus.PROVEN, (
+            schema8_worker_semantic_result.status,
+            schema8_worker_semantic_result.issues,
+            schema8_worker_semantic_result.participant_extensions,
+        )
         schema8_verified_local_proof_refs = tuple(sorted({
             item.binding.proof_ref
             for item in schema8_root_attestations
