@@ -152,14 +152,14 @@ def _hydrate(annotation: Any, value: Any) -> Any:
                 + annotation.__name__ + ":" + str(value)
             ) from exc
     if isinstance(annotation, type) and is_dataclass(annotation):
-        if not isinstance(value, Mapping):        if annotation.__name__ in {
+        if not isinstance(value, Mapping):
+            raise ValueError("PROOF_REPLAY_BUNDLE_DATACLASS_FIELD_INVALID")
+        if annotation.__name__ in {
             "EcologicalRelationSemanticBindingV1",
             "EcologicalRelationObligationWitnessManifestV1",
             "EcologicalRelationObligationWitnessManifestV2",
         }:
             return annotation.from_body(value)
-
-            raise ValueError("PROOF_REPLAY_BUNDLE_DATACLASS_FIELD_INVALID")
         # Counterfactual frame collections retain the base-class annotation
         # for V6 backward compatibility. Dispatch the additive R(S_n)
         # extension by its exact typed fields before enforcing dataclass shape.
