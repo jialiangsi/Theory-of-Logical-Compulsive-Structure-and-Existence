@@ -101,6 +101,7 @@ class EcologicalRelationAdmissionGate:
         self.identity_contract_store = identity_contract_store
         self.identity_contract_verifier = identity_contract_verifier
         self.proof_reference_trust_profile = proof_reference_trust_profile
+        self.last_failure_detail = ""
         self.max_dependency_depth = max_dependency_depth
         self.max_dependency_count = max_dependency_count
 
@@ -714,6 +715,9 @@ class EcologicalRelationAdmissionGate:
                 verified_refs, (), semantic_proof_digest,
             )
         except Exception as exc:
+            self.last_failure_detail = (
+                type(exc).__name__ + ":" + str(exc)[:256]
+            )
             code = str(exc).split("|", 1)[0]
             if not code or not all(ch.isupper() or ch.isdigit() or ch == "_" for ch in code):
                 code = "ECOLOGICAL_ADMISSION_UNCLASSIFIED_FAILURE"
