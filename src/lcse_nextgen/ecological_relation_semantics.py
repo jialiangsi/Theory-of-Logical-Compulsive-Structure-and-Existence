@@ -2680,7 +2680,7 @@ def _environment_derivation_semantics(
         getattr(relation_certificate, "relation_ref", None) != constraint.relation_ref
         or getattr(getattr(relation_certificate, "relation_kind", None), "value",
                    getattr(relation_certificate, "relation_kind", None))
-            != "LOGICAL_ENVIRONMENT_DERIVATION"
+            != "ENVIRONMENT_DERIVATION"
     ):
         root_assignment_mismatches.append("CERTIFICATE_RELATION_IDENTITY")
     if getattr(root_output, "get", lambda *_: None)("effect") != (
