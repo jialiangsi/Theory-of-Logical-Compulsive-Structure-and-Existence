@@ -990,7 +990,8 @@ class FiniteRuleCompositionalCertificateChecker:
                     "relation_constraint_element_bindings_digest",
                     "obligation_witness_manifest_digest",
                     "semantic_role", "subject_ref", "semantic_fact_digest",
-                    "source_root_output_digest", "member_proof_refs",
+                    "source_root_output_digest", "source_evidence_refs",
+                    "member_proof_refs",
                 }
                 optional_digest_fields = {
                     "relation_scope_basis_digest",
@@ -1092,6 +1093,21 @@ class FiniteRuleCompositionalCertificateChecker:
                     )
                 ):
                     self.last_failure_reason = "ECOLOGICAL_PROOF_REFERENCE_NODE_INVALID:" + node.node_ref
+                    return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+                source_evidence_refs = assignment.get("source_evidence_refs", ())
+                if (
+                    not isinstance(source_evidence_refs, (tuple, list))
+                    or tuple(source_evidence_refs) != node.evidence_refs
+                    or tuple(source_evidence_refs) != tuple(sorted(set(source_evidence_refs)))
+                    or any(
+                        not isinstance(item, str) or not item.startswith("evidence:")
+                        for item in source_evidence_refs
+                    )
+                    or (expected_relation_frame is not None and not source_evidence_refs)
+                ):
+                    self.last_failure_reason = (
+                        "ECOLOGICAL_PROOF_REFERENCE_SOURCE_EVIDENCE_REFS_INVALID:" + node.node_ref
+                    )
                     return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
                 relation_frame_fields = set(relation_frame_binding_to_root)
                 if (

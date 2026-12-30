@@ -166,6 +166,26 @@ class EcologicalProofReferenceAttestation:
                 if self.identity_revocation_snapshot.tenant_ref != self.identity_contract.tenant_ref:
                     issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_REVOCATION_TENANT_MISMATCH")
                 receipt = self.identity_record.receipt
+                raw_identity_evidence_refs = (
+                    self.identity_record.certificate_payload.get("evidence_refs", ())
+                    if isinstance(self.identity_record.certificate_payload, Mapping) else ()
+                )
+                identity_evidence_refs = (
+                    tuple(sorted(set(raw_identity_evidence_refs)))
+                    if isinstance(raw_identity_evidence_refs, (tuple, list))
+                    and all(
+                        isinstance(item, str) and item.startswith("evidence:")
+                        for item in raw_identity_evidence_refs
+                    ) else ()
+                )
+                if (
+                    self.binding.source_evidence_refs
+                    and self.binding.source_evidence_refs != identity_evidence_refs
+                ) or (
+                    self.binding.relation_scope_basis_digest
+                    and not identity_evidence_refs
+                ):
+                    issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_SOURCE_EVIDENCE_REFS_MISMATCH")
                 if nested_baseline and not self.source_scope_snapshot.validate():
                     try:
                         identity_scope = self.source_scope_snapshot.to_identity_local_scope(
@@ -243,6 +263,14 @@ class EcologicalProofReferenceAttestation:
                     + contract.validate() + task.validate() + receipt.validate()
                     + source_revalidation_scope.validate()
                 )
+                if (
+                    self.binding.source_evidence_refs
+                    and self.binding.source_evidence_refs != proof.evidence_refs
+                ) or (
+                    self.binding.relation_scope_basis_digest
+                    and not proof.evidence_refs
+                ):
+                    issues.append("ECOLOGICAL_PROOF_REFERENCE_LOCAL_SOURCE_EVIDENCE_REFS_MISMATCH")
                 issues.extend(source_issues)
                 try:
                     projected_scope = snapshot.to_local_scope() if not source_issues else None

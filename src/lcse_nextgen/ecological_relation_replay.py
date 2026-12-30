@@ -137,8 +137,9 @@ class EcologicalProofReferenceBinding:
     # pre-existing proof-reference binding fields.
     semantic_fact_digest: str = ""
     source_root_output_digest: str = ""
+    source_evidence_refs: tuple[str, ...] = ()
 
-    def body(self) -> dict[str, str]:
+    def body(self) -> dict[str, Any]:
         body = {
             "proof_ref": self.proof_ref,
             "source_kind": self.source_kind,
@@ -160,6 +161,8 @@ class EcologicalProofReferenceBinding:
             body["semantic_fact_digest"] = self.semantic_fact_digest
         if self.source_root_output_digest:
             body["source_root_output_digest"] = self.source_root_output_digest
+        if self.source_evidence_refs:
+            body["source_evidence_refs"] = list(self.source_evidence_refs)
         if any((
             self.relation_scope_basis_digest,
             self.relation_evidence_snapshot_digest,
@@ -220,6 +223,16 @@ class EcologicalProofReferenceBinding:
             issues.append("ECOLOGICAL_PROOF_REFERENCE_SEMANTIC_FACT_DIGEST_INVALID")
         if self.source_root_output_digest and not _sha(self.source_root_output_digest):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_SOURCE_ROOT_OUTPUT_DIGEST_INVALID")
+        if (
+            not isinstance(self.source_evidence_refs, tuple)
+            or self.source_evidence_refs != tuple(sorted(set(self.source_evidence_refs)))
+            or any(
+                not _ref(item) or not item.startswith("evidence:")
+                for item in self.source_evidence_refs
+            )
+            or (self.relation_scope_basis_digest and not self.source_evidence_refs)
+        ):
+            issues.append("ECOLOGICAL_PROOF_REFERENCE_SOURCE_EVIDENCE_REFS_INVALID")
         if self.obligation_witness_manifest_digest and not _sha(self.obligation_witness_manifest_digest):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_WITNESS_MANIFEST_DIGEST_INVALID")
         relation_frame = (
@@ -327,6 +340,8 @@ def ecological_proof_reference_output_v2(
         assignment["semantic_fact_digest"] = binding.semantic_fact_digest
     if binding.source_root_output_digest:
         assignment["source_root_output_digest"] = binding.source_root_output_digest
+    if binding.source_evidence_refs:
+        assignment["source_evidence_refs"] = list(binding.source_evidence_refs)
     if binding.relation_ref:
         assignment.update({
             "relation_ref": binding.relation_ref,
@@ -376,7 +391,7 @@ def build_ecological_proof_reference_nodes_v2(
             input_node_refs=(),
             input_slot_refs=(),
             claim_ref=claim_ref,
-            evidence_refs=(),
+            evidence_refs=binding.source_evidence_refs,
             assumption_refs=(),
             output_structure=ecological_proof_reference_output_v2(binding),
             output_digest=binding.expected_output_digest,

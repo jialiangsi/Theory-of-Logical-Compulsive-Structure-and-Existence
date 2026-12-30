@@ -6376,16 +6376,34 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
                 environment_target_denial_attestation,
             )
         }
+        source_attestation_by_ref = {
+            item.binding.proof_ref: item
+            for item in (
+                *state["attestations"],
+                local_denial_attestation,
+                environment_target_denial_attestation,
+            )
+        }
         for item in proof_reference_bindings:
             if item.proof_ref not in schema8_allowed_proof_refs:
                 continue
             source_binding = source_attestation_binding_by_ref[item.proof_ref]
+            source_attestation = source_attestation_by_ref[item.proof_ref]
+            if source_binding.source_kind == "LOCAL_PROOF_CERTIFICATE":
+                source_evidence_refs = tuple(sorted(set(
+                    source_attestation.source_proof.evidence_refs
+                )))
+            else:
+                source_evidence_refs = tuple(sorted(set(
+                    source_attestation.identity_record.certificate_payload.get("evidence_refs", ())
+                )))
             item = replace(
                 item,
                 source_kind=source_binding.source_kind,
                 participant_ref=source_binding.participant_ref,
                 source_scope_digest=source_binding.source_scope_digest,
                 source_certificate_digest=source_binding.source_certificate_digest,
+                source_evidence_refs=source_evidence_refs,
                 source_contract_ref=source_binding.source_contract_ref,
                 source_receipt_ref=source_binding.source_receipt_ref,
                 **(
