@@ -163,6 +163,7 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
     from lcse_nextgen.postgres_proof_replay_bundle_store import PostgresProofReplayInputBundleStore
     from lcse_nextgen.proof_revalidation import ProofRevalidationPlan
     from lcse_nextgen.proof_revalidation_worker import ProofRevalidationWorker
+    from lcse_nextgen.proof_replay_bundle import EcologicalRelationElementCounterfactualFrameV1
     from lcse_nextgen.relation_semantics import (
         EcologicalRelationAvailability, EcologicalRelationKind,
     )
