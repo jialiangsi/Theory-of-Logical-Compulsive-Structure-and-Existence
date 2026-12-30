@@ -6858,12 +6858,21 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             ecological_counterfactual_frames=schema8_root_counterfactual_frames,
         )
         assert schema8_root_bundle.validate() == ()
+        from lcse_nextgen.proof_replay_bundle import ProofReplayInputBundle
+        hydrated_schema8_root_bundle = ProofReplayInputBundle.from_payload(
+            schema8_root_bundle.to_payload(),
+        )
+        assert hydrated_schema8_root_bundle.validate() == ()
+        assert (
+            hydrated_schema8_root_bundle.bundle_digest
+            == schema8_root_bundle.bundle_digest
+        )
         # Exercise the exact worker evaluator in-process before the isolated
         # adapter. This keeps Python exceptions actionable while confirming
         # that subprocess transport does not hide a semantic/replay failure.
         from lcse_nextgen.proof_checker_worker import evaluate_bundle
         direct_schema8_root_decision = evaluate_bundle(
-            schema8_root_bundle, state["pinned_profile"],
+            hydrated_schema8_root_bundle, state["pinned_profile"],
         )
         assert direct_schema8_root_decision.status is ProofRevalidationStatus.PASS, (
             direct_schema8_root_decision,
