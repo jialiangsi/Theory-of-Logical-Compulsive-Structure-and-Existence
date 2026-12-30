@@ -71,6 +71,7 @@ class EcologicalRelationAdmissionCoordinator:
         ):
             raise ValueError("ECOLOGICAL_COORDINATOR_V6_BUNDLE_STORE_INVALID")
         self.proof_replay_bundle_store = proof_replay_bundle_store
+        self.last_failure_detail = ""
 
     @staticmethod
     def _proof_from_store(store: Any, proof_ref: str) -> LocalProofRecord:
@@ -167,6 +168,7 @@ class EcologicalRelationAdmissionCoordinator:
         rule_snapshot_digest: str | None = None,
     ) -> EcologicalRelationAdmissionDecision:
         now = now or datetime.now(timezone.utc)
+        self.last_failure_detail = ""
         if not isinstance(now, datetime) or now.tzinfo is None:
             return self._inconclusive(scope_snapshot, "ECOLOGICAL_COORDINATOR_NOW_INVALID")
         plan_created_at = now if plan_created_at is None else plan_created_at
@@ -421,6 +423,15 @@ class EcologicalRelationAdmissionCoordinator:
                 raise ValueError("ECOLOGICAL_COORDINATOR_GATE_DECISION_BINDING_MISMATCH")
             return decision
         except Exception as exc:
+            import traceback
+            frames = traceback.extract_tb(exc.__traceback__)[-8:]
+            frame_detail = ">".join(
+                item.filename.rsplit("/", 1)[-1] + ":" + item.name
+                + ":" + str(item.lineno) for item in frames
+            )
+            self.last_failure_detail = (
+                type(exc).__name__ + ":" + str(exc)[:160] + ":" + frame_detail
+            )[:1024]
             return self._inconclusive(
                 scope_snapshot, self._issue_code(exc),
                 relation_ref=relation_ref,
