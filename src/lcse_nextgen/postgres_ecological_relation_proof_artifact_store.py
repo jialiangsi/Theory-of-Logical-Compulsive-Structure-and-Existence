@@ -122,10 +122,16 @@ class PostgresEcologicalRelationProofArtifactStore:
             for item in payload["participant_identity_bindings"]
         )
         payload["participant_identity_bindings"] = participant_bindings
-        payload["proof_reference_bindings"] = tuple(
-            EcologicalProofReferenceBinding(**dict(item))
-            for item in payload.get("proof_reference_bindings", ())
-        )
+        proof_reference_bindings = []
+        for item in payload.get("proof_reference_bindings", ()):
+            binding_payload = dict(item)
+            binding_payload["source_evidence_refs"] = tuple(
+                binding_payload.get("source_evidence_refs", ())
+            )
+            proof_reference_bindings.append(
+                EcologicalProofReferenceBinding(**binding_payload)
+            )
+        payload["proof_reference_bindings"] = tuple(proof_reference_bindings)
         witness_manifest_payload = payload.pop("obligation_witness_manifest", None)
         witness_manifest_digest = payload.pop("obligation_witness_manifest_digest", None)
         witness_manifest = (
