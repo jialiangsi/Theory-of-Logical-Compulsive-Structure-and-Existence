@@ -631,12 +631,14 @@ class FiniteRuleCompositionalCertificateChecker:
             or relation_target.target_ref != plan.new_scope.target_ref
             or relation_target.semantic_version != plan.new_scope.semantic_version
         ):
+            self.last_failure_reason = "RELATION_TARGET_SCOPE_FRAME_MISMATCH"
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         if (
             plan.new_scope.relation_constraints_digest
             and relation_target.relation_constraint_assignment_digest
             != plan.new_scope.relation_constraints_digest
         ):
+            self.last_failure_reason = "RELATION_TARGET_CONSTRAINT_DIGEST_MISMATCH"
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
 
         # A non-root source proof has its own historical target contract. It is
@@ -670,6 +672,7 @@ class FiniteRuleCompositionalCertificateChecker:
                 or target.required_proof_refs != proof.dependency_refs
                 or target.required_assumption_refs != certificate.assumption_refs
             ):
+                self.last_failure_reason = "SOURCE_TARGET_CONTRACT_FRAME_MISMATCH"
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
             try:
                 trusted_source_target = (
@@ -678,6 +681,7 @@ class FiniteRuleCompositionalCertificateChecker:
             except Exception:
                 trusted_source_target = False
             if not trusted_source_target:
+                self.last_failure_reason = "SOURCE_TARGET_CONTRACT_SIGNATURE_INVALID"
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
 
         p_id_targets = tuple(sorted(
@@ -691,6 +695,7 @@ class FiniteRuleCompositionalCertificateChecker:
                 set(relation_target.required_identity_target_refs)
             )
         ):
+            self.last_failure_reason = "P_ID_TARGET_OUTSIDE_RELATION_CONTRACT"
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         if not self._scope_replay_compatible(
             proof.scope, plan.new_scope,
@@ -864,6 +869,7 @@ class FiniteRuleCompositionalCertificateChecker:
                 if status == "INCONCLUSIVE":
                     return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
                 if status != "PASS":
+                    self.last_failure_reason = "P_ID_IDENTITY_NODE_VERIFICATION_NOT_PASS:" + str(status)
                     return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
                 outputs[node.node_ref] = node.output_structure
                 continue
@@ -992,6 +998,7 @@ class FiniteRuleCompositionalCertificateChecker:
                         )
                     )
                 ):
+                    self.last_failure_reason = "ECOLOGICAL_PROOF_REFERENCE_NODE_INVALID:" + node.node_ref
                     return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
                 if source_kind == "LOCAL_PROOF_CERTIFICATE":
                     local_reference_proof_refs.append(assignment["proof_ref"])
@@ -1153,6 +1160,7 @@ class FiniteRuleCompositionalCertificateChecker:
                     )
                 return self._decision(proof, certificate, evidence_status)
             if not set(node.assumption_refs).issubset(set(plan.new_scope.assumptions)):
+                self.last_failure_reason = "NODE_ASSUMPTION_OUTSIDE_SCOPE:" + node.node_ref
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
             outputs[node.node_ref] = evaluation.output
 
@@ -1164,6 +1172,7 @@ class FiniteRuleCompositionalCertificateChecker:
             tuple(sorted(local_reference_proof_refs))
             != tuple(sorted(proof.dependency_refs))
         ):
+            self.last_failure_reason = "SOURCE_PROOF_DEPENDENCY_SET_MISMATCH"
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         if (
             target.expected_structure_ref != root_output["structure_ref"]
@@ -1202,6 +1211,7 @@ class FiniteRuleCompositionalCertificateChecker:
             or root_claim.subject_ref != root_claim_subject
             or root_claim.semantics_version != plan.new_scope.semantic_version
         ):
+            self.last_failure_reason = "ROOT_CLAIM_SUBJECT_OR_SEMANTIC_VERSION_MISMATCH"
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         heartbeat()
         instance_ref = (
