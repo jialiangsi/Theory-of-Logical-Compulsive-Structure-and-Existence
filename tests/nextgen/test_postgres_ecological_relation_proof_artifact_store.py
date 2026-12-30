@@ -569,6 +569,15 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
                 else frame_by_proof_ref.get(proof.proof_ref, ())
             )
             if is_root_proof and frames:
+                attestation_resolver = base_builder.ecological_attestation_provider
+                if not callable(getattr(attestation_resolver, "resolve", None)):
+                    raise AssertionError("R01 root attestation resolver is unavailable")
+                # Use the exact attestations resolved for this coordinator plan,
+                # not the historical fixture tuple: each source revalidation
+                # scope is plan-bound and may have a distinct committed snapshot.
+                coordinator_root_attestations = attestation_resolver.resolve(
+                    plan, task, proof, certificate,
+                )
                 rebound_root_frames = []
                 for frame in frames:
                     denial_role = (
@@ -577,7 +586,7 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
                         else "R01_DERIVED_TARGET_P_ID_DENIAL"
                     )
                     matching_source_attestations = tuple(
-                        item for item in root_attestations
+                        item for item in coordinator_root_attestations
                         if item.relation_ref == frame.relation_ref
                         and item.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
                         and item.binding.semantic_role == denial_role
