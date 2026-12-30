@@ -6826,19 +6826,36 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         )()
         schema8_root_attestations = tuple(sorted((
             *state["attestations"],
+            # The two counterfactual source certificates each contain a typed
+            # P_ID_RECEIPT child-reference node. Carry the corresponding nested
+            # receipt attestations into the root source-closure graph; they were
+            # already independently verified in their source-task bundles.
+            nested_attestation,
+            target_denial_nested_attestation,
             local_denial_attestation,
             environment_target_denial_attestation,
         ), key=lambda item: (
             item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
         )))
         assert all(item.validate() == () for item in schema8_root_attestations)
+        # The counterfactual frames are now transported by the root relation
+        # task, whose target contract changes the full scope digest but not the
+        # relation basis or any counterfactual semantic input. Rebind only the
+        # explicit base-scope reference to that exact root-task snapshot.
+        schema8_root_counterfactual_frames = tuple(sorted((
+            replace(item, base_scope_digest=schema8_root_scope_snapshot.scope_digest)
+            for item in (frame, target_denial_frame)
+        ), key=lambda item: (
+            item.relation_ref, item.denied_target_ref,
+            getattr(item, "denied_constraint_ref", ""),
+        )))
         schema8_root_bundle = schema8_builder.build(
             schema8_root_plan,
             schema8_root_task,
             schema8_root_proof,
             schema8_root_certificate,
             ecological_proof_reference_attestations=schema8_root_attestations,
-            ecological_counterfactual_frames=(frame, target_denial_frame),
+            ecological_counterfactual_frames=schema8_root_counterfactual_frames,
         )
         assert schema8_root_bundle.validate() == ()
         schema8_root_decision = state["worker"].check_with_bundle(
