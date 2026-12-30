@@ -1225,6 +1225,10 @@ class FiniteRuleCompositionalCertificateChecker:
                 node, plan.new_scope, now,
             )
             if load_status is not None:
+                if load_status is ProofRevalidationStatus.FAIL:
+                    self.last_failure_reason = (
+                        "FINITE_RULE_OR_EXPRESSION_BINDING_INVALID:" + node.rule_ref
+                    )
                 return self._decision(proof, certificate, load_status)
             total_assignments += prod(len(values) for _, values in document.domains)
             if total_assignments > self.max_total_assignments:
