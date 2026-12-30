@@ -1640,17 +1640,40 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                 == bundle.certificate.certificate_digest
                 for artifact in bundle.ecological_relation_artifacts
             )
-            expected_parent_ref = "" if relation_root_bundle else bundle.proof.proof_ref
+            if relation_root_bundle:
+                # The relation artifact's participant receipts are direct root
+                # edges; nested copies belong to the source-proof DAG.
+                allowed_parent_refs = {""}
+            else:
+                # A source task may inherit a P_ID receipt through any ancestor
+                # proof (A -> B -> C). Resolve that bounded ancestor set from
+                # the already-attested local-proof edges rather than assuming
+                # the receipt is a direct child of the current proof.
+                parents_by_child = {}
+                for attestation in bundle.ecological_proof_reference_attestations:
+                    if attestation.binding.source_kind == "LOCAL_PROOF_CERTIFICATE":
+                        parents_by_child.setdefault(
+                            attestation.binding.proof_ref, set(),
+                        ).add(attestation.parent_proof_ref)
+                allowed_parent_refs = {bundle.proof.proof_ref}
+                frontier = [bundle.proof.proof_ref]
+                while frontier:
+                    child_ref = frontier.pop()
+                    for parent_ref in parents_by_child.get(child_ref, ()):
+                        if parent_ref and parent_ref not in allowed_parent_refs:
+                            allowed_parent_refs.add(parent_ref)
+                            frontier.append(parent_ref)
             source_attestations = tuple(
                 item for item in bundle.ecological_proof_reference_attestations
                 if item.relation_ref == denial_assignment.get("relation_ref")
                 and item.binding.source_kind == "P_ID_RECEIPT"
                 and item.binding.proof_ref == source_proof_ref
-                and item.parent_proof_ref == expected_parent_ref
+                and item.parent_proof_ref in allowed_parent_refs
             )
             if not source_attestations:
                 profile.last_v6_failure_reason = (
-                    "P_ID_RECEIPT_SOURCE_EDGE_MISSING:" + expected_parent_ref
+                    "P_ID_RECEIPT_SOURCE_EDGE_MISSING:"
+                    + ",".join(sorted(allowed_parent_refs))
                 )
                 return CheckerDecision(
                     checker_ref=profile.checker_ref,
