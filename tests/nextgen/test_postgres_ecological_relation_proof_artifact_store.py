@@ -526,10 +526,17 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
                         "scope_digest", "",
                     ) if source_bundle is not None else ""
                 )
+                attested_replay_scope_digest = getattr(
+                    getattr(attestation, "source_revalidation_scope", None),
+                    "scope_digest", "",
+                )
                 if (
                     source_bundle is None
                     or source_bundle_issues
-                    or source_snapshot_digest != root_scope.scope_digest
+                    or not attested_replay_scope_digest
+                    or source_snapshot_digest != attested_replay_scope_digest
+                    or source_bundle.task.proof_ref != attestation.binding.proof_ref
+                    or source_bundle.proof.proof_ref != attestation.binding.proof_ref
                 ):
                     raise AssertionError((
                         "R01 source V6 bundle/frame provenance is not bound",
