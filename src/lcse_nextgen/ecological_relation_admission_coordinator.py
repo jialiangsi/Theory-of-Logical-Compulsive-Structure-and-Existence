@@ -262,7 +262,7 @@ class EcologicalRelationAdmissionCoordinator:
             # bindings. Earlier schema versions included those identity refs in the
             # legacy required_proof_refs closure, so retain their historical projection.
             required_refs = set(artifact.required_proof_refs)
-            if artifact.schema_version == "lcse-ecological-relation-proof/8":
+            if getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/8":
                 required_local_refs = tuple(sorted(required_refs))
             else:
                 required_local_refs = tuple(sorted(required_refs - identity_refs))
