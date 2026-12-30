@@ -256,7 +256,6 @@ def ecological_inputs(kind, **changes):
             source_ref="structure:A",
             successor_refs=("structure:B",),
             environment_parameter_boundary=boundary,
-        environment_evolution_transition_frame=transition_frame,
             source_identity_before_digest="4" * 64,
             source_transition_result_digest="5" * 64,
             transition_order_digest="6" * 64,
@@ -288,6 +287,7 @@ def ecological_inputs(kind, **changes):
             "proof:environment-parameter-anchor" if boundary is not None else ""
         ),
         environment_parameter_boundary=boundary,
+        environment_evolution_transition_frame=transition_frame,
         participant_independence_proof_refs=("proof:independent-A","proof:independent-B"),
         target_independence_proof_refs=(
             ("proof:target-independent-A","proof:target-independent-B")
