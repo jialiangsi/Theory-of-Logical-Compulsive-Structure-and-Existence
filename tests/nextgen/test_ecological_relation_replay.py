@@ -1312,3 +1312,121 @@ def test_schema9_shared_relation_root_composes_exact_obligations_and_common_fram
         assert "ECOLOGICAL_RELATION_ROOT_V4_FRAME_DISAGREEMENT" in str(exc)
     else:
         raise AssertionError("root accepted obligation nodes with divergent semantic frame")
+
+
+def test_schema9_postgres_payload_hydrates_typed_binding_and_manifest_v2():
+    from lcse_nextgen.postgres_ecological_relation_proof_artifact_store import (
+        PostgresEcologicalRelationProofArtifactStore,
+    )
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalRelationObligationWitnessEntryV1,
+        EcologicalRelationObligationWitnessManifestV2,
+        EcologicalRelationSemanticBindingV1,
+    )
+    from lcse_nextgen.relation_semantics import (
+        EcologicalEnvironmentEvolutionSuccessorProofBindingV1,
+        EcologicalEnvironmentEvolutionTransitionFrameV2,
+        EcologicalEnvironmentParameterBoundaryV1,
+    )
+
+    base_artifact = _artifact()
+    boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+        parameter_ref="parameter:r02-postgres",
+        baseline_value_digest="1" * 64,
+        expanded_value_digest="2" * 64,
+        baseline_scope_basis_digest="3" * 64,
+        expanded_scope_basis_digest="4" * 64,
+        baseline_object_domain_digest="5" * 64,
+        expanded_object_domain_digest="6" * 64,
+        baseline_evidence_snapshot_digest="7" * 64,
+        expanded_evidence_snapshot_digest="8" * 64,
+        baseline_rule_snapshot_digest="9" * 64,
+        expanded_rule_snapshot_digest="a" * 64,
+        logic_layer_ref="logic-layer:application",
+        precision_ref="precision:exact",
+        limiting_standard_ref="limit:finite",
+        application_range_ref="range:transition",
+        time_window_ref="time:r02",
+        rank_ref="rank:same",
+    )
+    frame = EcologicalEnvironmentEvolutionTransitionFrameV2(
+        source_ref="structure:A",
+        successor_refs=("structure:B",),
+        environment_parameter_boundary=boundary,
+        source_identity_before_digest="b" * 64,
+        source_transition_result_digest="c" * 64,
+        transition_order_digest="d" * 64,
+        successor_identity_projection_digests=(("structure:B", "e" * 64),),
+        transition_order_proof_ref="proof:transition-order",
+        successor_proof_bindings=(
+            EcologicalEnvironmentEvolutionSuccessorProofBindingV1(
+                successor_ref="structure:B",
+                identity_noninheritance_proof_ref="proof:no-inheritance",
+                transition_necessity_proof_ref="proof:necessity",
+            ),
+        ),
+    )
+    semantic_binding = EcologicalRelationSemanticBindingV1(
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        variant_schema="lcse-r02-environment-evolution-frame/2",
+        environment_evolution_frame=frame,
+    )
+    manifest = EcologicalRelationObligationWitnessManifestV2(
+        relation_ref="relation:evolution:A:B",
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        scope_basis_digest="1" * 64,
+        evidence_snapshot_digest="2" * 64,
+        rule_snapshot_digest="3" * 64,
+        relation_constraint_basis_digest="4" * 64,
+        parameter_boundary_digest=boundary.boundary_digest,
+        proof_target_assignment_digest="5" * 64,
+        semantic_binding_digest=semantic_binding.content_digest,
+        participant_refs=("structure:A", "structure:B"),
+        element_refs=("rsn:transition",),
+        entries=(EcologicalRelationObligationWitnessEntryV1(
+            obligation_kind="R02_TRANSITION_ORDERED",
+            subject_ref="relation:evolution:A:B",
+            facts=(("transition_order_digest", "d" * 64),),
+        ),),
+    )
+    payload = base_artifact.body()
+    payload.update({
+        "schema_version": "lcse-ecological-relation-proof/9",
+        "relation_kind": EcologicalRelationKind.ENVIRONMENT_EVOLUTION.value,
+        "relation_constraint_element_bindings_digest": "f" * 64,
+        "relation_semantic_binding": semantic_binding.body(),
+        "relation_semantic_binding_digest": semantic_binding.content_digest,
+        "obligation_witness_manifest": manifest.body(),
+        "obligation_witness_manifest_digest": manifest.content_digest,
+    })
+    payload.pop("environment_derivation_binding", None)
+    for item in payload["proof_reference_bindings"]:
+        item["semantic_binding_digest"] = semantic_binding.content_digest
+        item["obligation_witness_manifest_digest"] = manifest.content_digest
+
+    restored = PostgresEcologicalRelationProofArtifactStore._artifact_from_payload(payload)
+    assert restored.relation_semantic_binding.body() == semantic_binding.body()
+    assert restored.obligation_witness_manifest.body() == manifest.body()
+
+    tampered = dict(payload)
+    tampered["relation_semantic_binding_digest"] = "0" * 64
+    try:
+        PostgresEcologicalRelationProofArtifactStore._artifact_from_payload(tampered)
+    except ValueError as exc:
+        assert "POSTGRES_ECOLOGICAL_PROOF_ARTIFACT_SEMANTIC_BINDING_DIGEST_MISMATCH" in str(exc)
+    else:
+        raise AssertionError("PostgreSQL hydration accepted a tampered schema/9 semantic digest")
+
+
+def test_schema9_shared_root_excludes_independent_rank_logical_absolute_domain():
+    from lcse_nextgen.ecological_relation_replay import build_ecological_relation_root_expression_v4
+
+    try:
+        build_ecological_relation_root_expression_v4(
+            relation_kind=EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN,
+            expected_obligation_kinds=("RESERVED_BOUNDARY",),
+        )
+    except ValueError as exc:
+        assert "ECOLOGICAL_RELATION_ROOT_V4_INPUT_INVALID" in str(exc)
+    else:
+        raise AssertionError("independent-rank #14 entered the same-rank relation root composer")

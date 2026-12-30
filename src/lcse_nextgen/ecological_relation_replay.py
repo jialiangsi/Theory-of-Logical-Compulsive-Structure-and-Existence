@@ -4074,6 +4074,7 @@ def build_ecological_relation_root_expression_v4(
     if (
         not isinstance(relation_kind, EcologicalRelationKind)
         or relation_kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION
+        or not relation_kind.is_same_rank_relation
         or not isinstance(expected_obligation_kinds, tuple)
         or not expected_obligation_kinds
         or any(not _ref(item) for item in expected_obligation_kinds)
