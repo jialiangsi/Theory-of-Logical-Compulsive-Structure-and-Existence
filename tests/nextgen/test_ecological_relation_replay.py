@@ -1230,3 +1230,85 @@ def test_schema9_semantic_binding_hydration_uses_strict_discriminated_parser():
         assert "ECOLOGICAL_R02_TRANSITION_FRAME_BODY_INVALID" in str(exc)
     else:
         raise AssertionError("replay hydration bypassed the strict semantic-binding parser")
+
+
+def test_schema9_shared_relation_root_composes_exact_obligations_and_common_frame():
+    from lcse_nextgen.ecological_relation_replay import (
+        _SCHEMA9_ROOT_FRAME_ASSIGNMENT_FIELDS,
+        build_ecological_relation_root_expression_v4,
+        build_ecological_relation_root_node_v4,
+    )
+
+    kinds = ("R02_SOURCE_CORE_BREAKAGE", "R02_TRANSITION_ORDERED")
+    frame = {
+        field: ("relation:environment-evolution" if field == "relation_ref" else "a" * 64)
+        for field in _SCHEMA9_ROOT_FRAME_ASSIGNMENT_FIELDS
+    }
+    nodes = []
+    for index, kind in enumerate(kinds):
+        assignment = {
+            **frame,
+            "obligation_kind": kind,
+            "member_proof_refs": [f"proof:r02:{index}"],
+            "member_proof_refs_digest": digest([f"proof:r02:{index}"]),
+        }
+        output = {
+            "structure_ref": "structure:ecological-obligation:" + kind.lower(),
+            "assignment": assignment,
+            "effect": "ECOLOGICAL_OBLIGATION:" + kind + ":PROVEN",
+        }
+        nodes.append(ProofCertificateNodeV2(
+            node_ref=f"proof-node:r02-obligation:{index}",
+            rule_ref="rule:lcse.ecological.r02.obligation",
+            rule_version="1.0.0",
+            rule_digest="b" * 64,
+            input_node_refs=(),
+            input_slot_refs=(),
+            claim_ref="claim:r02",
+            evidence_refs=(),
+            assumption_refs=(),
+            output_structure=output,
+            output_digest=digest(output),
+        ))
+    expression = build_ecological_relation_root_expression_v4(
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        expected_obligation_kinds=kinds,
+    )
+    root = build_ecological_relation_root_node_v4(
+        node_ref="proof-node:r02-root",
+        rule_ref="rule:lcse.ecological.r02.root",
+        rule_version="1.0.0",
+        rule_digest="c" * 64,
+        claim_ref="claim:r02",
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        expected_obligation_kinds=kinds,
+        expression=expression,
+        obligation_nodes=tuple(nodes),
+    )
+    assert root.output_structure["effect"] == (
+        "ECOLOGICAL_RELATION:ENVIRONMENT_EVOLUTION:PROVEN"
+    )
+    assert root.output_structure["assignment"]["relation_semantic_binding_digest"] == "a" * 64
+    assert root.output_structure["assignment"]["obligation_witness_manifest_digest"] == "a" * 64
+
+    changed = dict(nodes[1].output_structure)
+    changed_assignment = dict(changed["assignment"])
+    changed_assignment["relation_semantic_binding_digest"] = "d" * 64
+    changed["assignment"] = changed_assignment
+    tampered = replace(nodes[1], output_structure=changed, output_digest=digest(changed))
+    try:
+        build_ecological_relation_root_node_v4(
+            node_ref="proof-node:r02-root-tampered",
+            rule_ref="rule:lcse.ecological.r02.root",
+            rule_version="1.0.0",
+            rule_digest="c" * 64,
+            claim_ref="claim:r02",
+            relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+            expected_obligation_kinds=kinds,
+            expression=expression,
+            obligation_nodes=(nodes[0], tampered),
+        )
+    except ValueError as exc:
+        assert "ECOLOGICAL_RELATION_ROOT_V4_FRAME_DISAGREEMENT" in str(exc)
+    else:
+        raise AssertionError("root accepted obligation nodes with divergent semantic frame")
