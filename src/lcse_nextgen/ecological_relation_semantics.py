@@ -2646,6 +2646,12 @@ def _environment_derivation_semantics(
     durable_binding = getattr(artifact, "environment_derivation_binding", None)
     identity_bindings = tuple(getattr(artifact, "participant_identity_bindings", ()))
     element_bindings = tuple(constraint.relation_constraint_element_bindings)
+    # The semantic constraint carries the legacy V1 element references, while
+    # schema/8's root frame binds the V2 element body through the artifact's
+    # canonical digest. Do not call body() on the V1 reference-only record.
+    element_bindings_digest = getattr(
+        artifact, "relation_constraint_element_bindings_digest", ""
+    )
     manifest = getattr(artifact, "obligation_witness_manifest", None)
     expected_root_frame = {
         "relation_ref": constraint.relation_ref,
@@ -2665,9 +2671,7 @@ def _environment_derivation_semantics(
         "relation_constraint_element_refs_digest": digest(sorted(
             item.constraint_ref for item in element_bindings
         )),
-        "relation_constraint_element_bindings_digest": digest([
-            item.body() for item in element_bindings
-        ]),
+        "relation_constraint_element_bindings_digest": element_bindings_digest,
     }
     if manifest is not None:
         expected_root_frame["obligation_witness_manifest_digest"] = manifest.content_digest
