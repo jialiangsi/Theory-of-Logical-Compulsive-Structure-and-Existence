@@ -551,8 +551,13 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
 
     class _AttestedBundleProvider:
         def build(self, plan, task, proof, certificate):
+            has_counterfactual_denial = any(
+                node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+                for node in certificate.nodes
+            )
             source_attestations = tuple(sorted(
-                p_id_children_by_parent.get(proof.proof_ref, ()),
+                p_id_children_by_parent.get(proof.proof_ref, ())
+                if has_counterfactual_denial else (),
                 key=lambda item: (
                     item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
                 ),
