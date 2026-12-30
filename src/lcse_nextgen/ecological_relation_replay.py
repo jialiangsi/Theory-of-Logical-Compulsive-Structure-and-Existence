@@ -4037,3 +4037,199 @@ class InMemoryEcologicalRelationProofArtifactStore:
             and artifact.content_digest == key
             for key, artifact in self._artifacts.items()
         )
+
+
+_SCHEMA9_ROOT_FRAME_ASSIGNMENT_FIELDS = (
+    "relation_ref",
+    "relation_constraint_basis_digest",
+    "proof_target_assignment_digest",
+    "scope_basis_digest",
+    "evidence_snapshot_digest",
+    "rule_snapshot_digest",
+    "participant_refs_digest",
+    "participant_identity_bindings_digest",
+    "relation_constraint_element_refs_digest",
+    "relation_constraint_element_bindings_digest",
+    "relation_semantic_binding_digest",
+    "obligation_witness_manifest_digest",
+)
+
+
+def build_ecological_relation_root_expression_v4(
+    *,
+    relation_kind: EcologicalRelationKind,
+    expected_obligation_kinds: tuple[str, ...],
+):
+    """Build the shared schema/9 root expression for the active relation contract.
+
+    This generalizes the existing finite-rule root composition; it is not a
+    second checker or relation-specific proof engine. The active relation
+    contract supplies its exact finite obligation set.
+    """
+    from .finite_rule_v2 import (
+        FiniteRuleExpressionV3, FiniteRuleInputSlotV3,
+        FiniteRuleOutputBindingV3, validate_finite_rule_v3,
+    )
+
+    if (
+        not isinstance(relation_kind, EcologicalRelationKind)
+        or relation_kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION
+        or not isinstance(expected_obligation_kinds, tuple)
+        or not expected_obligation_kinds
+        or any(not _ref(item) for item in expected_obligation_kinds)
+        or expected_obligation_kinds != tuple(sorted(set(expected_obligation_kinds)))
+    ):
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_V4_INPUT_INVALID")
+    effects = tuple(sorted(
+        "ECOLOGICAL_OBLIGATION:" + kind + ":PROVEN"
+        for kind in expected_obligation_kinds
+    ))
+    structures = tuple(sorted(
+        "structure:ecological-obligation:" + kind.lower()
+        for kind in expected_obligation_kinds
+    ))
+    slots = tuple(
+        FiniteRuleInputSlotV3(
+            slot_ref="slot:ecological-relation-root-v4:" + f"{index:03d}",
+            required_effects=effects,
+            required_structure_refs=structures,
+            optional=True,
+        )
+        for index in range(128)
+    )
+    first_slot = slots[0].slot_ref
+    outputs = [
+        FiniteRuleOutputBindingV3(
+            "condition_gate", "boolean", {"op": "const", "value": True},
+        ),
+        FiniteRuleOutputBindingV3(
+            "member_proof_refs", "string_list",
+            {"op": "union", "path": "assignment.member_proof_refs"},
+        ),
+        FiniteRuleOutputBindingV3(
+            "member_proof_refs_digest", "string",
+            {"op": "digest", "source": {"op": "union", "path": "assignment.member_proof_refs"}},
+        ),
+    ]
+    outputs.extend(
+        FiniteRuleOutputBindingV3(
+            field, "string",
+            {"op": "input", "slot_ref": first_slot, "path": "assignment." + field},
+        )
+        for field in _SCHEMA9_ROOT_FRAME_ASSIGNMENT_FIELDS
+    )
+    expression = FiniteRuleExpressionV3(
+        schema_version="finite-rule/3",
+        input_slots=slots,
+        domains=(("condition_gate", (True,)),),
+        structure_ref_binding={"op": "const", "value": "structure:ecological-relation"},
+        output_bindings=tuple(sorted(outputs, key=lambda item: item.field)),
+        condition={"op": "eq", "field": "condition_gate", "value": True},
+        effect="ECOLOGICAL_RELATION:" + relation_kind.value + ":PROVEN",
+    )
+    issues = validate_finite_rule_v3(expression, max_input_slots=128)
+    if issues:
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_V4_RULE_INVALID|" + "|".join(issues))
+    return expression
+
+
+def build_ecological_relation_root_node_v4(
+    *,
+    node_ref: str,
+    rule_ref: str,
+    rule_version: str,
+    rule_digest: str,
+    claim_ref: str,
+    relation_kind: EcologicalRelationKind,
+    expected_obligation_kinds: tuple[str, ...],
+    expression,
+    obligation_nodes: tuple[ProofCertificateNodeV2, ...],
+) -> ProofCertificateNodeV2:
+    """Compose the active relation's exact schema/9 obligation set into one root."""
+    from .finite_rule_v2 import (
+        FiniteRuleExpressionV3, evaluate_finite_rule_v3, finite_rule_v3_digest,
+    )
+
+    canonical = build_ecological_relation_root_expression_v4(
+        relation_kind=relation_kind,
+        expected_obligation_kinds=expected_obligation_kinds,
+    )
+    if (
+        not _ref(node_ref) or not node_ref.startswith("proof-node:")
+        or not _ref(rule_ref) or not rule_ref.startswith("rule:")
+        or not _ref(rule_version) or not _sha(rule_digest)
+        or not _ref(claim_ref) or not claim_ref.startswith("claim:")
+        or not isinstance(expression, FiniteRuleExpressionV3)
+        or finite_rule_v3_digest(expression) != finite_rule_v3_digest(canonical)
+        or not isinstance(obligation_nodes, tuple)
+        or len(obligation_nodes) != len(expected_obligation_kinds)
+        or any(not isinstance(item, ProofCertificateNodeV2) or item.validate() for item in obligation_nodes)
+        or tuple(item.node_ref for item in obligation_nodes)
+            != tuple(sorted({item.node_ref for item in obligation_nodes}))
+        or any(item.claim_ref != claim_ref or item.node_kind != "FINITE_RULE" for item in obligation_nodes)
+    ):
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_V4_NODE_INPUT_INVALID")
+
+    frame = None
+    seen_kinds = set()
+    for node in obligation_nodes:
+        output = node.output_structure
+        assignment = output.get("assignment") if isinstance(output, Mapping) else None
+        effect = output.get("effect") if isinstance(output, Mapping) else None
+        prefix, suffix = "ECOLOGICAL_OBLIGATION:", ":PROVEN"
+        if (
+            not isinstance(effect, str) or not effect.startswith(prefix) or not effect.endswith(suffix)
+            or not isinstance(assignment, Mapping)
+        ):
+            raise ValueError("ECOLOGICAL_RELATION_ROOT_V4_OBLIGATION_EFFECT_INVALID")
+        kind = effect[len(prefix):-len(suffix)]
+        if (
+            kind not in expected_obligation_kinds or kind in seen_kinds
+            or output.get("structure_ref") != "structure:ecological-obligation:" + kind.lower()
+            or assignment.get("obligation_kind") != kind
+            or any(field not in assignment for field in _SCHEMA9_ROOT_FRAME_ASSIGNMENT_FIELDS)
+            or not _sha(assignment.get("relation_semantic_binding_digest"))
+            or not _sha(assignment.get("obligation_witness_manifest_digest"))
+            or not _sha(assignment.get("relation_constraint_element_refs_digest"))
+            or not _sha(assignment.get("relation_constraint_element_bindings_digest"))
+            or not isinstance(assignment.get("member_proof_refs"), (tuple, list))
+            or list(assignment.get("member_proof_refs", ()))
+                != sorted(set(assignment.get("member_proof_refs", ())))
+            or assignment.get("member_proof_refs_digest")
+                != digest(list(assignment.get("member_proof_refs", ())))
+            or any(not _ref(ref) or not ref.startswith("proof:") for ref in assignment.get("member_proof_refs", ()))
+        ):
+            raise ValueError("ECOLOGICAL_RELATION_ROOT_V4_OBLIGATION_FRAME_INVALID")
+        current = {field: assignment[field] for field in _SCHEMA9_ROOT_FRAME_ASSIGNMENT_FIELDS}
+        if frame is None:
+            frame = current
+        elif current != frame:
+            raise ValueError("ECOLOGICAL_RELATION_ROOT_V4_FRAME_DISAGREEMENT")
+        seen_kinds.add(kind)
+    if tuple(sorted(seen_kinds)) != expected_obligation_kinds:
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_V4_OBLIGATION_COVERAGE_MISMATCH")
+
+    inputs = {
+        expression.input_slots[index].slot_ref: node.output_structure
+        for index, node in enumerate(obligation_nodes)
+    }
+    evaluation = evaluate_finite_rule_v3(expression, inputs, max_input_slots=128)
+    if evaluation.status.value != "PASS" or not isinstance(evaluation.output, Mapping):
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_V4_RULE_EVALUATION_FAILED|" + "|".join(evaluation.errors))
+    node = ProofCertificateNodeV2(
+        node_ref=node_ref,
+        rule_ref=rule_ref,
+        rule_version=rule_version,
+        rule_digest=rule_digest,
+        input_node_refs=tuple(item.node_ref for item in obligation_nodes),
+        input_slot_refs=tuple(sorted(inputs)),
+        claim_ref=claim_ref,
+        evidence_refs=(),
+        assumption_refs=(),
+        output_structure=evaluation.output,
+        output_digest=evaluation.output_digest,
+    )
+    issues = node.validate()
+    if issues:
+        raise ValueError("ECOLOGICAL_RELATION_ROOT_V4_NODE_BUILD_FAILED|" + "|".join(issues))
+    return node
