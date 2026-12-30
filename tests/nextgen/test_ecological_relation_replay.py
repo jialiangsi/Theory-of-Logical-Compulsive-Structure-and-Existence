@@ -1212,3 +1212,21 @@ def test_r02_semantic_binding_envelope_rejects_variant_or_digest_mismatch():
         assert "ECOLOGICAL_RELATION_SEMANTIC_BINDING_DIGEST_OR_FRAME_INVALID" in str(exc)
     else:
         raise AssertionError("tampered R02 variant digest was accepted")
+
+
+def test_schema9_semantic_binding_hydration_uses_strict_discriminated_parser():
+    from lcse_nextgen.ecological_relation_replay import EcologicalRelationSemanticBindingV1
+    from lcse_nextgen.proof_replay_bundle import _hydrate
+
+    try:
+        _hydrate(EcologicalRelationSemanticBindingV1, {
+            "schema_version": "lcse-ecological-relation-semantic-binding/1",
+            "relation_kind": "ENVIRONMENT_EVOLUTION",
+            "variant_schema": "lcse-r02-environment-evolution-frame/2",
+            "variant_body": {},
+            "variant_digest": "0" * 64,
+        })
+    except ValueError as exc:
+        assert "ECOLOGICAL_R02_TRANSITION_FRAME_BODY_INVALID" in str(exc)
+    else:
+        raise AssertionError("replay hydration bypassed the strict semantic-binding parser")
