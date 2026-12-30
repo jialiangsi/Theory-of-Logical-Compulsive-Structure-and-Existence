@@ -2644,7 +2644,7 @@ def _environment_derivation_semantics(
             "ECOLOGICAL_ENVIRONMENT_RELATION_ROOT_ASSIGNMENT_MISSING",
         )
     durable_binding = getattr(artifact, "environment_derivation_binding", None)
-    identity_bindings = tuple(getattr(relation_certificate, "participant_identity_bindings", ()))
+    identity_bindings = tuple(getattr(artifact, "participant_identity_bindings", ()))
     element_bindings = tuple(constraint.relation_constraint_element_bindings)
     manifest = getattr(artifact, "obligation_witness_manifest", None)
     expected_root_frame = {
@@ -2677,12 +2677,22 @@ def _environment_derivation_semantics(
         if root_assignment.get(field) != expected
     ]
     if (
-        getattr(relation_certificate, "relation_ref", None) != constraint.relation_ref
-        or getattr(getattr(relation_certificate, "relation_kind", None), "value",
-                   getattr(relation_certificate, "relation_kind", None))
+        getattr(artifact, "relation_ref", None) != constraint.relation_ref
+        or getattr(getattr(artifact, "relation_kind", None), "value",
+                   getattr(artifact, "relation_kind", None))
             != "ENVIRONMENT_DERIVATION"
+        or tuple(getattr(artifact, "participant_refs", ())) != tuple(sorted(participants))
+        or getattr(artifact, "relation_constraint_basis_digest", None)
+            != constraint.relation_constraint_basis_digest
+        or getattr(artifact, "proof_target_assignment_digest", None)
+            != constraint.proof_target_assignment_digest
+        or getattr(artifact, "scope_basis_digest", None)
+            != scope_snapshot.relation_basis_digest
+        or getattr(artifact, "evidence_snapshot_digest", None) != evidence_snapshot_digest
+        or getattr(artifact, "rule_snapshot_digest", None)
+            != dict(scope_snapshot.parameter_digests).get("rule_snapshot", "")
     ):
-        root_assignment_mismatches.append("CERTIFICATE_RELATION_IDENTITY")
+        root_assignment_mismatches.append("ARTIFACT_RELATION_FRAME")
     if getattr(root_output, "get", lambda *_: None)("effect") != (
         "ECOLOGICAL_RELATION:ENVIRONMENT_DERIVATION:PROVEN"
     ):
