@@ -548,10 +548,18 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
         require_certificate_artifact=True,
         input_bundle_provider=_AttestedBundleProvider(),
     )
+    worker_clock_state = {"ticks": 0}
+
+    def worker_clock():
+        # PostgreSQL lease heartbeats require strictly increasing timestamps.
+        # Keep the integration deterministic without freezing the worker clock.
+        worker_clock_state["ticks"] += 1
+        return now + timedelta(milliseconds=worker_clock_state["ticks"])
+
     worker = ProofRevalidationWorker(
         revalidation_store, executor, state["source_verifier"],
         worker_id="r01-schema8-coordinator-v6",
-        lease_seconds=60, clock=lambda: now,
+        lease_seconds=60, clock=worker_clock,
     )
     replay_service = EcologicalRelationProofReplayService(
         revalidation_store, worker, local_scope_store, max_tasks=100,
