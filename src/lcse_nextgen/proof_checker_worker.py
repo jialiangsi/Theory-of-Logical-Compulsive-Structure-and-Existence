@@ -44,7 +44,9 @@ from .proof_replay_bundle import (
     MAX_PROOF_SOURCE_CLOSURE_DEPTH,
 )
 from .proof_certificate_v2 import P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
-from .ecological_proof_reference_attestations import validate_nested_proof_source_edge
+from .ecological_proof_reference_attestations import (
+    validate_nested_proof_source_edge, validate_proof_source_closure_graph,
+)
 from .proof_target_contract import HMACProofTargetContractAuthority
 from .rules import (
     HMACRuleAuthorityVerifier, RuleStatus, _aware,
@@ -1008,59 +1010,23 @@ class HMACReferenceTrustProfile:
                     return False
                 expected_direct[proof_ref] = binding
 
-            attestation_by_edge = {}
-            children_by_parent = {}
-            source_digests = {}
-            for attestation in raw_attestations:
-                validate_attestation = getattr(attestation, "validate", None)
-                if (getattr(attestation, "relation_ref", None) != relation_ref
-                    or not callable(validate_attestation)):
-                    return False
-                try:
-                    if validate_attestation():
-                        return False
-                    binding = attestation.binding
-                    proof_ref = binding.proof_ref
-                    parent_ref = attestation.parent_proof_ref
-                except Exception:
-                    return False
-                if not isinstance(proof_ref, str) or not isinstance(parent_ref, str):
-                    return False
-                edge = (parent_ref, proof_ref)
-                if edge in attestation_by_edge:
-                    return False
-                attestation_by_edge[edge] = attestation
-                if parent_ref:
-                    children_by_parent.setdefault(parent_ref, []).append(attestation)
-                try:
-                    from .proof_replay_bundle import _jsonable
-                    source_digest = digest({
-                        "source_kind": binding.source_kind,
-                        "identity_contract": _jsonable(attestation.identity_contract),
-                        "identity_record": _jsonable(attestation.identity_record),
-                        "identity_revocation_snapshot": _jsonable(attestation.identity_revocation_snapshot),
-                        "source_proof": _jsonable(attestation.source_proof),
-                        "source_certificate": _jsonable(attestation.source_certificate),
-                        "source_scope_snapshot": _jsonable(attestation.source_scope_snapshot),
-                        "source_evidence_snapshot": _jsonable(getattr(attestation, "source_evidence_snapshot", None)),
-                        "source_target_contract": _jsonable(attestation.source_target_contract),
-                        "source_revalidation_task": _jsonable(attestation.source_revalidation_task),
-                        "source_revalidation_receipt": _jsonable(attestation.source_revalidation_receipt),
-                        "source_replay_bundle_digest": attestation.source_replay_bundle_digest,
-                    })
-                except Exception:
-                    return False
-                previous = source_digests.setdefault(proof_ref, source_digest)
-                if previous != source_digest:
-                    return False
-
-            actual_direct = {
-                proof_ref: attestation.binding
-                for (parent_ref, proof_ref), attestation in attestation_by_edge.items()
-                if not parent_ref
-            }
-            if actual_direct != expected_direct:
+            closure_issues = validate_proof_source_closure_graph(
+                tuple(raw_attestations),
+                expected_direct,
+                relation_ref,
+                max_nodes=512,
+                max_depth=MAX_PROOF_SOURCE_CLOSURE_DEPTH,
+            )
+            if closure_issues:
                 return False
+            attestation_by_edge = {
+                (item.parent_proof_ref, item.binding.proof_ref): item
+                for item in raw_attestations
+            }
+            children_by_parent = {}
+            for item in raw_attestations:
+                if item.parent_proof_ref:
+                    children_by_parent.setdefault(item.parent_proof_ref, []).append(item)
 
             proof_rule_profile = self.ecological_proof_reference_rules.get(relation_kind, {})
             visited_edges = set()
@@ -1104,43 +1070,16 @@ class HMACReferenceTrustProfile:
                     inconclusive = True
 
                 children = children_by_parent.get(proof_ref, [])
-                if binding.source_kind == "P_ID_RECEIPT":
-                    if children:
-                        return False
-                else:
-                    proof = attestation.source_proof
-                    contract = attestation.source_target_contract
-                    dependencies = proof.dependency_refs
-                    child_local_refs = tuple(sorted(
-                        item.binding.proof_ref for item in children
-                        if item.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
-                    ))
-                    if (
-                        tuple(sorted(set(dependencies))) != dependencies
-                        or contract.required_proof_refs != dependencies
-                        or child_local_refs != dependencies
+                # The shared source-closure validator has already enforced
+                # dependency equality, child reference-node coverage, nested
+                # edge binding, acyclicity and the finite depth budget. This
+                # traversal adds only the trust-profile-specific signature
+                # and V6 receipt verification for each source node.
+                for child in children:
+                    if not verify_source(
+                        (proof_ref, child.binding.proof_ref), depth + 1,
                     ):
                         return False
-                    certificate_reference_nodes = {
-                        node.node_ref for node in attestation.source_certificate.nodes
-                        if isinstance(node.output_structure, dict)
-                        and isinstance(node.output_structure.get("effect"), str)
-                        and node.output_structure["effect"].startswith(
-                            "ECOLOGICAL_PROOF_REFERENCE:"
-                        )
-                    }
-                    attested_reference_nodes = {
-                        child.binding.certificate_node_ref for child in children
-                    }
-                    if certificate_reference_nodes != attested_reference_nodes:
-                        return False
-                    for child in children:
-                        if not verify_nested_edge(attestation, child):
-                            return False
-                        if not verify_source(
-                            (proof_ref, child.binding.proof_ref), depth + 1,
-                        ):
-                            return False
                 visiting.remove(proof_ref)
                 return True
 
