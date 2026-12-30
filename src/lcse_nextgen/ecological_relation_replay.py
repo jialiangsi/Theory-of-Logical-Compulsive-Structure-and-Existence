@@ -16,6 +16,7 @@ from .proof_certificate_v2 import (
 )
 from .rules import rule_record_digest, rule_ref_for_record
 from .relation_semantics import (
+    EcologicalEnvironmentEvolutionTransitionFrameV2,
     EcologicalEnvironmentParameterBoundaryV1,
     EcologicalRelationConstraint, EcologicalRelationConstraintElementProofInput,
     EcologicalRelationConstraintElementProofInputV2, EcologicalRelationKind,
@@ -1796,6 +1797,84 @@ class EcologicalRelationObligationWitnessManifestV2:
         if manifest.validate():
             raise ValueError("ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_INVALID")
         return manifest
+
+
+
+@dataclass(frozen=True)
+class EcologicalRelationSemanticBindingV1:
+    """One shared discriminated envelope for typed relation-semantic variants.
+
+    The registry is intentionally strict: this increment registers only R02.
+    Future relation variants extend this registry in the same owner when active.
+    """
+
+    relation_kind: EcologicalRelationKind
+    variant_schema: str
+    environment_evolution_frame: EcologicalEnvironmentEvolutionTransitionFrameV2
+    schema_version: str = "lcse-ecological-relation-semantic-binding/1"
+
+    def variant_body(self) -> dict[str, Any]:
+        return self.environment_evolution_frame.body()
+
+    @property
+    def variant_digest(self) -> str:
+        return digest(self.variant_body())
+
+    def body(self) -> dict[str, Any]:
+        return {
+            "schema_version": self.schema_version,
+            "relation_kind": self.relation_kind.value,
+            "variant_schema": self.variant_schema,
+            "variant_body": self.variant_body(),
+            "variant_digest": self.variant_digest,
+        }
+
+    @property
+    def content_digest(self) -> str:
+        return digest(self.body())
+
+    def validate(self, participant_refs: tuple[str, ...]) -> tuple[str, ...]:
+        issues = []
+        if self.schema_version != "lcse-ecological-relation-semantic-binding/1":
+            issues.append("ECOLOGICAL_RELATION_SEMANTIC_BINDING_SCHEMA_UNSUPPORTED")
+        if self.relation_kind is not EcologicalRelationKind.ENVIRONMENT_EVOLUTION:
+            issues.append("ECOLOGICAL_RELATION_SEMANTIC_BINDING_KIND_UNSUPPORTED")
+        if self.variant_schema != "lcse-r02-environment-evolution-frame/2":
+            issues.append("ECOLOGICAL_RELATION_SEMANTIC_BINDING_VARIANT_UNSUPPORTED")
+        if (
+            not isinstance(self.environment_evolution_frame, EcologicalEnvironmentEvolutionTransitionFrameV2)
+            or self.environment_evolution_frame.schema_version != self.variant_schema
+            or self.environment_evolution_frame.validate(participant_refs)
+        ):
+            issues.append("ECOLOGICAL_RELATION_SEMANTIC_BINDING_VARIANT_INVALID")
+        return tuple(sorted(set(issues)))
+
+    @classmethod
+    def from_body(cls, value: Mapping[str, Any]):
+        if not isinstance(value, Mapping) or value.get("schema_version") != "lcse-ecological-relation-semantic-binding/1":
+            raise ValueError("ECOLOGICAL_RELATION_SEMANTIC_BINDING_BODY_INVALID")
+        relation_kind = EcologicalRelationKind(value.get("relation_kind"))
+        variant_schema = value.get("variant_schema", "")
+        if (
+            relation_kind is not EcologicalRelationKind.ENVIRONMENT_EVOLUTION
+            or variant_schema != "lcse-r02-environment-evolution-frame/2"
+        ):
+            raise ValueError("ECOLOGICAL_RELATION_SEMANTIC_BINDING_VARIANT_UNSUPPORTED")
+        frame = EcologicalEnvironmentEvolutionTransitionFrameV2.from_body(
+            value.get("variant_body", {}),
+        )
+        binding = cls(
+            relation_kind=relation_kind,
+            variant_schema=variant_schema,
+            environment_evolution_frame=frame,
+            schema_version=value.get("schema_version", ""),
+        )
+        if (
+            binding.validate(tuple(sorted((frame.source_ref, *frame.successor_refs))))
+            or value.get("variant_digest") != binding.variant_digest
+        ):
+            raise ValueError("ECOLOGICAL_RELATION_SEMANTIC_BINDING_DIGEST_OR_FRAME_INVALID")
+        return binding
 
 
 @dataclass(frozen=True)

@@ -1098,3 +1098,117 @@ def test_schema9_generic_witness_manifest_v2_rejects_noncanonical_entry_order_on
         assert "ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_INVALID" in str(exc)
     else:
         raise AssertionError("noncanonical witness order was normalized and accepted")
+
+
+def test_r02_semantic_binding_envelope_roundtrips_typed_transition_frame():
+    from lcse_nextgen.ecological_relation_replay import EcologicalRelationSemanticBindingV1
+    from lcse_nextgen.relation_semantics import (
+        EcologicalEnvironmentEvolutionSuccessorProofBindingV1,
+        EcologicalEnvironmentEvolutionTransitionFrameV2,
+        EcologicalEnvironmentParameterBoundaryV1,
+    )
+
+    boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+        parameter_ref="parameter:cluster-topology",
+        baseline_value_digest="1" * 64,
+        expanded_value_digest="2" * 64,
+        baseline_scope_basis_digest="3" * 64,
+        expanded_scope_basis_digest="4" * 64,
+        baseline_object_domain_digest="5" * 64,
+        expanded_object_domain_digest="6" * 64,
+        baseline_evidence_snapshot_digest="7" * 64,
+        expanded_evidence_snapshot_digest="8" * 64,
+        baseline_rule_snapshot_digest="9" * 64,
+        expanded_rule_snapshot_digest="a" * 64,
+        logic_layer_ref="logic-layer:application",
+        precision_ref="precision:exact",
+        limiting_standard_ref="limit:finite",
+        application_range_ref="range:distributed-system",
+        time_window_ref="time:transition",
+        rank_ref="rank:same",
+    )
+    frame = EcologicalEnvironmentEvolutionTransitionFrameV2(
+        source_ref="structure:A",
+        successor_refs=("structure:B",),
+        environment_parameter_boundary=boundary,
+        source_identity_before_digest="b" * 64,
+        source_transition_result_digest="c" * 64,
+        transition_order_digest="d" * 64,
+        successor_identity_projection_digests=(("structure:B", "e" * 64),),
+        transition_order_proof_ref="proof:transition-order",
+        successor_proof_bindings=(
+            EcologicalEnvironmentEvolutionSuccessorProofBindingV1(
+                successor_ref="structure:B",
+                identity_noninheritance_proof_ref="proof:no-inheritance:B",
+                transition_necessity_proof_ref="proof:necessity:B",
+            ),
+        ),
+    )
+    binding = EcologicalRelationSemanticBindingV1(
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        variant_schema="lcse-r02-environment-evolution-frame/2",
+        environment_evolution_frame=frame,
+    )
+    assert binding.validate(("structure:A", "structure:B")) == ()
+    restored = EcologicalRelationSemanticBindingV1.from_body(binding.body())
+    assert restored.body() == binding.body()
+    assert restored.content_digest == binding.content_digest
+
+
+def test_r02_semantic_binding_envelope_rejects_variant_or_digest_mismatch():
+    from lcse_nextgen.ecological_relation_replay import EcologicalRelationSemanticBindingV1
+    from lcse_nextgen.relation_semantics import (
+        EcologicalEnvironmentEvolutionSuccessorProofBindingV1,
+        EcologicalEnvironmentEvolutionTransitionFrameV2,
+        EcologicalEnvironmentParameterBoundaryV1,
+    )
+
+    boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+        parameter_ref="parameter:topology",
+        baseline_value_digest="1" * 64,
+        expanded_value_digest="2" * 64,
+        baseline_scope_basis_digest="3" * 64,
+        expanded_scope_basis_digest="4" * 64,
+        baseline_object_domain_digest="5" * 64,
+        expanded_object_domain_digest="6" * 64,
+        baseline_evidence_snapshot_digest="7" * 64,
+        expanded_evidence_snapshot_digest="8" * 64,
+        baseline_rule_snapshot_digest="9" * 64,
+        expanded_rule_snapshot_digest="a" * 64,
+        logic_layer_ref="logic-layer:application",
+        precision_ref="precision:exact",
+        limiting_standard_ref="limit:finite",
+        application_range_ref="range:distributed",
+        time_window_ref="time:transition",
+        rank_ref="rank:same",
+    )
+    frame = EcologicalEnvironmentEvolutionTransitionFrameV2(
+        source_ref="structure:A",
+        successor_refs=("structure:B",),
+        environment_parameter_boundary=boundary,
+        source_identity_before_digest="b" * 64,
+        source_transition_result_digest="c" * 64,
+        transition_order_digest="d" * 64,
+        successor_identity_projection_digests=(("structure:B", "e" * 64),),
+        transition_order_proof_ref="proof:order",
+        successor_proof_bindings=(
+            EcologicalEnvironmentEvolutionSuccessorProofBindingV1(
+                successor_ref="structure:B",
+                identity_noninheritance_proof_ref="proof:no-inherit",
+                transition_necessity_proof_ref="proof:necessary",
+            ),
+        ),
+    )
+    binding = EcologicalRelationSemanticBindingV1(
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        variant_schema="lcse-r02-environment-evolution-frame/2",
+        environment_evolution_frame=frame,
+    )
+    payload = binding.body()
+    payload["variant_digest"] = "f" * 64
+    try:
+        EcologicalRelationSemanticBindingV1.from_body(payload)
+    except ValueError as exc:
+        assert "ECOLOGICAL_RELATION_SEMANTIC_BINDING_DIGEST_OR_FRAME_INVALID" in str(exc)
+    else:
+        raise AssertionError("tampered R02 variant digest was accepted")

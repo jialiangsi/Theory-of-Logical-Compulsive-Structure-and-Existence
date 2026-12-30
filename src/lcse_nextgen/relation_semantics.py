@@ -905,6 +905,51 @@ class EcologicalEnvironmentEvolutionTransitionFrameV2:
             ],
         }
 
+    @classmethod
+    def from_body(cls, value: Mapping[str, Any]):
+        if not isinstance(value, Mapping) or value.get("schema_version") != "lcse-r02-environment-evolution-frame/2":
+            raise ValueError("ECOLOGICAL_R02_TRANSITION_FRAME_BODY_INVALID")
+        boundary_body = value.get("environment_parameter_boundary")
+        if not isinstance(boundary_body, Mapping) or boundary_body.get("schema") != "lcse-ecological-environment-parameter-boundary/1":
+            raise ValueError("ECOLOGICAL_R02_TRANSITION_FRAME_ENVIRONMENT_BOUNDARY_INVALID")
+        boundary_fields = {
+            key: item for key, item in boundary_body.items() if key != "schema"
+        }
+        boundary = EcologicalEnvironmentParameterBoundaryV1.create(**boundary_fields)
+        if value.get("environment_parameter_boundary_digest") != boundary.boundary_digest:
+            raise ValueError("ECOLOGICAL_R02_TRANSITION_FRAME_ENVIRONMENT_BOUNDARY_DIGEST_MISMATCH")
+        proof_bindings = tuple(
+            EcologicalEnvironmentEvolutionSuccessorProofBindingV1(**dict(item))
+            for item in value.get("successor_proof_bindings", ())
+            if isinstance(item, Mapping)
+        )
+        raw_proofs = value.get("successor_proof_bindings", ())
+        if len(proof_bindings) != len(raw_proofs):
+            raise ValueError("ECOLOGICAL_R02_TRANSITION_FRAME_SUCCESSOR_PROOF_BINDINGS_INVALID")
+        raw_projections = value.get("successor_identity_projection_digests", ())
+        projections = tuple(
+            (item.get("successor_ref", ""), item.get("identity_projection_digest", ""))
+            for item in raw_projections if isinstance(item, Mapping)
+        )
+        if len(projections) != len(raw_projections):
+            raise ValueError("ECOLOGICAL_R02_TRANSITION_FRAME_SUCCESSOR_IDENTITY_COVERAGE_INVALID")
+        frame = cls(
+            source_ref=value.get("source_ref", ""),
+            successor_refs=tuple(value.get("successor_refs", ())),
+            environment_parameter_boundary=boundary,
+            source_identity_before_digest=value.get("source_identity_before_digest", ""),
+            source_transition_result_digest=value.get("source_transition_result_digest", ""),
+            transition_order_digest=value.get("transition_order_digest", ""),
+            successor_identity_projection_digests=projections,
+            transition_order_proof_ref=value.get("transition_order_proof_ref", ""),
+            successor_proof_bindings=proof_bindings,
+            schema_version=value.get("schema_version", ""),
+        )
+        participants = tuple(sorted((frame.source_ref, *frame.successor_refs)))
+        if frame.validate(participants):
+            raise ValueError("ECOLOGICAL_R02_TRANSITION_FRAME_INVALID")
+        return frame
+
     @property
     def content_digest(self) -> str:
         return digest(self.body())
