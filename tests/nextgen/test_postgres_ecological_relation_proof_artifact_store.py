@@ -521,10 +521,10 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
                     else tuple(source_bundle.validate())
                 )
                 source_snapshot_digest = (
-                    getattr(
-                        getattr(source_bundle, "new_scope_snapshot", None),
-                        "scope_digest", "",
-                    ) if source_bundle is not None else ""
+                    source_bundle.new_scope_snapshot.to_local_scope().scope_digest
+                    if source_bundle is not None
+                    and source_bundle.new_scope_snapshot is not None
+                    else ""
                 )
                 attested_replay_scope_digest = getattr(
                     getattr(attestation, "source_revalidation_scope", None),
