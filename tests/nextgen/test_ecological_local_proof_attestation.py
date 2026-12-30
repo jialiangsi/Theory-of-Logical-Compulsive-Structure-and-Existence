@@ -6858,8 +6858,10 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             ecological_counterfactual_frames=schema8_root_counterfactual_frames,
         )
         assert schema8_root_bundle.validate() == ()
-        from lcse_nextgen.proof_replay_bundle import ProofReplayInputBundle
-        hydrated_schema8_root_bundle = ProofReplayInputBundle.from_payload(
+        from lcse_nextgen.proof_replay_bundle import (
+            ProofReplayInputBundle as _ProofReplayInputBundle,
+        )
+        hydrated_schema8_root_bundle = _ProofReplayInputBundle.from_payload(
             schema8_root_bundle.to_payload(),
         )
         assert hydrated_schema8_root_bundle.validate() == ()
