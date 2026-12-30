@@ -1531,10 +1531,12 @@ def build_ecological_relation_proof_target_contract(
 def ecological_relation_availability(
     kind: EcologicalRelationKind,
 ) -> EcologicalRelationAvailability:
-    """Expose the source taxonomy without pretending its derivation engine exists.
+    """Expose per-kind semantic formalization, distinct from runtime admission.
 
-    LOGICAL_ABSOLUTE_DOMAIN is a reserved independent-rank placeholder in the
-    tool text. It must not be instantiated as a same-rank ecological edge.
+    FORMALIZED means the relation's finite semantic contract and independent
+    proof obligations are established. Admission still requires the shared
+    evidence, V6 replay, persistence, coordinator and SIR gates. The reserved
+    LOGICAL_ABSOLUTE_DOMAIN is never a same-rank ecological edge.
     """
     if not isinstance(kind, EcologicalRelationKind):
         raise TypeError("ECOLOGICAL_RELATION_KIND_INVALID")

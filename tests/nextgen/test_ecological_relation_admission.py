@@ -522,8 +522,10 @@ def test_admission_gate_keeps_r02_blocked_until_formalized(monkeypatch):
         scope, SimpleNamespace(plan_id="proof-revalidation-plan:pending"), now=now,
     )
     assert missing_v6_decision.status == "INCONCLUSIVE"
+    # R02 has no R01-specific V6 source-closure requirement yet; without
+    # a PROVEN semantic result, it remains non-admissible under the shared gate.
     assert missing_v6_decision.issues == (
-        "ECOLOGICAL_ADMISSION_V6_PROOF_REPLAY_BUNDLE_REQUIRED",
+        "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_PROVEN",
     )
 
 

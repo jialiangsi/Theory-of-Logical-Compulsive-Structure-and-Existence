@@ -810,15 +810,16 @@ def test_nested_baseline_p_id_attestation_is_independently_replayed_by_worker():
     ) is False
 
 
-def test_thirteen_relation_taxonomy_keeps_two_formalized_and_eleven_fail_closed():
+def test_thirteen_relation_taxonomy_keeps_three_formalized_and_ten_fail_closed():
     # The taxonomy has thirteen same-rank ecological relations. The separate-rank
     # LOGICAL_ABSOLUTE_DOMAIN placeholder is deliberately not part of this count.
     expected_formalized = {
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         EcologicalRelationKind.BOUNDARY_EXCLUSION,
         EcologicalRelationKind.BINARY_OPPOSITION,
     }
     expected_unformalized = {
-        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+        EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
         EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
         EcologicalRelationKind.NECESSARY_CAUSAL_POSITION_GENERATION,
         EcologicalRelationKind.SET,
@@ -834,8 +835,8 @@ def test_thirteen_relation_taxonomy_keeps_two_formalized_and_eleven_fail_closed(
         EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN,
     }
     assert len(ecological_kinds) == 13
-    assert len(expected_formalized) == 2
-    assert len(expected_unformalized) == 11
+    assert len(expected_formalized) == 3
+    assert len(expected_unformalized) == 10
     assert expected_formalized.isdisjoint(expected_unformalized)
     assert expected_formalized | expected_unformalized == ecological_kinds
 

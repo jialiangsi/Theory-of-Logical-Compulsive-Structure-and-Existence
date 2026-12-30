@@ -147,7 +147,7 @@ def test_logical_absolute_domain_remains_reserved_not_a_same_rank_relation():
     ) is EcologicalRelationAvailability.RESERVED_NON_OPERATIONAL
     assert ecological_relation_availability(
         EcologicalRelationKind.ENVIRONMENT_DERIVATION
-    ) is EcologicalRelationAvailability.DECLARED_NOT_FORMALIZED
+    ) is EcologicalRelationAvailability.FORMALIZED
 
 
 
