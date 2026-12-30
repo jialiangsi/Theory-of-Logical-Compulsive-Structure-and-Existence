@@ -539,7 +539,7 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
         state["worker"], state["source_signer"],
         checker_ref=state["source_checker_ref"],
         checker_version=state["source_checker_version"],
-        receipt_ttl_seconds=3600,
+        receipt_ttl_seconds=300,
         clock=lambda: now,
         certificate_store=certificate_store,
         require_certificate_artifact=True,
