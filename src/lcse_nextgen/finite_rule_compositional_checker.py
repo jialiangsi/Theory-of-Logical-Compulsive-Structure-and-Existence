@@ -463,7 +463,26 @@ class FiniteRuleCompositionalCertificateChecker:
         }
         if any(context.get(key) != value for key, value in rule.scope.items()):
             return None, None, ProofRevalidationStatus.INCONCLUSIVE
-        if tuple(slot.slot_ref for slot in document.input_slots) != node.input_slot_refs:
+        document_slot_refs = tuple(slot.slot_ref for slot in document.input_slots)
+        if isinstance(document, FiniteRuleExpressionV3):
+            selected_slot_refs = set(node.input_slot_refs)
+            required_slot_refs = {
+                slot.slot_ref for slot in document.input_slots if not slot.optional
+            }
+            slot_binding_invalid = (
+                len(selected_slot_refs) != len(node.input_slot_refs)
+                or not selected_slot_refs.issubset(set(document_slot_refs))
+                or not required_slot_refs.issubset(selected_slot_refs)
+                or tuple(
+                    slot_ref for slot_ref in document_slot_refs
+                    if slot_ref in selected_slot_refs
+                ) != node.input_slot_refs
+            )
+        else:
+            # V2 expressions have no optional-slot contract: preserve exact
+            # input-slot coverage and order.
+            slot_binding_invalid = document_slot_refs != node.input_slot_refs
+        if slot_binding_invalid:
             return None, None, ProofRevalidationStatus.FAIL
         return rule, document, None
 
