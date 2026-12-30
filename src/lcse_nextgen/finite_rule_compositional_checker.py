@@ -445,6 +445,7 @@ class FiniteRuleCompositionalCertificateChecker:
                 else finite_rule_v2_digest(document)
             )
         ):
+            self.last_failure_reason = "RULE_RECORD_OR_EXPRESSION_HASH_MISMATCH:" + node.rule_ref
             return None, None, ProofRevalidationStatus.FAIL
         if (
             not self._rule_is_active(rule, now)
@@ -483,6 +484,11 @@ class FiniteRuleCompositionalCertificateChecker:
             # input-slot coverage and order.
             slot_binding_invalid = document_slot_refs != node.input_slot_refs
         if slot_binding_invalid:
+            self.last_failure_reason = (
+                "FINITE_RULE_INPUT_SLOT_BINDING_MISMATCH:" + node.rule_ref
+                + "|node=" + ",".join(node.input_slot_refs[:8])
+                + "|rule=" + ",".join(document_slot_refs[:8])
+            )
             return None, None, ProofRevalidationStatus.FAIL
         return rule, document, None
 
@@ -567,6 +573,7 @@ class FiniteRuleCompositionalCertificateChecker:
         source_proof_target_contract: ProofTargetContract | None = None,
         ecological_counterfactual_frames: tuple = (),
     ) -> CheckerDecision:
+        self.last_failure_reason = ""
         if (
             not isinstance(certificate, ProofCertificateV2)
             or certificate.validate()
@@ -1225,7 +1232,10 @@ class FiniteRuleCompositionalCertificateChecker:
                 node, plan.new_scope, now,
             )
             if load_status is not None:
-                if load_status is ProofRevalidationStatus.FAIL:
+                if (
+                    load_status is ProofRevalidationStatus.FAIL
+                    and not self.last_failure_reason
+                ):
                     self.last_failure_reason = (
                         "FINITE_RULE_OR_EXPRESSION_BINDING_INVALID:" + node.rule_ref
                     )
