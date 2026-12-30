@@ -561,6 +561,22 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
                 counterfactual_frames if proof.proof_ref == root_proof.proof_ref
                 else frame_by_proof_ref.get(proof.proof_ref, ())
             )
+            # Coordinator revalidation replays every historical proof against
+            # the current root scope. Counterfactual evidence/scope snapshots
+            # remain immutable; only the frame's base-scope edge is rebound to
+            # this exact replay plan, as required by the V6 bundle contract.
+            base_scope_ref = getattr(
+                plan.new_scope, "open_domain_scope_snapshot_ref", "",
+            )
+            base_scope_snapshot = scope_snapshot_provider.snapshots.get(base_scope_ref)
+            if base_scope_snapshot is None:
+                raise AssertionError("R01 coordinator replay scope snapshot is unavailable")
+            frames = tuple(
+                replace(frame, base_scope_digest=base_scope_snapshot.scope_digest)
+                for frame in frames
+            )
+            if any(frame.validate() for frame in frames):
+                raise AssertionError("R01 coordinator counterfactual frame rebind is invalid")
             return base_builder.build(
                 plan, task, proof, certificate,
                 ecological_proof_reference_attestations=source_attestations,
