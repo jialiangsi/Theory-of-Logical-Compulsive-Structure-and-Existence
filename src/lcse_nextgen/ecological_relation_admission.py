@@ -604,10 +604,13 @@ class EcologicalRelationAdmissionGate:
             for binding in artifact.proof_reference_bindings:
                 if binding.source_kind != "LOCAL_PROOF_CERTIFICATE":
                     continue
-                dependency = self.revalidation_store.get_proof(binding.proof_ref)
-                if dependency is None and allow_unformalized_semantics:
-                    stored_dependency = self.local_scope_store.get_proof(binding.proof_ref)
-                    dependency = getattr(stored_dependency, "proof", stored_dependency)
+                # Artifact bindings refer to the immutable source proof and
+                # its source scope. Prefer that historical row; revalidation
+                # stores may also contain a replayed copy in the expanded scope.
+                stored_dependency = self.local_scope_store.get_proof(binding.proof_ref)
+                dependency = getattr(stored_dependency, "proof", stored_dependency)
+                if dependency is None:
+                    dependency = self.revalidation_store.get_proof(binding.proof_ref)
                 if not isinstance(dependency, LocalProofRecord) or dependency.validate():
                     raise ValueError("ECOLOGICAL_ADMISSION_DEPENDENCY_PROOF_MISSING")
                 if (
