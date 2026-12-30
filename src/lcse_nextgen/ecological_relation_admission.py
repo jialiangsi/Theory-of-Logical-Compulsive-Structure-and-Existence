@@ -4,8 +4,9 @@ An ecological relation artifact and a successful replay result are inputs, not
 an admission decision. This gate independently checks their exact bindings.
 """
 
-import traceback
 from __future__ import annotations
+
+import traceback
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
