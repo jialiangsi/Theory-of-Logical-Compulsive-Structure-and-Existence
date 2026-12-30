@@ -327,18 +327,6 @@ class EcologicalRelationAdmissionCoordinator:
                 getattr(replay_result, "status", ""),
             )
             replay_issues = tuple(getattr(replay_result, "issues", ()))
-            if (
-                replay_status != "PASS"
-                or not getattr(replay_result, "replay_passed", False)
-            ):
-                return self._inconclusive(
-                    scope_snapshot,
-                    replay_issues[0] if replay_issues
-                    else "ECOLOGICAL_COORDINATOR_REPLAY_NOT_PASS",
-                    relation_ref=relation_ref,
-                    artifact_digest=artifact_digest,
-                    plan_id=getattr(replay_result, "plan_id", ""),
-                )
             plan_id = getattr(replay_result, "plan_id", "")
             proof_replay_bundle = None
             if is_environment_derivation:
@@ -364,13 +352,23 @@ class EcologicalRelationAdmissionCoordinator:
                     getattr(replay_result, "status", ""),
                 )
                 if task_record is None:
-                    raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_TASK_READBACK_MISSING")
+                    raise ValueError(
+                        replay_issues[0] if replay_issues
+                        else "ECOLOGICAL_COORDINATOR_ROOT_TASK_READBACK_MISSING"
+                    )
                 task_status = getattr(
                     getattr(task_record, "status", None), "value",
                     getattr(task_record, "status", ""),
                 )
                 if task_status not in {"PASS", "INCONCLUSIVE"}:
-                    raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_TASK_NOT_TERMINAL")
+                    raise ValueError(
+                        replay_issues[0] if replay_issues
+                        else (
+                            "ECOLOGICAL_COORDINATOR_ROOT_TASK_FAILED"
+                            if task_status == "FAIL"
+                            else "ECOLOGICAL_COORDINATOR_ROOT_TASK_NOT_TERMINAL"
+                        )
+                    )
                 if replay_status != task_status:
                     raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_REPLAY_STATUS_MISMATCH")
                 root_receipt_digest = getattr(task_record, "receipt_digest", "")
