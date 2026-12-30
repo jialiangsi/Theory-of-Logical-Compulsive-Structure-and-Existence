@@ -617,6 +617,20 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
     assert decision.artifact_digest == artifact.content_digest
     assert len(decision.semantic_proof_digest) == 64
     assert set(direct_local_refs).issubset(decision.verified_proof_refs)
+    replay_plan = revalidation_store.get_plan(decision.replay_plan_id)
+    assert replay_plan is not None and replay_plan.validate() == ()
+    assert len(replay_plan.tasks) >= len(direct_local_refs) + 1
+    for task in replay_plan.tasks:
+        task_record = revalidation_store.get_task_record(task.task_id)
+        assert task_record is not None
+        assert getattr(task_record.status, "value", task_record.status) == "PASS"
+        assert task_record.receipt_digest
+        assert revalidation_store.get_receipt(task_record.receipt_digest) is not None
+        assert bundle_store.get_by_task_id(task.task_id) is not None
+        outcome = task_record.outcome
+        assert outcome is not None and outcome.new_proof is not None
+        stored_new_proof = local_scope_store.get_proof(outcome.new_proof.proof_ref)
+        assert getattr(stored_new_proof, "proof", None) == outcome.new_proof
     assert revalidation_store.verify_integrity(state["source_verifier"])
     assert bundle_store.verify_integrity()
     assert local_scope_store.verify_integrity()
