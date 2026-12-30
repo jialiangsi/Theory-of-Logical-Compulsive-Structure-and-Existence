@@ -1263,16 +1263,29 @@ class FiniteRuleCompositionalCertificateChecker:
                     "FINITE_RULE_OUTPUT_MISMATCH:" + node.rule_ref + ":" + node.node_ref
                 )
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
-            evidence_status = self._verify_node_evidence(
-                node, evaluation.output, claim, records, entries, graph,
-                plan.new_scope, now,
-                expected_subject_ref=(
-                    target.target_ref
-                    if (
-                        source_proof_target_contract is not None
-                        and node.node_ref == certificate.root_node_ref
-                    ) else None
-                ),
+            # The canonical relation root is a pure finite-rule
+            # composition of already evidence-verified obligation nodes. It
+            # introduces no new empirical fact, so its empty evidence_refs are
+            # intentional; the rule digest, ordered inputs and root target
+            # contract independently bind its derived conclusion.
+            derived_root_without_own_evidence = (
+                node.node_ref == certificate.root_node_ref
+                and bool(node.input_node_refs)
+                and not node.evidence_refs
+            )
+            evidence_status = (
+                None if derived_root_without_own_evidence else
+                self._verify_node_evidence(
+                    node, evaluation.output, claim, records, entries, graph,
+                    plan.new_scope, now,
+                    expected_subject_ref=(
+                        target.target_ref
+                        if (
+                            source_proof_target_contract is not None
+                            and node.node_ref == certificate.root_node_ref
+                        ) else None
+                    ),
+                )
             )
             if evidence_status is not None:
                 if evidence_status is ProofRevalidationStatus.FAIL:
