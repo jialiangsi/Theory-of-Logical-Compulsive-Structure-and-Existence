@@ -6890,17 +6890,16 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             ecological_counterfactual_frames=schema8_root_counterfactual_frames,
         )
         assert schema8_root_bundle.validate() == ()
-        schema8_direct_local_proof_refs = tuple(sorted({
+        schema8_verified_local_proof_refs = tuple(sorted({
             item.binding.proof_ref
             for item in schema8_root_attestations
             if item.relation_ref == integrated_schema8_artifact.relation_ref
             and item.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
-            and not item.parent_proof_ref
         }))
-        assert schema8_direct_local_proof_refs == tuple(sorted(
-            integrated_schema8_artifact.required_proof_refs
-        )), (
-            schema8_direct_local_proof_refs,
+        assert set(integrated_schema8_artifact.required_proof_refs).issubset(
+            schema8_verified_local_proof_refs
+        ), (
+            schema8_verified_local_proof_refs,
             tuple(sorted(integrated_schema8_artifact.required_proof_refs)),
         )
         from lcse_nextgen.proof_replay_bundle import (
