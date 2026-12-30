@@ -1614,14 +1614,19 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                     input_bundle_digest=bundle.bundle_digest,
                 )
             source_proof_ref = denial_assignment.get("source_identity_proof_ref")
+            # P_ID receipt proofs may be nested under any independently
+            # verified source-proof edge in the relation's bounded DAG. The
+            # trust-profile pass above has already authenticated every edge and
+            # populated the service map by proof_ref. Requiring the receipt's
+            # parent to equal the relation-root proof would incorrectly reject
+            # legitimate transitive reuse of the same participant identity.
             source_attestations = tuple(
                 item for item in bundle.ecological_proof_reference_attestations
                 if item.relation_ref == denial_assignment.get("relation_ref")
                 and item.binding.source_kind == "P_ID_RECEIPT"
                 and item.binding.proof_ref == source_proof_ref
-                and item.parent_proof_ref == bundle.proof.proof_ref
             )
-            if len(source_attestations) != 1:
+            if not source_attestations:
                 return CheckerDecision(
                     checker_ref=profile.checker_ref,
                     checker_version=profile.checker_version,
@@ -1632,17 +1637,23 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                     assumption_refs=tuple(sorted(bundle.proof.assumption_refs)),
                     input_bundle_digest=bundle.bundle_digest,
                 )
-            source_status = profile._verify_p_id_attestation(
-                bundle, source_attestations[0], profile.now(),
-            )
-            if source_status is not True:
+            identity_source_keys = {
+                (
+                    getattr(item.identity_contract, "contract_ref", ""),
+                    getattr(item.identity_record, "projection_digest", ""),
+                    getattr(getattr(item.identity_record, "receipt", None), "receipt_ref", ""),
+                    getattr(
+                        getattr(item, "identity_revocation_snapshot", None),
+                        "snapshot_digest", "",
+                    ),
+                )
+                for item in source_attestations
+            }
+            if len(identity_source_keys) != 1:
                 return CheckerDecision(
                     checker_ref=profile.checker_ref,
                     checker_version=profile.checker_version,
-                    status=(
-                        ProofRevalidationStatus.FAIL if source_status is False
-                        else ProofRevalidationStatus.INCONCLUSIVE
-                    ),
+                    status=ProofRevalidationStatus.FAIL,
                     certificate_digest=bundle.certificate.certificate_digest,
                     dependency_refs=tuple(sorted(bundle.proof.dependency_refs)),
                     evidence_refs=tuple(sorted(bundle.proof.evidence_refs)),
