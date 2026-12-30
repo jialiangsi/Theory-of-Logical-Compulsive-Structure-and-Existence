@@ -679,7 +679,10 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
                     evidence_mismatches = tuple(
                         (
                             binding.proof_ref,
-                            tuple(root_nodes[binding.certificate_node_ref].evidence_refs),
+                            (
+                                tuple(root_nodes[binding.certificate_node_ref].evidence_refs)
+                                if binding.certificate_node_ref in root_nodes else ()
+                            ),
                             tuple(binding.source_evidence_refs),
                         )
                         for binding in expected_direct.values()
