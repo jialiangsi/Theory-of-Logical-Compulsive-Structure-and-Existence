@@ -458,6 +458,9 @@ class EcologicalRelationAdmissionGate:
                 certificate=certificate, target_contract=contract,
             )
             if artifact_issues:
+                self.last_failure_detail = (
+                    "ARTIFACT_VALIDATION:" + ",".join(artifact_issues)
+                )[:1024]
                 raise ValueError("ECOLOGICAL_ADMISSION_ARTIFACT_BINDING_INVALID")
             verified_refs, participant_identity_evidence = self._verify_participant_identity_bindings(
                 artifact, scope_snapshot, tenant, now,
