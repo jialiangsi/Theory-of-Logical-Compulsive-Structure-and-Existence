@@ -764,9 +764,16 @@ class ProofReplayInputBundle:
                 (node.rule_ref, node.rule_version, node.rule_digest)
                 for source_certificate in certificates_for_rules
                 for node in source_certificate.nodes
-                if node.node_kind not in {
-                    P_ID_IDENTITY_NODE_KIND, P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
-                }
+                if (
+                    node.node_kind not in {
+                        P_ID_IDENTITY_NODE_KIND, P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+                    }
+                    and not (
+                        node.rule_ref == P_ID_COUNTERFACTUAL_DENIAL_RULE_REF
+                        and node.rule_version == P_ID_COUNTERFACTUAL_DENIAL_RULE_VERSION
+                        and node.rule_digest == P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST
+                    )
+                )
             }
             actual = set()
             for artifact in self.rule_artifacts:
@@ -995,10 +1002,28 @@ class ProofReplayInputBundle:
                                     issues.append(
                                         "PROOF_REPLAY_BUNDLE_ELEMENT_FRAME_COUNTERFACTUAL_RELATION_CONSTRAINT_BASIS_MISMATCH"
                                     )
-            denial_nodes = tuple(
-                node for node in self.certificate.nodes
-                if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
-            ) if isinstance(self.certificate, ProofCertificateV2) else ()
+            counterfactual_certificates = (
+                [self.certificate]
+                if isinstance(self.certificate, ProofCertificateV2) else []
+            )
+            counterfactual_certificates.extend(
+                item.source_certificate
+                for item in self.ecological_proof_reference_attestations
+                if isinstance(item.source_certificate, ProofCertificateV2)
+            )
+            denial_nodes_by_ref = {}
+            for source_certificate in counterfactual_certificates:
+                for node in source_certificate.nodes:
+                    if (
+                        node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+                        or (
+                            node.rule_ref == P_ID_COUNTERFACTUAL_DENIAL_RULE_REF
+                            and node.rule_version == P_ID_COUNTERFACTUAL_DENIAL_RULE_VERSION
+                            and node.rule_digest == P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST
+                        )
+                    ):
+                        denial_nodes_by_ref[node.node_ref] = node
+            denial_nodes = tuple(denial_nodes_by_ref[key] for key in sorted(denial_nodes_by_ref))
             expected_keys = tuple(sorted(
                 (
                     node.output_structure.get("assignment", {}).get("relation_ref", ""),
@@ -1214,15 +1239,17 @@ class ProofReplayInputBundle:
                     except (AttributeError, TypeError, ValueError):
                         issues.append("PROOF_REPLAY_BUNDLE_P_ID_ATTESTATION_SCOPE_INVALID")
                 else:
-                    task = attestation.source_revalidation_task
+                    source_scope = attestation.source_revalidation_scope
                     if (
                         not isinstance(self.plan, ProofRevalidationPlan)
                         or attestation.source_proof.scope.tenant_ref != self.plan.new_scope.tenant_ref
-                        or task not in self.plan.tasks
-                        or task.new_scope_digest != self.plan.new_scope.scope_digest
-                        or attestation.source_revalidation_receipt.new_scope_digest
-                            != self.plan.new_scope.scope_digest
+                        or source_scope.tenant_ref != self.plan.new_scope.tenant_ref
                     ):
+                        # A root relation bundle carries independently replayed
+                        # source-task attestations whose tasks belong to their own
+                        # frozen source scopes, not to the root task's plan. The
+                        # attestation's own validator already binds task, receipt,
+                        # source proof and source_revalidation_scope digests.
                         issues.append("PROOF_REPLAY_BUNDLE_LOCAL_ATTESTATION_TASK_MISMATCH")
             from .relation_semantics import EcologicalRelationConstraint
             constraints = tuple(
