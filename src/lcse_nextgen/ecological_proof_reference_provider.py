@@ -261,6 +261,7 @@ class EcologicalProofReferenceAttestationProvider:
                 rule_version=node.rule_version,
                 rule_digest=node.rule_digest,
                 expected_output_digest=node.output_digest,
+                source_evidence_refs=node.evidence_refs,
             )
             if (
                 binding.validate()
