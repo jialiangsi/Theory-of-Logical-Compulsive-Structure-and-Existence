@@ -354,6 +354,7 @@ class EcologicalRelationAdmissionGate:
         now = now or datetime.now(timezone.utc)
         if not isinstance(now, datetime) or now.tzinfo is None:
             raise ValueError("ECOLOGICAL_ADMISSION_NOW_MUST_BE_AWARE")
+        self.last_failure_detail = ""
         issues: list[str] = []
         relation_ref = ""
         scope_digest = ""
@@ -621,6 +622,24 @@ class EcologicalRelationAdmissionGate:
                     or dependency.certificate_digest != binding.source_certificate_digest
                     or dependency.scope.target_contract_ref != binding.source_contract_ref
                 ):
+                    self.last_failure_detail = (
+                        "DEPENDENCY_PROOF_BINDING:" + repr({
+                            "proof_ref": (dependency.proof_ref, binding.proof_ref),
+                            "proof_kind": dependency.proof_kind.value,
+                            "tenant": (dependency.scope.tenant_ref, tenant),
+                            "scope_digest": (
+                                dependency.scope.scope_digest, binding.source_scope_digest,
+                            ),
+                            "certificate_digest": (
+                                dependency.certificate_digest,
+                                binding.source_certificate_digest,
+                            ),
+                            "target_contract_ref": (
+                                dependency.scope.target_contract_ref,
+                                binding.source_contract_ref,
+                            ),
+                        })
+                    )[:1024]
                     raise ValueError("ECOLOGICAL_ADMISSION_DEPENDENCY_PROOF_BINDING_INVALID")
                 local_dependency_proofs[binding.proof_ref] = dependency
             p_id_refs = {
@@ -736,14 +755,15 @@ class EcologicalRelationAdmissionGate:
                 verified_refs, (), semantic_proof_digest,
             )
         except Exception as exc:
-            frames = traceback.extract_tb(exc.__traceback__)[-8:]
-            frame_detail = ">".join(
-                item.filename.rsplit("/", 1)[-1] + ":" + item.name
-                + ":" + str(item.lineno) for item in frames
-            )
-            self.last_failure_detail = (
-                type(exc).__name__ + ":" + str(exc)[:160] + ":" + frame_detail
-            )[:1024]
+            if not self.last_failure_detail:
+                frames = traceback.extract_tb(exc.__traceback__)[-8:]
+                frame_detail = ">".join(
+                    item.filename.rsplit("/", 1)[-1] + ":" + item.name
+                    + ":" + str(item.lineno) for item in frames
+                )
+                self.last_failure_detail = (
+                    type(exc).__name__ + ":" + str(exc)[:160] + ":" + frame_detail
+                )[:1024]
             code = str(exc).split("|", 1)[0]
             if not code or not all(ch.isupper() or ch.isdigit() or ch == "_" for ch in code):
                 code = "ECOLOGICAL_ADMISSION_UNCLASSIFIED_FAILURE"
