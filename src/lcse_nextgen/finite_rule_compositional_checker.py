@@ -1289,8 +1289,11 @@ class FiniteRuleCompositionalCertificateChecker:
                     expected_subject_ref=(
                         target.target_ref
                         if (
-                            source_proof_target_contract is not None
-                            and node.node_ref == certificate.root_node_ref
+                            node.node_ref == certificate.root_node_ref
+                            and (
+                                source_proof_target_contract is not None
+                                or target.expected_effect.startswith("ECOLOGICAL_RELATION:")
+                            )
                         ) else None
                     ),
                 )
