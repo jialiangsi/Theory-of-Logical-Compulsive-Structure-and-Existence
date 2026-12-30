@@ -19,7 +19,10 @@ from typing import Any, Mapping
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from .evidence import HMACEvidenceRevocationVerifier, HMACEvidenceVerifier
-from .finite_rule_compositional_checker import FiniteRuleCompositionalCertificateChecker
+from .finite_rule_compositional_checker import (
+    FiniteRuleCompositionalCertificateChecker,
+    _counterfactual_frames_for_certificate,
+)
 from .checker_executor import CheckerDecision
 from .proof_revalidation import (
     Ed25519ProofRevalidationVerifier, HMACProofRevalidationVerifier,
@@ -1711,7 +1714,9 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
         bundle.plan, bundle.task, bundle.proof, bundle.certificate,
         idempotency_key=bundle.task.task_id, heartbeat=lambda: None,
         source_proof_target_contract=bundle.source_proof_target_contract,
-        ecological_counterfactual_frames=bundle.ecological_counterfactual_frames,
+        ecological_counterfactual_frames=_counterfactual_frames_for_certificate(
+            bundle.certificate, bundle.ecological_counterfactual_frames,
+        ),
     )
     decision = replace(decision, input_bundle_digest=bundle.bundle_digest)
     issues = decision.validate(bundle.task)
