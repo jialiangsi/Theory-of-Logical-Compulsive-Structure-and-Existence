@@ -257,10 +257,15 @@ class EcologicalRelationAdmissionCoordinator:
                 binding.proof_ref for binding in artifact.proof_reference_bindings
                 if binding.source_kind == "P_ID_RECEIPT"
             }
-            # P_ID receipt refs and local proof-certificate refs are distinct
-            # typed inputs. The artifact.required_proof_refs set is local-proof
-            # only; participant_identity_bindings owns the P_ID receipt refs.
-            required_local_refs = tuple(sorted(set(artifact.required_proof_refs)))
+            # Schema/8 freezes required_proof_refs as local-proof-only; the
+            # participant P_ID receipt refs live exclusively in the typed identity
+            # bindings. Earlier schema versions included those identity refs in the
+            # legacy required_proof_refs closure, so retain their historical projection.
+            required_refs = set(artifact.required_proof_refs)
+            if artifact.schema_version == "lcse-ecological-relation-proof/8":
+                required_local_refs = tuple(sorted(required_refs))
+            else:
+                required_local_refs = tuple(sorted(required_refs - identity_refs))
             if (
                 local_refs != required_local_refs
                 or len(local_refs) != len(set(local_refs))
@@ -430,7 +435,7 @@ class EcologicalRelationAdmissionCoordinator:
                 + ":" + str(item.lineno) for item in frames
             )
             self.last_failure_detail = (
-                type(exc).__name__ + ":" + str(exc)[:160] + ":" + frame_detail
+                type(exc).__name__ + ":" + str(exc)[:768] + ":" + frame_detail
             )[:1024]
             return self._inconclusive(
                 scope_snapshot, self._issue_code(exc),
