@@ -617,9 +617,11 @@ class EcologicalRelationAdmissionGate:
                         continue
                     if not isinstance(candidate, LocalProofRecord) or candidate.validate():
                         continue
+                    # Source proof kinds are governed by LocalProofRecord
+                    # validation and the independent V6 replay; parameterized
+                    # and structural-identity leaves are valid typed inputs too.
                     candidate_match = (
                         candidate.proof_ref == binding.proof_ref
-                        and candidate.proof_kind.value == "INSTANCE"
                         and candidate.scope.tenant_ref == tenant
                         and candidate.scope.scope_digest == binding.source_scope_digest
                         and candidate.certificate_digest == binding.source_certificate_digest
