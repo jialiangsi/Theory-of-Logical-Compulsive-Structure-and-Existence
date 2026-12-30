@@ -611,8 +611,15 @@ def _build_local_source(
         output_digest=digest(output),
     )
     nodes = tuple(child_nodes) + (root,)
+    source_evidence_closure = tuple(sorted(set(
+        (*evidence_refs, *(
+            evidence_ref
+            for binding in child_bindings
+            for evidence_ref in binding.source_evidence_refs
+        ))
+    )))
     complete_evidence_refs = tuple(sorted(set(
-        evidence_refs if certificate_evidence_refs is None
+        source_evidence_closure if certificate_evidence_refs is None
         else certificate_evidence_refs
     )))
     certificate = ProofCertificateV2(
