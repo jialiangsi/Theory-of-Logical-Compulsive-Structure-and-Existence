@@ -573,7 +573,31 @@ class EcologicalRelationAdmissionGate:
                         ):
                             record = getattr(item, "identity_record", None)
                             receipt_ref = getattr(getattr(record, "receipt", None), "receipt_ref", "")
-                            if not receipt_ref or self.identity_record_store.get(receipt_ref) != record:
+                            stored_record = (
+                                self.identity_record_store.get(receipt_ref) if receipt_ref else None
+                            )
+                            # The replay bundle is canonical-JSON hydrated. Tuple/list
+                            # representation may therefore differ from the in-memory
+                            # source record even when the durable content is identical.
+                            # Compare the signed receipt and content-addressed payloads,
+                            # not Python container equality.
+                            if (
+                                not isinstance(record, PSIdentityRecord)
+                                or record.validate()
+                                or not isinstance(stored_record, PSIdentityRecord)
+                                or stored_record.validate()
+                                or stored_record.tenant_ref != record.tenant_ref
+                                or stored_record.receipt.receipt_ref != receipt_ref
+                                or record.receipt.receipt_ref != receipt_ref
+                                or stored_record.receipt.signature != record.receipt.signature
+                                or stored_record.projection_digest != record.projection_digest
+                                or stored_record.created_at != record.created_at
+                                or digest(stored_record.certificate_payload)
+                                    != digest(record.certificate_payload)
+                            ):
+                                self.last_failure_detail = (
+                                    "BASELINE_P_ID_READBACK_MISMATCH:" + str(receipt_ref)
+                                )[:1024]
                                 raise ValueError("ECOLOGICAL_ADMISSION_BASELINE_P_ID_READBACK_MISMATCH")
             if (
                 getattr(semantic_availability, "value", semantic_availability) != "FORMALIZED"
