@@ -521,15 +521,39 @@ class EcologicalRelationAdmissionGate:
                         )
                     ):
                         raise ValueError("ECOLOGICAL_ADMISSION_V6_PROOF_REPLAY_BUNDLE_BINDING_MISMATCH")
+                    trust_profile = self.proof_reference_trust_profile
                     if (
-                        self.proof_reference_trust_profile is None
+                        trust_profile is None
                         or not callable(getattr(
-                            self.proof_reference_trust_profile, "verify_ecological_artifacts", None,
+                            trust_profile, "verify_ecological_artifacts", None,
                         ))
-                        or self.proof_reference_trust_profile.verify_ecological_artifacts(
-                            proof_replay_bundle
-                        ) is not True
                     ):
+                        self.last_failure_detail = "SOURCE_CLOSURE_TRUST_PROFILE_MISSING_OR_INVALID"
+                        raise ValueError("ECOLOGICAL_ADMISSION_V6_PROOF_SOURCE_CLOSURE_INVALID")
+                    if trust_profile.verify_ecological_artifacts(proof_replay_bundle) is not True:
+                        artifact_obligations = set(artifact.proof_obligation_kinds)
+                        profile_map = getattr(trust_profile, "ecological_rule_profiles", {})
+                        profile_rules = profile_map.get(
+                            (constraint.relation_kind.value, artifact.schema_version),
+                            profile_map.get(constraint.relation_kind.value, {}),
+                        )
+                        allowed_obligations = (
+                            set(profile_rules) if isinstance(profile_rules, dict) else set()
+                        )
+                        missing_obligations = tuple(sorted(artifact_obligations - allowed_obligations))
+                        extra_obligations = tuple(sorted(allowed_obligations - artifact_obligations))
+                        profile_ref = getattr(trust_profile, "trust_profile_ref", "UNIDENTIFIED")
+                        profile_reason = getattr(
+                            trust_profile, "last_ecological_artifact_failure_reason", "",
+                        )
+                        self.last_failure_detail = (
+                            "SOURCE_CLOSURE_PROFILE_REJECTED:"
+                            + str(profile_ref)
+                            + ":schema=" + str(artifact.schema_version)
+                            + ":missing=" + ",".join(missing_obligations)
+                            + ":extra=" + ",".join(extra_obligations)
+                            + ":reason=" + str(profile_reason)
+                        )[:1024]
                         raise ValueError("ECOLOGICAL_ADMISSION_V6_PROOF_SOURCE_CLOSURE_INVALID")
                     semantic_attestations = tuple(
                         item for item in proof_replay_bundle.ecological_proof_reference_attestations
