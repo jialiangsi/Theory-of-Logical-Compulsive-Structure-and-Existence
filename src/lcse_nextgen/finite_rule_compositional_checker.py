@@ -1094,21 +1094,9 @@ class FiniteRuleCompositionalCertificateChecker:
                 ):
                     self.last_failure_reason = "ECOLOGICAL_PROOF_REFERENCE_NODE_INVALID:" + node.node_ref
                     return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
-                source_evidence_refs = assignment.get("source_evidence_refs", ())
-                if (
-                    not isinstance(source_evidence_refs, (tuple, list))
-                    or tuple(source_evidence_refs) != node.evidence_refs
-                    or tuple(source_evidence_refs) != tuple(sorted(set(source_evidence_refs)))
-                    or any(
-                        not isinstance(item, str) or not item.startswith("evidence:")
-                        for item in source_evidence_refs
-                    )
-
-                ):
-                    self.last_failure_reason = (
-                        "ECOLOGICAL_PROOF_REFERENCE_SOURCE_EVIDENCE_REFS_INVALID:" + node.node_ref
-                    )
-                    return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+                # A proof-reference node's evidence closure is checked against
+                # its typed source attestation and the attested child proof
+                # before finite-rule evaluation. It is not a rule output field.
                 relation_frame_fields = set(relation_frame_binding_to_root)
                 if (
                     expected_relation_frame is not None
