@@ -4250,8 +4250,15 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             idempotency_key=source_task.task_id,
             heartbeat=lambda: None,
         )
+        if decision.status is not ProofRevalidationStatus.PASS:
+            from lcse_nextgen.proof_checker_worker import evaluate_bundle
+            diagnostic_decision = evaluate_bundle(source_bundle, profile)
+            diagnostic_reason = getattr(profile, "last_v6_failure_reason", "")
+        else:
+            diagnostic_decision = None
+            diagnostic_reason = ""
         assert decision.status is ProofRevalidationStatus.PASS, (
-            letter, decision.status, decision,
+            letter, decision.status, diagnostic_reason, diagnostic_decision, decision,
         )
         assert decision.input_bundle_digest == source_bundle.bundle_digest
         source_worker_decisions[proof_ref] = decision
