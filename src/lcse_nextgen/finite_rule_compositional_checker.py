@@ -1062,6 +1062,7 @@ class FiniteRuleCompositionalCertificateChecker:
                     None,
                 )
                 if parent_node is None or parent_ref not in outputs:
+                    self.last_failure_reason = "COUNTERFACTUAL_DENIAL_PARENT_OUTPUT_MISSING:" + node.node_ref
                     return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
                 try:
                     verification = self.p_id_identity_node_verifier.verify_counterfactual_denial_node(
@@ -1090,6 +1091,10 @@ class FiniteRuleCompositionalCertificateChecker:
                     return self._decision(
                         proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
                     )
+                self.last_failure_reason = (
+                    "COUNTERFACTUAL_DENIAL_VERIFICATION_NOT_PROVEN:"
+                    + str(status) + ":" + node.node_ref
+                )
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
 
             rule, document, load_status = self._load_rule_and_expression(
@@ -1105,6 +1110,9 @@ class FiniteRuleCompositionalCertificateChecker:
             for parent_ref, slot_ref in zip(node.input_node_refs, node.input_slot_refs):
                 parent_output = outputs.get(parent_ref)
                 if parent_output is None:
+                    self.last_failure_reason = (
+                        "FINITE_RULE_PARENT_OUTPUT_MISSING:" + node.node_ref + ":" + parent_ref
+                    )
                     return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
                 input_outputs[slot_ref] = parent_output
             evaluation = (
@@ -1115,11 +1123,17 @@ class FiniteRuleCompositionalCertificateChecker:
             if evaluation.status is CheckStatus.UNKNOWN:
                 return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
             if evaluation.status is CheckStatus.FAIL:
+                self.last_failure_reason = (
+                    "FINITE_RULE_EVALUATION_FAIL:" + node.rule_ref + ":" + node.node_ref
+                )
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
             if (
                 evaluation.output != dict(node.output_structure)
                 or evaluation.output_digest != node.output_digest
             ):
+                self.last_failure_reason = (
+                    "FINITE_RULE_OUTPUT_MISMATCH:" + node.rule_ref + ":" + node.node_ref
+                )
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
             evidence_status = self._verify_node_evidence(
                 node, evaluation.output, claim, records, entries, graph,
@@ -1133,6 +1147,10 @@ class FiniteRuleCompositionalCertificateChecker:
                 ),
             )
             if evidence_status is not None:
+                if evidence_status is ProofRevalidationStatus.FAIL:
+                    self.last_failure_reason = (
+                        "FINITE_RULE_NODE_EVIDENCE_FAIL:" + node.rule_ref + ":" + node.node_ref
+                    )
                 return self._decision(proof, certificate, evidence_status)
             if not set(node.assumption_refs).issubset(set(plan.new_scope.assumptions)):
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
@@ -1140,6 +1158,7 @@ class FiniteRuleCompositionalCertificateChecker:
 
         root_output = outputs.get(certificate.root_node_ref)
         if root_output is None:
+            self.last_failure_reason = "CERTIFICATE_ROOT_OUTPUT_MISSING"
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         if source_proof_target_contract is not None and (
             tuple(sorted(local_reference_proof_refs))
@@ -1157,6 +1176,7 @@ class FiniteRuleCompositionalCertificateChecker:
                 certificate.assumption_refs
             )
         ):
+            self.last_failure_reason = "ROOT_TARGET_CONTRACT_OUTPUT_MISMATCH"
             return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
 
         root_node = next(
