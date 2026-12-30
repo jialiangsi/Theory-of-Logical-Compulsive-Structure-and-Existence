@@ -605,40 +605,42 @@ class EcologicalRelationAdmissionGate:
             for binding in artifact.proof_reference_bindings:
                 if binding.source_kind != "LOCAL_PROOF_CERTIFICATE":
                     continue
-                # Artifact bindings refer to the immutable source proof and
-                # its source scope. Prefer that historical row; revalidation
-                # stores may also contain a replayed copy in the expanded scope.
-                stored_dependency = self.local_scope_store.get_proof(binding.proof_ref)
-                dependency = getattr(stored_dependency, "proof", stored_dependency)
+                # Resolve the exact historical source proof by its full typed
+                # binding. A replayed proof with the same ref may exist in the
+                # expanded-scope store and must never shadow the source record.
+                dependency = None
+                dependency_candidates = []
+                for source_store in (self.revalidation_store, self.local_scope_store):
+                    stored_dependency = source_store.get_proof(binding.proof_ref)
+                    candidate = getattr(stored_dependency, "proof", stored_dependency)
+                    if candidate is None:
+                        continue
+                    if not isinstance(candidate, LocalProofRecord) or candidate.validate():
+                        continue
+                    candidate_match = (
+                        candidate.proof_ref == binding.proof_ref
+                        and candidate.proof_kind.value == "INSTANCE"
+                        and candidate.scope.tenant_ref == tenant
+                        and candidate.scope.scope_digest == binding.source_scope_digest
+                        and candidate.certificate_digest == binding.source_certificate_digest
+                        and candidate.scope.target_contract_ref == binding.source_contract_ref
+                    )
+                    dependency_candidates.append({
+                        "proof_kind": candidate.proof_kind.value,
+                        "scope_digest": candidate.scope.scope_digest,
+                        "certificate_digest": candidate.certificate_digest,
+                        "target_contract_ref": candidate.scope.target_contract_ref,
+                        "matches": candidate_match,
+                    })
+                    if candidate_match:
+                        dependency = candidate
+                        break
                 if dependency is None:
-                    dependency = self.revalidation_store.get_proof(binding.proof_ref)
-                if not isinstance(dependency, LocalProofRecord) or dependency.validate():
-                    raise ValueError("ECOLOGICAL_ADMISSION_DEPENDENCY_PROOF_MISSING")
-                if (
-                    dependency.proof_ref != binding.proof_ref
-                    or dependency.proof_kind.value != "INSTANCE"
-                    or dependency.scope.tenant_ref != tenant
-                    or dependency.scope.scope_digest != binding.source_scope_digest
-                    or dependency.certificate_digest != binding.source_certificate_digest
-                    or dependency.scope.target_contract_ref != binding.source_contract_ref
-                ):
+                    if not dependency_candidates:
+                        raise ValueError("ECOLOGICAL_ADMISSION_DEPENDENCY_PROOF_MISSING")
                     self.last_failure_detail = (
-                        "DEPENDENCY_PROOF_BINDING:" + repr({
-                            "proof_ref": (dependency.proof_ref, binding.proof_ref),
-                            "proof_kind": dependency.proof_kind.value,
-                            "tenant": (dependency.scope.tenant_ref, tenant),
-                            "scope_digest": (
-                                dependency.scope.scope_digest, binding.source_scope_digest,
-                            ),
-                            "certificate_digest": (
-                                dependency.certificate_digest,
-                                binding.source_certificate_digest,
-                            ),
-                            "target_contract_ref": (
-                                dependency.scope.target_contract_ref,
-                                binding.source_contract_ref,
-                            ),
-                        })
+                        "DEPENDENCY_PROOF_BINDING_CANDIDATES:"
+                        + repr(dependency_candidates)
                     )[:1024]
                     raise ValueError("ECOLOGICAL_ADMISSION_DEPENDENCY_PROOF_BINDING_INVALID")
                 local_dependency_proofs[binding.proof_ref] = dependency
