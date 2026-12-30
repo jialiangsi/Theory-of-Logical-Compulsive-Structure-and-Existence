@@ -635,3 +635,19 @@ The generic V2 obligation-witness manifest component is implemented in the exist
 Verified HEAD `07094aa7746b51a5d5ec16a6508643afb478b318fea664ef6b7545f899a39582`; API pushed_at `2026-12-30T20:29:23Z`; CI [52833895290](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52833895290) SUCCESS 5/5 (Python 3.11/3.12/3.13 each 1037 passed, 7 skipped, 1 warning; PostgreSQL 16 success; Alpha acceptance success).
 
 This is a component subgate only. R02 remains ACTIVE and NOT ACCEPTED. Next: integrate the shared schema/9 discriminated artifact envelope and R02 typed semantic binding in the existing replay/artifact owners, then connect V6/PostgreSQL/Coordinator/Admission/SIR. No duplicate engine/store/worker/harness; no R01 reopening; #14 remains excluded.
+
+
+## 29. R02 schema/9 component checkpoint — 2026-12-30 21:08Z
+
+The latest verified code/test checkpoint is `f39d9139d3dfaae0221371c01730051fb44f63f28236dbec2eaf5a9134adb744` on `research/r01-current-recovery-2026-12-29`; repository API `pushed_at=2026-12-30T21:08:04Z`. CI [52840244448](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52840244448) is SUCCESS 5/5: Python 3.11/3.12/3.13 each 1043 passed, 7 skipped, 1 warning; PostgreSQL 16 and Alpha acceptance passed.
+
+R02-S9-ART1 is component-implemented in existing canonical owners: shared schema/9 artifact envelope; R02 typed semantic binding; generic witness manifest V2; common proof-reference and root-assignment digest commitments; one shared finite-rule root composer; strict PostgreSQL payload parser; strict V6 hydration with schema/8 compatibility. #14 is rejected by the same-rank root composer. This is not R02 acceptance.
+
+Non-negotiable remaining R02 acceptance:
+1. semantic evaluator recomputation from source-grounded proof facts, with Γ0 A identity, source P(S) breakage/category alienation and Γ1 independent B_i identities;
+2. exact R(S_n) establishment/minimality/non-substitutability and relation-denial/participant-category-impact witnesses;
+3. temporal AdmissionGate: A against nested baseline Γ0 scope/evidence; B_i against expanded/current Γ1;
+4. same schema/9 artifact through ProofCertificateV2, isolated V6, PostgreSQL put/get digest parity, Coordinator, AdmissionGate and exact SIR relation gate;
+5. nearest-neighbor R01 and same-identity-update exclusions, tampering/revocation/scope-time drift/conflict/incomplete evidence/resource exhaustion, with UNKNOWN/INCONCLUSIVE fail-closed behavior.
+
+R01 remains ACCEPTED/FROZEN and schema/8 immutable. R02 alone remains ACTIVE; R03–R11 remain sequentially blocked. Do not create a parallel relation engine, identity system, proof worker, store, admission path or test harness. #5/#6 are reused; #14 is an independent-rank exclusion, not a closure condition.

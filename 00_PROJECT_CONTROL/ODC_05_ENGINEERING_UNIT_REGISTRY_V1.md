@@ -424,3 +424,16 @@ Latest verified branch HEAD `a8982903818a99d17342909e82b9e688822304f218c50c3ad30
 - Verification: CI [52833895290](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52833895290) SUCCESS 5/5. Python 3.11/3.12/3.13 each 1037 passed, 7 skipped, 1 warning; PostgreSQL 16 and Alpha acceptance jobs passed.
 - Non-goals: no R01 schema/8 modification; no relation-specific witness policy in the generic manifest; no schema/9 artifact/store/replay integration claimed; no R02 evaluator or admission claim.
 - Next: add the shared schema/9 discriminated artifact envelope and R02 semantic-binding variant, then integrate existing PostgreSQL parser and V6 replay-bundle hydration. R02 remains ACTIVE; R03–R11 remain blocked.
+
+
+## 15. R02-S9-ART1 — shared schema/9 artifact and replay component checkpoint
+
+- Parent work unit: **R02**. Child ID: **R02-S9-ART1**; this consolidates the schema/9 envelope, proof-reference/root frame, persistence parser and replay hydration. It is not a new relation engine, store, worker or harness.
+- Status: **COMPONENT IMPLEMENTED / CI VERIFIED; R02 ACCEPTANCE OPEN**.
+- Canonical owners: `ecological_relation_replay.py`, `postgres_ecological_relation_proof_artifact_store.py`, `proof_replay_bundle.py`; tests extend the existing `test_ecological_relation_replay.py`.
+- Code checkpoint: `f39d9139d3dfaae0221371c01730051fb44f63f28236dbec2eaf5a9134adb744`; branch `research/r01-current-recovery-2026-12-29`; API `pushed_at=2026-12-30T21:08:04Z`.
+- Commits in this implementation increment include `27a55dd`, `6841439`, `d13300e`, `3f6723f`, `e685873`, `ac34900`, `d184e46`, `7cf26c4`, `926aa5c`, `a8a0cd8`, `8152f4f`, `a25d9b4`, `d04b35a`, and `f39d913`.
+- Implemented: schema/9 discriminated artifact envelope; only active R02 typed semantic-binding variant; generic manifest V2 and exact contract-supplied witness coverage; proof-reference common-frame digest binding; root-assignment semantic/manifest digest commitment; shared finite-rule root composer; PostgreSQL payload parser for V2 manifest and typed semantic binding; strict V6 replay hydration with schema/8 optional-field compatibility and derived-digest validation; independent-rank #14 exclusion.
+- CI [52840244448](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52840244448) SUCCESS 5/5: Python 3.11/3.12/3.13 each 1043 passed, 7 skipped, 1 warning; PostgreSQL 16 and Alpha acceptance succeeded.
+- Acceptance boundary: this component test coverage does **not** yet prove a positive schema/9 artifact through real PostgreSQL put/get, V6 replay, Coordinator, AdmissionGate and SIR. No R02 evaluator or Γ0/Γ1 admission acceptance is claimed. Schema/8 R01 remains immutable.
+- Next finite predicate: implement the R02 semantic evaluator in the existing semantic owner; match the frozen Γ0 source P_ID projection and transition/category-alienation proof to the typed frame, independently validate every successor P_ID at Γ1, then verify relation obligations and denial witnesses. AdmissionGate temporal baseline/current-scope validation follows. R03–R11 remain blocked.

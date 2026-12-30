@@ -360,3 +360,14 @@ Code commits: `a7c844d753bf856a86dedcc409dc405db7508f1b22dedea5f920c008f5afe97b`
 CI [52833895290](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52833895290) is SUCCESS 5/5: Python 3.11/3.12/3.13 each 1037 passed, 7 skipped, 1 warning; PostgreSQL 16 and Alpha Compose/acceptance passed.
 
 This closes only the generic manifest V2 component. Schema/9 artifact-envelope integration, R02 semantic-binding variant, PostgreSQL/V6 hydration, evaluator, Γ0/Γ1 temporal P-ID admission and same-artifact Coordinator/Admission/SIR remain open. R01 schema/8 stays immutable. Continue with the shared schema/9 envelope; do not start R03.
+
+
+## 15. R02 schema/9 shared artifact/replay component — 2026-12-30 21:08Z
+
+Verified code/test checkpoint: branch `research/r01-current-recovery-2026-12-29`, HEAD `f39d9139d3dfaae0221371c01730051fb44f63f28236dbec2eaf5a9134adb744`, API `pushed_at=2026-12-30T21:08:04Z`. CI [52840244448](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52840244448) SUCCESS 5/5 (Python 3.11/3.12/3.13 each 1043 passed, 7 skipped, 1 warning; PostgreSQL 16; Alpha Compose/acceptance).
+
+The existing canonical artifact/replay owners now contain one shared schema/9 relation artifact envelope, one R02 typed semantic-binding variant, generic V2 obligation-witness manifest, proof-reference frame digest commitments, and a shared schema/9 root composer driven by the active relation's exact obligation set. PostgreSQL payload hydration dispatches the V2 manifest and typed binding with digest checks. V6 replay hydration invokes strict typed parsers and checks derived digests; legacy schema/8 fields are defaulted compatibly. The shared root composer excludes independent-rank #14.
+
+This closes only a schema/9 component subgate. It does not claim positive schema/9 durable PostgreSQL roundtrip, semantic recomputation, V6 source closure, temporal AdmissionGate validation or SIR authorization. R01 schema/8 and its accepted digests remain frozen. R02 remains ACTIVE / NOT ACCEPTED; R03–R11 remain blocked.
+
+**Next single engineering predicate:** implement the finite R02 semantic evaluator in `ecological_relation_semantics.py`, reusing the existing P_ID projection and attestation helpers. It must bind A's pre-transition identity to the nested Γ0 source scope/evidence, independently bind each B_i at Γ1, distinguish R01 core preservation and same-identity updates, and return UNKNOWN/INCONCLUSIVE for incomplete evidence or exhausted bounds. Then extend the existing AdmissionGate to use the nested baseline only for A and expanded/current scope for B_i, followed by one same-artifact V6→PostgreSQL→Coordinator→AdmissionGate→SIR acceptance path.

@@ -105,3 +105,12 @@ CI [52813861961](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Stru
 ## 9. Temporal identity and shared proof-path decision
 
 R02 source A is proven as an identity at Γ0; each successor B_i is proven as an independent identity at Γ1. Reuse the existing nested-baseline P_ID attestation mechanism (`parent_proof_ref`, `source_scope_snapshot`, `source_evidence_snapshot`) for A and the existing P_ID receipts/attestations for B_i. Extend the existing AdmissionGate participant-identity verification to validate A against the nested baseline scope/evidence and B_i against the expanded/current scope. The same identity contracts, receipt verifier, revocation snapshot, ProofCertificateV2/V6, PostgreSQL store, Coordinator, AdmissionGate and SIR remain the only infrastructure. No parallel identity/proof/store/worker system is allowed.
+
+
+## 10. Implementation checkpoint — 2026-12-30 21:08Z
+
+The frozen schema/9 contract now has a component implementation in the canonical shared owners, verified at code/test HEAD `f39d9139d3dfaae0221371c01730051fb44f63f28236dbec2eaf5a9134adb744`. CI [52840244448](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52840244448) SUCCESS 5/5 (Python 3.11/3.12/3.13 each 1043 passed, 7 skipped, 1 warning; PostgreSQL 16 and Alpha acceptance succeeded).
+
+Implemented components: schema/9 artifact envelope; strict R02 semantic-binding discriminator/parser; generic witness manifest V2; proof-reference semantic-binding and manifest digest commitments; root assignment commitments and shared active-obligation root composer; PostgreSQL parser dispatch for V2 and semantic binding; V6 bundle strict hydration and derived-digest checks; schema/8 compatibility defaults. The shared root composer rejects independent-rank #14.
+
+This is not the acceptance sequence in §6 completed. In particular, a positive R02 artifact has not yet passed actual PostgreSQL durable put/get, isolated V6 source closure, Coordinator, temporal AdmissionGate and SIR. R02 evaluator and Γ0/Γ1 admission remain open; no R02 acceptance or freeze is claimed. Preserve schema/8 R01 immutably.
