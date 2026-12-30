@@ -892,7 +892,24 @@ R01 is still **PARTIAL / public availability DECLARED_NOT_FORMALIZED**. The foll
 4. The frozen R01 adversarial/invalidation matrix, including source-proof/attestation tampering, receipt revocation, scope/evidence/rule/parameter drift, counterfactual denial, conflict and budget exhaustion.
 5. Immediate R01 freeze: contract/checker/fixtures/digests/acceptance evidence and registry/status synchronization.
 
-The 13 local role/subject proofs, same-artifact semantic recomputation, same-artifact full-root V6 PASS and same-artifact PostgreSQL artifact write/readback are accepted subgates; do not rebuild or repeat them. Next work is only the existing coordinator → admission → authorized SIR path and the remaining frozen invalidation matrix. Keep the schema/4 fail-closed regression. Do not start R02 before R01 is frozen. R02–R11 remain unstarted; ODC-05 remains OPEN; SCO has not started.
+Historical status superseded 2026-12-31: R01 is ACCEPTED/FROZEN, including its coordinator → AdmissionGate → authorized SIR path and frozen invalidation matrix. Do not rebuild accepted R01 evidence. R02 is now ACTIVE; ODC-05 remains OPEN and SCO has not started.
 
 
 > **ODC-05 R02 contract freeze — 2026-12-31:** Active branch `research/r01-current-recovery-2026-12-29`; parent HEAD `afd8370676f5ad03eeef8da05d52bedab095d8d503b9b1bf2bd6d5c7504c2af8`. Repository API pushed_at at resume: 2026-12-30T17:12:04Z. Parent CI [52799697639](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52799697639) SUCCESS. R01 remains ACCEPTED/FROZEN. R02's field-level schema/9 discriminated artifact contract is recorded in [ODC_05_R02_SCHEMA9_TYPED_ARTIFACT_CONTRACT_V1.md](ODC_05_R02_SCHEMA9_TYPED_ARTIFACT_CONTRACT_V1.md). This is a design-contract freeze only: R02 typed contract/evaluator/artifact implementation and end-to-end acceptance remain OPEN. Schema/8 R01 remains immutable; use existing shared V6/ProofCertificateV2/PG/Coordinator/Admission/SIR path.
+
+
+## Current authoritative status — 2026-12-31
+
+- Repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence` only.
+- Active branch: `research/r01-current-recovery-2026-12-29`.
+- Latest verified HEAD: `a8982903818a99d17342909e82b9e688822304f218c50c3ad30fa230340e2258`.
+- Repository API pushed_at: `2026-12-30T18:32:17Z`.
+- CI [52813861961](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52813861961): SUCCESS 5/5 (Python 3.11/3.12/3.13, PostgreSQL 16, Alpha Compose).
+- R01: ACCEPTED/FROZEN. No repeat work.
+- M1: COMPLETE. Shared schema/9 discriminated artifact envelope and generic witness manifest V2 selected; schema/8 preserved for R01.
+- R02: ACTIVE. Typed transition frame V2, explicit transition-order obligation, per-successor non-inheritance/necessity bindings, proof-reference closure and assignment-digest binding are implemented and CI-verified.
+- R02 still open: schema/9 artifact envelope, generic manifest V2, source Γ0 baseline P_ID verification in AdmissionGate, R02 evaluator, artifact store/V6 hydration, and end-to-end V6 → PostgreSQL → Coordinator → AdmissionGate → SIR acceptance.
+- Temporal P_ID: use existing nested-baseline proof-reference attestation with source scope/evidence snapshots for A at Γ0; verify B_i independently at Γ1. No new identity store or proof engine.
+- R03–R11: NOT STARTED; proceed sequentially only after each active relation is accepted and frozen.
+- ODC-05: OPEN. SCO: NOT STARTED.
+- Next single task: implement the shared schema/9 envelope and generic witness manifest V2 in the existing canonical artifact owner, preserving schema/8 byte-for-byte behavior for R01.

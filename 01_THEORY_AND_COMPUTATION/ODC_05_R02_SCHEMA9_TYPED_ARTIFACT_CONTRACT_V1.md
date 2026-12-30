@@ -49,7 +49,9 @@ The R02 variant must bind, at minimum:
 - independent successor P_id binding digests, one per successor, matched to the existing participant identity bindings;
 - a digest of the R02 obligation/witness frame.
 
-The following proof references remain in the single canonical `obligation_bindings` mapping (not duplicated as an alternative source of truth in the semantic binding): environment transition proof; source-core breakage; categorical alienation; each successor's independent identity; each successor's non-inheritance; per-successor transition necessity; R(S_n) establishment/minimality/non-substitution; temporal ordering; exact denial/collapse and A10-3 participant impact; dependency closure.
+The source's pre-transition P_id proof is the existing role-bound P_ID receipt for A, nested under the source-core-breakage proof edge. Its existing `EcologicalProofReferenceAttestation` carries `source_scope_snapshot` and `source_evidence_snapshot`; this is the Γ0 identity proof, not a new identity system. Successor P_id receipts are independently attested at Γ1. The semantic evaluator must match `source_identity_before_digest` to A's baseline identity-record projection digest and each successor projection digest to its own current P_ID identity record. Admission must validate A against the nested baseline scope/evidence and B_i against the expanded/current scope.
+
+The R02 frame V2 also carries an explicit transition-order proof ref and one typed successor proof binding per B_i, each mapping that exact successor to its non-inheritance proof ref and transition-necessity proof ref. The old unbound flat R02 proof-ref tuples are rejected. The generic obligation bindings are derived from these role/subject mappings and remain bound to the same frame; no proof reference may be reused across distinct roles.
 
 The common `EcologicalEnvironmentParameterBoundaryV1` may be reused as the environment anchor, but it is not itself proof of source identity evolution, core breakage, successor independence, non-inheritance or necessity.
 
@@ -82,3 +84,24 @@ Every witness entry is keyed by (obligation kind, exact subject ref); coverage m
 ## 7. Explicit non-goals
 
 No R01 revalidation/rebuild; no schema/8 changes; no new certificate, proof engine, worker, source store, relation store, Coordinator, AdmissionGate, SIR or integration harness; no speculative implementation of R03–R11; no global relation scan. R08 arity ≥2 is addressed only when R08 becomes active. Global #5/#6 remain reused and #14 remains excluded from same-rank relation operations.
+
+
+## 8. Implemented R02 precondition subgate — 2026-12-31
+
+At verified HEAD `a8982903818a99d17342909e82b9e688822304f218c50c3ad30fa230340e2258`, the existing `relation_semantics.py` owner now contains:
+- `EcologicalEnvironmentEvolutionTransitionFrameV2` with exact source/successor participant coverage, no positional source assumption, the environment parameter boundary, source-before identity digest, source transition result digest, transition-order digest and proof ref, and successor identity projection digests;
+- `EcologicalEnvironmentEvolutionSuccessorProofBindingV1`, mapping each exact successor to distinct identity-noninheritance and transition-necessity proof refs;
+- explicit R02 obligations `TRANSITION_NECESSITY` and `TRANSITION_ORDERED`;
+- precondition target cardinality sourced from the typed successor list, not `participants[1:]`;
+- typed frame propagation through inputs, precondition result and relation constraint, included in the proof-target assignment digest;
+- required-proof closure inclusion, legacy unbound flat-ref rejection, exact successor subject coverage and proof-ref collision checks.
+
+Existing tests cover source not being the first participant, multi-successor frame coverage, invalid successor proof coverage, schema-version mismatch, explicit R02 obligation registration and assignment-frame propagation.
+
+CI [52813861961](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52813861961) passed 5/5, including Python 3.11/3.12/3.13, PostgreSQL 16 and Alpha Compose.
+
+**This is only the R02 typed-precondition subgate. It does not mean R02 is accepted.** The schema/9 shared artifact envelope, generic witness manifest V2, PostgreSQL parser, V6 bundle hydration, baseline-source AdmissionGate handling, R02 evaluator and end-to-end acceptance remain open.
+
+## 9. Temporal identity and shared proof-path decision
+
+R02 source A is proven as an identity at Γ0; each successor B_i is proven as an independent identity at Γ1. Reuse the existing nested-baseline P_ID attestation mechanism (`parent_proof_ref`, `source_scope_snapshot`, `source_evidence_snapshot`) for A and the existing P_ID receipts/attestations for B_i. Extend the existing AdmissionGate participant-identity verification to validate A against the nested baseline scope/evidence and B_i against the expanded/current scope. The same identity contracts, receipt verifier, revocation snapshot, ProofCertificateV2/V6, PostgreSQL store, Coordinator, AdmissionGate and SIR remain the only infrastructure. No parallel identity/proof/store/worker system is allowed.

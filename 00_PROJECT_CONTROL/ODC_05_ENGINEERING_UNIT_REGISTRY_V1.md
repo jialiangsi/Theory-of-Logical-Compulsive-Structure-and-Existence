@@ -389,7 +389,7 @@ R01 freeze → one bounded shared-kernel readiness audit → R02 → R03 → R04
 - Guardrails Phase 2 label corrected from R07–R11 to R05–R11.
 - R08 theory arity is at least two; current resolver and mutual-necessity proof-ref representation constrain exactly two. Correct shared types when R08 is active.
 - Partial enum/input support for R02/R03/R08 is not accepted executable semantics. R04/R05–R07/R09–R11 need their own bounded audit when active.
-- Do not preselect schema/9. Decide once in shared-kernel readiness audit whether schema/8 is compatible with a generic relation-discriminated artifact contract; preserve R01 schema/8 compatibility.
+- M1 decision completed: use one shared schema/9 discriminated relation artifact envelope with a generic versioned witness manifest; preserve R01 schema/8 immutably.
 
 Every future session must read the blueprint, guardrails and this registry; refresh branch HEAD/CI; select one open predicate; preserve accepted evidence; and append a concise session completion record. See blueprint §0 and §6.
 
@@ -397,3 +397,18 @@ Every future session must read the blueprint, guardrails and this registry; refr
 ## 12. R02 schema/9 implementation contract — 2026-12-31
 
 R02 remains ACTIVE. Its shared schema/9 discriminated artifact contract is frozen in [ODC_05_R02_SCHEMA9_TYPED_ARTIFACT_CONTRACT_V1.md](ODC_05_R02_SCHEMA9_TYPED_ARTIFACT_CONTRACT_V1.md). Canonical owners remain K01 (`relation_semantics.py`), K02 (`ecological_relation_semantics.py`), K03 (`ecological_relation_replay.py`) and K10 (existing semantic/replay tests). Schema/8 remains immutable for R01. No new owner, store, proof engine, worker, coordinator, admission gate or test harness is created. Implementation status: NOT STARTED/NOT ACCEPTED; contract freeze only.
+
+
+## 13. Live unit registry — 2026-12-31
+
+| Unit | State | Authority |
+|---|---|---|
+| R01 environment derivation | FROZEN / ACCEPTED | Do not rebuild or repeat |
+| R02 environment evolution | ACTIVE | Typed precondition frame V2 implemented; schema/9 artifact, evaluator and E2E acceptance OPEN |
+| R03–R11 | NOT STARTED | Activate sequentially only after preceding unit is frozen |
+| Global #5/#6 | REUSE | Existing finite-domain formalizations |
+| #14 LOGICAL_ABSOLUTE_DOMAIN | EXCLUDED | Independent rank; not a same-rank relation |
+
+M1 is COMPLETE. The schema/9 architecture is one shared discriminated envelope and one generic witness manifest V2, not one artifact engine per relation. Canonical owners remain the existing relation-semantics, ecological-relation-semantics, ecological-relation-replay, PostgreSQL artifact-store, proof-replay-bundle, AdmissionGate and SIR owners. R02's typed successor proof bindings are part of the R02 semantic frame and do not create a new owner or store.
+
+Latest verified branch HEAD `a8982903818a99d17342909e82b9e688822304f218c50c3ad30fa230340e2258`; API pushed_at `2026-12-30T18:32:17Z`; CI [52813861961](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52813861961) SUCCESS 5/5. R02 remains ACTIVE, not ACCEPTED. Its next task is shared schema/9 artifact implementation; R03 remains blocked.

@@ -316,7 +316,9 @@ At plan synchronization time:
 - The test's `_StagedAdmissionGate` monkeypatch temporarily changes R01 availability to FORMALIZED. It is not valid public formalization evidence and must be removed from the final acceptance path.
 - Four R01 accepted subgates listed in M0 remain frozen. No R02–R11 implementation has been accepted or started.
 
-**Immediate next task:** make the minimal AdmissionGate trust-profile wiring/diagnostic correction in the existing fixture/owner, ensure the same complete pinned trust configuration is used across source replay and Admission, remove staged public-availability substitution for final acceptance, then run the single PostgreSQL coordinator test. Do not modify the accepted R01 artifact/proof subgates. Upon real R01 acceptance, freeze and start R02 without delay.
+**Historical note (superseded 2026-12-31):** the preceding R01 AdmissionGate checklist was completed and R01 is ACCEPTED/FROZEN. It is not an active task and must not be repeated.
+
+**Current immediate task:** implement the shared schema/9 discriminated relation artifact envelope and generic witness manifest V2 in the existing artifact owner, adding only the R02 typed binding variant. Preserve the R01 schema/8 reader and digests unchanged. Then wire the existing V6 → PostgreSQL → Coordinator → AdmissionGate → SIR path for R02.
 
 ## 10. Session completion record
 
@@ -333,3 +335,17 @@ This blueprint must be read at the start of every future ODC-05 engineering sess
 ## 12. R02 schema/9 contract freeze — 2026-12-31
 
 The full field-level design and acceptance contract is frozen in [ODC_05_R02_SCHEMA9_TYPED_ARTIFACT_CONTRACT_V1.md](ODC_05_R02_SCHEMA9_TYPED_ARTIFACT_CONTRACT_V1.md). This supersedes the prior open question about whether to extend schema/8: **preserve schema/8 immutably for frozen R01; introduce one shared schema/9 discriminated relation artifact envelope in the existing artifact owner; add only the R02 typed semantic-binding variant now.** The shared obligation-witness manifest is generalized/versioned for schema/9; schema/8 R01 coverage remains unchanged. R02 input→precondition→constraint must preserve the typed Γ0→Γ1 transition frame. Proof refs remain single-source in obligation bindings; typed semantic binding commits to the frame/digests. This is a contract/design freeze only; no R02 evaluator or schema/9 code implementation is claimed at this checkpoint.
+
+
+## 13. Live authority checkpoint — 2026-12-31
+
+- Latest verified API pushed_at: `2026-12-30T18:32:17Z`.
+- Active branch: `research/r01-current-recovery-2026-12-29`.
+- HEAD: `a8982903818a99d17342909e82b9e688822304f218c50c3ad30fa230340e2258`.
+- Latest CI: [52813861961](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52813861961), SUCCESS 5/5: Python 3.11/3.12/3.13, PostgreSQL 16, Alpha Compose.
+- R01: ACCEPTED/FROZEN. No further R01 implementation or replay unless a reproducible regression is found.
+- M1 bounded shared-kernel audit: COMPLETE. Schema/9 decision made: one shared discriminated relation artifact envelope; generic versioned witness manifest; R01 schema/8 remains immutable.
+- R02: ACTIVE. Typed precondition transition frame V2 is implemented in the existing relation-semantics owner. It explicitly maps source/successors, environment boundary, source-before identity digest, source transition result digest, transition order digest/proof, successor identity projections, and each successor's non-inheritance/necessity proof refs. R02 obligation kinds now include TRANSITION_NECESSITY and TRANSITION_ORDERED. The frame is carried through inputs → precondition result → constraint and committed into the assignment digest. Exact subject mapping and proof-reference collision checks are enforced.
+- R02 remains NOT ACCEPTED: schema/9 artifact envelope, generic manifest V2, serialization/hydration, R02 semantic evaluator, temporal P_ID baseline admission verification, and end-to-end V6/PG/Coordinator/Admission/SIR acceptance are still open.
+- Temporal identity rule: source A's P_ID evidence is the historical Γ0 identity; successor B_i P_ID evidence is independently established at Γ1. Reuse existing role-bound P_ID attestations with nested baseline `source_scope_snapshot` and `source_evidence_snapshot`; do not create a new P_ID engine/store. Admission must verify source against that nested baseline and successors against the expanded/current scope.
+- Next task is schema/9 shared artifact contract implementation in `ecological_relation_replay.py` and its existing store/replay owners. Do not activate R03 until R02 is fully accepted and frozen.

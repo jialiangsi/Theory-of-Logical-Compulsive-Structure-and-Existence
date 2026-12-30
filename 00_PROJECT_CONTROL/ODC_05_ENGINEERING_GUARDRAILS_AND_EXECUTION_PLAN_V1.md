@@ -600,7 +600,7 @@ The blueprint supersedes stale continuation instructions and non-normative histo
 ### Frozen R01 child gates
 The following are accepted and must not be repeated absent concrete regression evidence: 13/13 role/subject source proofs with V6 PASS and source attestations; same schema/8 semantic recomputation PROVEN; exact full-root V6 PASS; same-artifact PostgreSQL write/readback and digest/integrity parity.
 
-Only coordinator → real AdmissionGate → authorized SIR handoff, frozen adversarial/invalidation matrix, and immediate R01 freeze remain. R01 remains PARTIAL / DECLARED_NOT_FORMALIZED until those gates pass. Do not start R02 before R01 freeze.
+Only coordinator → real AdmissionGate → authorized SIR handoff, frozen adversarial/invalidation matrix, and immediate R01 freeze remain. Historical status superseded 2026-12-31: R01 is ACCEPTED/FROZEN and R02 is ACTIVE. Do not repeat R01 gates or reopen accepted subgates absent a reproducible regression.
 
 ### Fixed execution order
 1. Finish/freeze R01 using the exact existing schema/8 artifact and shared path.
@@ -610,8 +610,19 @@ Only coordinator → real AdmissionGate → authorized SIR handoff, frozen adver
 5. Publish the ODC-05 release manifest and close ODC-05.
 6. SCO is outside ODC-05 and remains blocked until ODC-05 closure.
 
-The schema/8 to future artifact compatibility decision must be made once in M1 after inspecting actual shared contract needs. Do not assume schema/9 in advance. R08 must support arity ≥2; the current exact-two resolver/ref tuple is a known mismatch to correct only when R08 is active.
+M1 has completed the compatibility audit and selected one shared schema/9 discriminated relation artifact envelope with a generic witness manifest V2. Preserve schema/8 immutably for frozen R01. R08 must support arity ≥2; correct the shared representation only when R08 is active.
 
 **Mandatory anti-loop controls:** every change names one open acceptance predicate; preserve accepted subgates; diagnose the earliest failing layer; no duplicate owner/harness; no unrelated cleanup; stop for root-cause review after two focused iterations without progress; frozen relations reopen only under a written reproducible defect or versioned semantic change.
 
 See the blueprint for the full relation-by-relation truth discriminators, exact work packet, test/CI sequence, schema policy, failure triage and resume protocol.
+
+
+## 13. Live execution state — 2026-12-31
+
+R01 is ACCEPTED/FROZEN. M1 is COMPLETE. R02 is the sole ACTIVE relation unit. The active branch HEAD at this checkpoint is `a8982903818a99d17342909e82b9e688822304f218c50c3ad30fa230340e2258`; API pushed_at was `2026-12-30T18:32:17Z`; CI [52813861961](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52813861961) passed all five jobs.
+
+R02's typed Γ0→Γ1 precondition frame is implemented and CI-verified. It contains subject-bound per-successor non-inheritance and necessity proof refs, an explicit transition-order proof ref, and identity projection digests. It rejects the old unbound flat proof-ref inputs for R02 and includes all frame proof refs in the required proof closure and assignment digest.
+
+R02 is not accepted: the schema/9 artifact envelope and generic witness manifest V2, baseline-source P_ID admission handling, R02 semantic evaluator, artifact store/replay hydration, and full V6→PostgreSQL→Coordinator→AdmissionGate→SIR chain remain open. Source A's Γ0 identity must be validated using the existing nested-baseline P_ID attestation and its baseline scope/evidence snapshots; successor identities are verified at Γ1. No separate identity infrastructure is permitted.
+
+Next single task: implement the shared schema/9 envelope and generic witness manifest in the existing canonical artifact owner, leaving R01 schema/8 unchanged. R03 remains blocked until R02 acceptance and freeze.
