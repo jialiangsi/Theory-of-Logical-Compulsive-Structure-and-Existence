@@ -174,3 +174,468 @@ def test_postgres_r01_schema8_artifact_roundtrip_uses_full_v6_root(
         artifact.environment_derivation_binding.body()
     )
     assert store.verify_integrity() is True
+
+
+def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
+    postgres_ecological_artifact_store, tmp_path, monkeypatch,
+):
+    from datetime import datetime
+    from types import SimpleNamespace
+
+    from lcse_nextgen.checker_executor import ProofRevalidationCheckerExecutor
+    from lcse_nextgen.ecological_proof_reference_provider import (
+        EcologicalProofReferenceAttestationProvider,
+    )
+    from lcse_nextgen.ecological_relation_admission import EcologicalRelationAdmissionGate
+    from lcse_nextgen.ecological_relation_admission_coordinator import (
+        EcologicalRelationAdmissionCoordinator,
+    )
+    from lcse_nextgen.ecological_relation_replay_service import (
+        EcologicalRelationProofReplayService,
+    )
+    from lcse_nextgen.locality import ScopeExpansionDelta
+    from lcse_nextgen.locality_store import SQLiteLocalScopeStore
+    from lcse_nextgen.postgres_proof_revalidation_store import PostgresProofRevalidationStore
+    from lcse_nextgen.postgres_proof_replay_bundle_store import PostgresProofReplayInputBundleStore
+    from lcse_nextgen.proof_revalidation import ProofRevalidationPlan
+    from lcse_nextgen.proof_revalidation_worker import ProofRevalidationWorker
+    from lcse_nextgen.relation_semantics import (
+        EcologicalRelationAvailability, EcologicalRelationKind,
+    )
+    from lcse_nextgen.open_domain_sir_builder import OpenDomainSIRBuilder
+    import lcse_nextgen.ecological_relation_admission as admission_module
+    import lcse_nextgen.ecological_relation_semantics as semantics_module
+
+    from test_ecological_local_proof_attestation import (
+        _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame,
+    )
+
+    artifact_store, tenant = postgres_ecological_artifact_store
+    observed = _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame(
+        tmp_path,
+    )
+    artifact = observed["schema8_integrated_artifact"]
+    root_bundle = observed["schema8_root_bundle"]
+    state = observed["schema8_source_state"]
+    root_proof = observed["schema8_root_proof"]
+    root_certificate = observed["schema8_root_certificate"]
+    root_scope_snapshot = observed["schema8_root_scope_snapshot"]
+    root_scope = root_scope_snapshot.to_local_scope()
+    root_contract = observed["schema8_root_target_contract"]
+    root_attestations = observed["schema8_root_attestations"]
+    counterfactual_frames = observed["schema8_root_counterfactual_frames"]
+    now = state["NOW"]
+    tenant["value"] = artifact.tenant_ref
+
+    # Reuse the same isolated PostgreSQL schema for the already-canonical
+    # artifact store, durable replay store and V6 bundle store.
+    factory = artifact_store.connection_factory
+    migration_root = Path(__file__).resolve().parents[2] / "migrations" / "postgres"
+    with factory() as connection:
+        for number in (48, 49):
+            migration = next(migration_root.glob(f"{number:03d}_*.sql"))
+            connection.execute(migration.read_text(encoding="utf-8"))
+    revalidation_store = PostgresProofRevalidationStore(
+        factory, tenant_context=lambda: tenant["value"],
+        initialize_schema=True, require_worker_lease=True,
+    )
+    bundle_store = PostgresProofReplayInputBundleStore(
+        factory, tenant_context=lambda: tenant["value"],
+    )
+    assert artifact_store.put(artifact, now=now) is True
+    persisted_artifact = artifact_store.get_by_digest(artifact.content_digest)
+    assert persisted_artifact == artifact
+    assert persisted_artifact.validate() == ()
+
+    local_scope_db = SQLiteLocalScopeStore(tmp_path / "r01-admission-local-scope.sqlite")
+    local_scope_db.initialize()
+    local_scope_db.create_scope(root_scope, now=now)
+
+    class _TenantLocalScopeStore:
+        def __init__(self, inner):
+            self.inner = inner
+
+        def tenant_context(self):
+            return tenant["value"]
+
+        def __getattr__(self, name):
+            return getattr(self.inner, name)
+
+    local_scope_store = _TenantLocalScopeStore(local_scope_db)
+
+    # The artifact's local proof references are the exact historical leaves
+    # already attested by the root bundle. Keep the immutable historical
+    # certificates in the PostgreSQL replay store; new-scope proof records are
+    # read back from the durable local-scope store.
+    historical_by_ref = {}
+    certificates = {root_certificate.certificate_digest: root_certificate}
+    for attestation in root_attestations:
+        source_proof = getattr(attestation, "source_proof", None)
+        source_certificate = getattr(attestation, "source_certificate", None)
+        if source_proof is not None:
+            historical_by_ref[source_proof.proof_ref] = source_proof
+        if source_certificate is not None:
+            certificates[source_certificate.certificate_digest] = source_certificate
+    historical_by_ref[root_proof.proof_ref] = root_proof
+    historical_proofs = tuple(sorted(
+        historical_by_ref.values(), key=lambda item: item.proof_ref,
+    ))
+    direct_local_refs = tuple(sorted({
+        item.proof_ref for item in artifact.proof_reference_bindings
+        if item.source_kind == "LOCAL_PROOF_CERTIFICATE"
+    }))
+    assert len(direct_local_refs) == 13
+    assert set(direct_local_refs).issubset(historical_by_ref)
+    assert len(historical_proofs) == 14
+
+    # Seed only immutable historical proof rows (no worker tasks) so the
+    # coordinator can resolve the source closure before registering its
+    # replay plan. The real plan is then independently executed below.
+    seed_provisional = ProofRevalidationPlan(
+        plan_id="", new_scope=root_scope, tasks=(),
+        retained_old_scope_proof_refs=tuple(sorted(historical_by_ref)),
+        created_at=now.isoformat(),
+    )
+    seed_plan = replace(
+        seed_provisional,
+        plan_id="proof-revalidation-plan:" + seed_provisional.plan_digest,
+    )
+    assert seed_plan.validate() == ()
+    assert revalidation_store.register_plan(seed_plan, historical_proofs, now=now)
+
+    base_builder = state["builder"]
+    base_contract_store = base_builder.target_contract_store
+    base_contract_store.contracts[root_contract.contract_ref] = root_contract
+    scope_snapshot_provider = base_builder.scope_snapshot_provider
+    historical_root_snapshot = observed["schema8_root_historical_scope_snapshot"]
+    scope_snapshot_provider.snapshots[
+        "open-domain-scope-sha256:" + historical_root_snapshot.scope_digest
+    ] = historical_root_snapshot
+    scope_snapshot_provider.snapshots[
+        "open-domain-scope-sha256:" + root_scope_snapshot.scope_digest
+    ] = root_scope_snapshot
+
+    identity_records = {}
+    identity_contracts = {}
+    revocation_snapshots = {}
+    baseline_scope_snapshots = []
+    baseline_evidence_snapshots = {}
+    for attestation in root_attestations:
+        source_scope_snapshot = getattr(attestation, "source_scope_snapshot", None)
+        if source_scope_snapshot is not None and hasattr(source_scope_snapshot, "to_local_scope"):
+            scope_snapshot_provider.snapshots[
+                "open-domain-scope-sha256:" + source_scope_snapshot.scope_digest
+            ] = source_scope_snapshot
+        source_target_contract = getattr(attestation, "source_target_contract", None)
+        if source_target_contract is not None:
+            base_contract_store.contracts[source_target_contract.contract_ref] = (
+                source_target_contract
+            )
+        identity_record = getattr(attestation, "identity_record", None)
+        identity_contract = getattr(attestation, "identity_contract", None)
+        if identity_record is not None:
+            identity_records[identity_record.receipt.receipt_ref] = identity_record
+            revocation_snapshots[identity_record.receipt.receipt_ref] = (
+                attestation.identity_revocation_snapshot
+            )
+        if identity_contract is not None:
+            identity_contracts[identity_contract.contract_ref] = identity_contract
+        if (
+            identity_contract is not None
+            and source_scope_snapshot is not None
+            and getattr(attestation, "source_evidence_snapshot", None) is not None
+        ):
+            baseline_scope_snapshots.append((
+                attestation.binding.participant_ref,
+                attestation.binding.source_scope_digest,
+                identity_contract,
+                source_scope_snapshot,
+            ))
+            snapshot = attestation.source_evidence_snapshot
+            baseline_evidence_snapshots[snapshot.snapshot_digest] = snapshot
+
+    class _TargetContractStore:
+        def get(self, ref):
+            return base_contract_store.get(ref)
+
+        def tenant_context(self):
+            return tenant["value"]
+
+        def verify_integrity(self):
+            return all(
+                item.validate() == ()
+                for item in base_contract_store.contracts.values()
+            )
+
+        def __getattr__(self, name):
+            return getattr(base_contract_store, name)
+
+    target_contract_store = _TargetContractStore()
+
+    class _CertificateStore:
+        def get(self, certificate_digest):
+            return certificates.get(certificate_digest)
+
+        def tenant_context(self):
+            return tenant["value"]
+
+        def verify_integrity(self):
+            return all(item.validate() == () for item in certificates.values())
+
+    certificate_store = _CertificateStore()
+
+    class _IdentityRecordStore:
+        def get(self, receipt_ref):
+            return identity_records.get(receipt_ref)
+
+        def tenant_context(self):
+            return tenant["value"]
+
+        def verify_integrity(self):
+            return all(item.validate() == () for item in identity_records.values())
+
+    identity_record_store = _IdentityRecordStore()
+
+    class _IdentityContractStore:
+        def get(
+            self, tenant_ref, scope_id, target_ref, scope_digest=None, *,
+            contract_ref=None, now=None,
+        ):
+            matches = [
+                item for item in identity_contracts.values()
+                if item.tenant_ref == tenant_ref
+                and item.scope_id == scope_id
+                and item.target_structure_ref == target_ref
+                and (scope_digest is None or item.scope_digest == scope_digest)
+                and (contract_ref is None or item.contract_ref == contract_ref)
+            ]
+            if now is not None:
+                instant = now.astimezone(timezone.utc)
+                matches = [
+                    item for item in matches
+                    if datetime.fromisoformat(item.issued_at.replace("Z", "+00:00")) <= instant
+                    and datetime.fromisoformat(item.expires_at.replace("Z", "+00:00")) > instant
+                ]
+            return matches[0] if len(matches) == 1 else None
+
+        def tenant_context(self):
+            return tenant["value"]
+
+        def verify_integrity(self):
+            return all(item.validate() == () for item in identity_contracts.values())
+
+    identity_contract_store = _IdentityContractStore()
+
+    class _EvidenceStore:
+        def snapshot(self):
+            return state["bundle_evidence_snapshot"]
+
+        def snapshot_for_claims(self, *args, **kwargs):
+            return base_builder.evidence_store.snapshot_for_claims(*args, **kwargs)
+
+        def tenant_context(self):
+            return tenant["value"]
+
+        def verify_integrity(self):
+            return state["bundle_evidence_snapshot"].validate() == ()
+
+        def __getattr__(self, name):
+            return getattr(base_builder.evidence_store, name)
+
+    evidence_store = _EvidenceStore()
+
+    class _RuleStore:
+        def snapshot(self):
+            return base_builder.rule_store.snapshot()
+
+        def get_rule_with_receipt(self, *args, **kwargs):
+            return base_builder.rule_store.get_rule_with_receipt(*args, **kwargs)
+
+        def tenant_context(self):
+            return tenant["value"]
+
+        def verify_integrity(self):
+            return self.snapshot().validate() == ()
+
+    rule_store = _RuleStore()
+    base_builder.target_contract_store = target_contract_store
+    base_builder.evidence_store = evidence_store
+    base_builder.rule_store = rule_store
+    base_builder.ecological_relation_artifact_store = artifact_store
+    base_builder.bundle_store = bundle_store
+
+    def _revocation_snapshot_resolver(identity_contract, identity_record):
+        receipt_ref = identity_record.receipt.receipt_ref
+        snapshot = revocation_snapshots.get(receipt_ref)
+        if snapshot is None:
+            raise ValueError("R01_TEST_REVOCATION_SNAPSHOT_MISSING")
+        return snapshot
+
+    def _baseline_scope_snapshot_resolver(participant_ref, scope_digest, identity_contract):
+        matches = [
+            snapshot for participant, digest_value, contract, snapshot
+            in baseline_scope_snapshots
+            if participant == participant_ref and digest_value == scope_digest
+            and contract.contract_ref == identity_contract.contract_ref
+        ]
+        if len(matches) != 1:
+            raise ValueError("R01_TEST_BASELINE_SCOPE_SNAPSHOT_AMBIGUOUS")
+        return matches[0]
+
+    def _baseline_evidence_snapshot_resolver(snapshot_digest, tenant_ref):
+        snapshot = baseline_evidence_snapshots.get(snapshot_digest)
+        if snapshot is None or tenant_ref != tenant["value"]:
+            raise ValueError("R01_TEST_BASELINE_EVIDENCE_SNAPSHOT_MISSING")
+        return snapshot
+
+    attestation_provider = EcologicalProofReferenceAttestationProvider.from_stores(
+        artifact_store=artifact_store,
+        target_contract_store=target_contract_store,
+        identity_contract_store=identity_contract_store,
+        identity_record_store=identity_record_store,
+        identity_revocation_snapshot_resolver=_revocation_snapshot_resolver,
+        baseline_scope_snapshot_resolver=_baseline_scope_snapshot_resolver,
+        baseline_evidence_snapshot_resolver=_baseline_evidence_snapshot_resolver,
+        revalidation_store=revalidation_store,
+        certificate_store=certificate_store,
+        scope_snapshot_store=scope_snapshot_provider,
+        bundle_store=bundle_store,
+        clock=lambda: now,
+    )
+    base_builder.ecological_attestation_provider = attestation_provider
+
+    p_id_children_by_parent = {}
+    frame_by_proof_ref = {}
+    frames_by_target = {
+        frame.denied_target_ref: frame for frame in counterfactual_frames
+    }
+    from lcse_nextgen.proof_certificate_v2 import P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+    for attestation in root_attestations:
+        if (
+            attestation.binding.source_kind == "P_ID_RECEIPT"
+            and attestation.parent_proof_ref
+        ):
+            p_id_children_by_parent.setdefault(
+                attestation.parent_proof_ref, [],
+            ).append(attestation)
+        if (
+            attestation.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
+            and attestation.source_certificate is not None
+        ):
+            denial_nodes = [
+                node for node in attestation.source_certificate.nodes
+                if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+            ]
+            for node in denial_nodes:
+                assignment = node.output_structure["assignment"]
+                frame = next((
+                    item for item in counterfactual_frames
+                    if item.denied_target_ref == assignment["denied_target_ref"]
+                    and getattr(item, "denied_constraint_ref", "")
+                        == assignment.get("denied_constraint_ref", "")
+                ), None)
+                if frame is None:
+                    raise AssertionError("R01 source denial frame is not bound")
+                frame_by_proof_ref[attestation.binding.proof_ref] = (frame,)
+
+    class _AttestedBundleProvider:
+        def build(self, plan, task, proof, certificate):
+            source_attestations = tuple(sorted(
+                p_id_children_by_parent.get(proof.proof_ref, ()),
+                key=lambda item: (
+                    item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
+                ),
+            ))
+            frames = (
+                counterfactual_frames if proof.proof_ref == root_proof.proof_ref
+                else frame_by_proof_ref.get(proof.proof_ref, ())
+            )
+            return base_builder.build(
+                plan, task, proof, certificate,
+                ecological_proof_reference_attestations=source_attestations,
+                ecological_counterfactual_frames=frames,
+            )
+
+    executor = ProofRevalidationCheckerExecutor(
+        state["worker"], state["source_signer"],
+        checker_ref=state["source_checker_ref"],
+        checker_version=state["source_checker_version"],
+        receipt_ttl_seconds=3600,
+        clock=lambda: now,
+        certificate_store=certificate_store,
+        require_certificate_artifact=True,
+        input_bundle_provider=_AttestedBundleProvider(),
+    )
+    worker = ProofRevalidationWorker(
+        revalidation_store, executor, state["source_verifier"],
+        worker_id="r01-schema8-coordinator-v6",
+        lease_seconds=60, clock=lambda: now,
+    )
+    replay_service = EcologicalRelationProofReplayService(
+        revalidation_store, worker, local_scope_store, max_tasks=100,
+    )
+
+    gate = EcologicalRelationAdmissionGate(
+        target_contract_store=target_contract_store,
+        target_contract_verifier=state["local_authority"],
+        artifact_store=artifact_store,
+        certificate_store=certificate_store,
+        revalidation_store=revalidation_store,
+        receipt_verifier=state["source_verifier"],
+        local_scope_store=local_scope_store,
+        evidence_store=evidence_store,
+        rule_store=rule_store,
+        identity_record_store=identity_record_store,
+        identity_receipt_verifier=state["receipt_verifier"],
+        identity_contract_store=identity_contract_store,
+        identity_contract_verifier=state["source_resolver"].contract_verifier,
+        proof_reference_trust_profile=state["profile"],
+    )
+    coordinator = EcologicalRelationAdmissionCoordinator(
+        replay_service, gate, proof_replay_bundle_store=bundle_store,
+    )
+
+    # The production registry is promoted only after this finite acceptance
+    # test passes. Here, temporarily exercise the final admission branch against
+    # the already independently PROVEN exact schema/8 root.
+    original_availability = admission_module.ecological_relation_availability
+    original_semantic_availability = semantics_module.ecological_relation_availability
+
+    def _candidate_formalized(kind):
+        if kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION:
+            return EcologicalRelationAvailability.FORMALIZED
+        return original_availability(kind)
+
+    monkeypatch.setattr(
+        admission_module, "ecological_relation_availability", _candidate_formalized,
+    )
+    monkeypatch.setattr(
+        semantics_module, "ecological_relation_availability", _candidate_formalized,
+    )
+
+    decision = coordinator.evaluate(
+        root_scope_snapshot, now=now, plan_created_at=now,
+        evidence_snapshot_digest=root_bundle.evidence_snapshot.snapshot_digest,
+        rule_snapshot_digest=root_bundle.rule_snapshot.snapshot_digest,
+    )
+    assert decision.status == "SATISFIED", (decision.status, decision.issues)
+    assert decision.satisfied
+    assert decision.relation_ref == artifact.relation_ref
+    assert decision.artifact_digest == artifact.content_digest
+    assert len(decision.semantic_proof_digest) == 64
+    assert set(direct_local_refs).issubset(decision.verified_proof_refs)
+    assert revalidation_store.verify_integrity(state["source_verifier"])
+    assert bundle_store.verify_integrity()
+    assert local_scope_store.verify_integrity()
+    assert artifact_store.verify_integrity()
+
+    # A satisfied relation decision is the only path that may authorize the
+    # downstream SIR builder when this scope declares relation constraints.
+    sir_handoff = SimpleNamespace(
+        relation_value="TRUE",
+        relation_graph_digest=root_scope_snapshot.relation_constraints_digest,
+        relation_evaluation_digest=decision.semantic_proof_digest,
+    )
+    OpenDomainSIRBuilder._validate_relation_gate_binding(
+        root_scope_snapshot, sir_handoff,
+    )
