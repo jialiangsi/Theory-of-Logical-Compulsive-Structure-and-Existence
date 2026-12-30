@@ -516,14 +516,28 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
                 source_bundle = source_bundles.get(
                     attestation.binding.proof_ref,
                 )
+                source_bundle_issues = (
+                    ("SOURCE_BUNDLE_MISSING",) if source_bundle is None
+                    else tuple(source_bundle.validate())
+                )
+                source_snapshot_digest = (
+                    getattr(
+                        getattr(source_bundle, "new_scope_snapshot", None),
+                        "scope_digest", "",
+                    ) if source_bundle is not None else ""
+                )
                 if (
                     source_bundle is None
-                    or source_bundle.validate()
-                    or getattr(
-                        source_bundle.new_scope_snapshot, "scope_digest", ""
-                    ) != root_scope.scope_digest
+                    or source_bundle_issues
+                    or source_snapshot_digest != root_scope.scope_digest
                 ):
-                    raise AssertionError("R01 source V6 bundle/frame provenance is not bound")
+                    raise AssertionError((
+                        "R01 source V6 bundle/frame provenance is not bound",
+                        attestation.binding.proof_ref,
+                        source_bundle_issues,
+                        source_snapshot_digest,
+                        root_scope.scope_digest,
+                    ))
                 frame_by_proof_ref[attestation.binding.proof_ref] = (
                     source_bundle.ecological_counterfactual_frames
                 )
