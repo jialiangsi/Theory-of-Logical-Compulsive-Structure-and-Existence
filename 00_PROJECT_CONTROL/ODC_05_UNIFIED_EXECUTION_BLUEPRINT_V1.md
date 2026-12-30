@@ -329,3 +329,7 @@ Every ODC-05 work session must append a short record to the Unit Registry/Projec
 - next single task.
 
 This blueprint must be read at the start of every future ODC-05 engineering session.
+
+## 12. R02 schema/9 contract freeze — 2026-12-31
+
+The full field-level design and acceptance contract is frozen in [ODC_05_R02_SCHEMA9_TYPED_ARTIFACT_CONTRACT_V1.md](ODC_05_R02_SCHEMA9_TYPED_ARTIFACT_CONTRACT_V1.md). This supersedes the prior open question about whether to extend schema/8: **preserve schema/8 immutably for frozen R01; introduce one shared schema/9 discriminated relation artifact envelope in the existing artifact owner; add only the R02 typed semantic-binding variant now.** The shared obligation-witness manifest is generalized/versioned for schema/9; schema/8 R01 coverage remains unchanged. R02 input→precondition→constraint must preserve the typed Γ0→Γ1 transition frame. Proof refs remain single-source in obligation bindings; typed semantic binding commits to the frame/digests. This is a contract/design freeze only; no R02 evaluator or schema/9 code implementation is claimed at this checkpoint.

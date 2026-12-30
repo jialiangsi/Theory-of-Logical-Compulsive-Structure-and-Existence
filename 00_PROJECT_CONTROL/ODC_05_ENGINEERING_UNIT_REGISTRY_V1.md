@@ -392,3 +392,8 @@ R01 freeze → one bounded shared-kernel readiness audit → R02 → R03 → R04
 - Do not preselect schema/9. Decide once in shared-kernel readiness audit whether schema/8 is compatible with a generic relation-discriminated artifact contract; preserve R01 schema/8 compatibility.
 
 Every future session must read the blueprint, guardrails and this registry; refresh branch HEAD/CI; select one open predicate; preserve accepted evidence; and append a concise session completion record. See blueprint §0 and §6.
+
+
+## 12. R02 schema/9 implementation contract — 2026-12-31
+
+R02 remains ACTIVE. Its shared schema/9 discriminated artifact contract is frozen in [ODC_05_R02_SCHEMA9_TYPED_ARTIFACT_CONTRACT_V1.md](ODC_05_R02_SCHEMA9_TYPED_ARTIFACT_CONTRACT_V1.md). Canonical owners remain K01 (`relation_semantics.py`), K02 (`ecological_relation_semantics.py`), K03 (`ecological_relation_replay.py`) and K10 (existing semantic/replay tests). Schema/8 remains immutable for R01. No new owner, store, proof engine, worker, coordinator, admission gate or test harness is created. Implementation status: NOT STARTED/NOT ACCEPTED; contract freeze only.
