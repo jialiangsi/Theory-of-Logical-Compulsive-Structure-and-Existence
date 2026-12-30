@@ -1,5 +1,30 @@
 
 
+## 11. R01 frozen / R02 active — 2026-12-30
+
+| Unit | Status | Frozen/active evidence |
+|---|---|---|
+| R01 | **ACCEPTED / FROZEN** | 13/13 source proofs; schema/8 semantic PROVEN; root V6 PASS; PostgreSQL readback/integrity; Coordinator/Admission SATISFIED; SIR gate binding; shared protocol path; adversarial/revocation/invalidation/budget matrix; CI 52786720855 5/5. |
+| R02 | **ACTIVE — contract freeze/audit only** | Environment evolution; no code implementation accepted yet. |
+| R03–R11 | NOT STARTED | Sequentially blocked behind R02. |
+| Global #5/#6 | REUSE | Existing bounded formalizations; do not rebuild. |
+| #14 | EXCLUDED | Independent-rank placeholder, not a same-rank relation. |
+
+Budget coverage is provided by existing shared finite-rule tests: `test_finite_rule_v2_resource_exhaustion_is_unknown_not_false` and `test_finite_rule_v2_field_budget_is_bounded_and_inconclusive`. Do not add an R01-specific budget implementation. The R01 frozen contract/artifact/root/checker evidence must remain immutable.
+
+### R02 contract freeze
+- Γ0: source A independently established with P(S)/P_id.
+- Γ1: exact environment delta, parameter range, temporal order, evidence snapshot and semantic boundary.
+- Required source transition: former A P(S) organization is reorganized/collapsed/broken; category/identity transition is independently evidenced.
+- Successors B_i: each independently satisfies its own P(S)/P_id after transition; no P(S)/P_id inheritance from A.
+- Necessity: the anchored environment transition is necessary within the finite declared model and evidence scope.
+- R(S_n): environment transition boundary; before/after P(S) certificates; source collapse/category-change; successor identity; non-inheritance; necessity; non-substitutability; temporal/scope order; counterfactual denial; dependency closure.
+- Nearest-neighbor exclusion: unchanged source core → R01; same-identity state update → not R02.
+- Status: missing evidence/incomplete scope/budget → UNKNOWN/INCONCLUSIVE, never FALSE or PROVEN.
+
+R02 implementation must be limited to typed relation inputs, evaluator predicate, obligations and witnesses in canonical shared owners. Reuse ProofCertificateV2, V6, source attestations, PostgreSQL, coordinator, AdmissionGate, SIR and shared invalidation. No per-relation engine or new integration harness. Next: bounded audit of current R02 precondition fields, semantic evaluator dispatch, artifact schema binding and existing test owner; then commit the frozen R02 contract before code.
+
+
 ## 10. Live unit registry checkpoint — 2026-12-30 16:00Z
 
 | Global ID | Canonical relation | Work unit | Live status |

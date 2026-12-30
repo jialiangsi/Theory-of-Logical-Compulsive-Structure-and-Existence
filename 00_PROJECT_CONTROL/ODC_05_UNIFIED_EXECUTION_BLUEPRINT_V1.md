@@ -1,5 +1,20 @@
 
 
+## 11. R01 freeze record — 2026-12-30 (M0 CLOSED)
+
+The shared resource-budget item is covered by the canonical finite-rule owner and the latest all-green CI: `tests/nextgen/test_finite_rule_v2.py::test_finite_rule_v2_resource_exhaustion_is_unknown_not_false` and `::test_finite_rule_v2_field_budget_is_bounded_and_inconclusive`. This is shared kernel evidence, not a relation-specific checker. The complete frozen R01 matrix is composed from the R01 semantic adversarial tests enumerated in §10, shared source-attestation revocation tests, shared proof-revalidation invalidation/signature/scope/expiry tests, and the finite-rule budget tests above.
+
+**R01 is ACCEPTED / FROZEN.** Public availability remains `FORMALIZED`. Freeze evidence: 13/13 local role/subject source proofs V6 PASS and attested; same schema/8 semantic recomputation PROVEN; exact root V6 PASS; same artifact PostgreSQL write/readback and integrity parity; default Coordinator/Admission SATISFIED with full pinned profile; replay task/receipt/new-proof durable readback; exact semantic digest/graph gate binding; adversarial/invalidation matrix coverage; CI [52786720855](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52786720855) 5/5 green. No accepted child gate is to be rerun absent a named regression.
+
+### M2 activation — R02 only
+
+R02 is now the sole active relation unit. Its source-theory positive condition is: A is independently proven at Γ0; a specific environment delta is bound to Γ1; A's former P(S) organization is independently proven to reorganize/collapse/break and its category/identity changes; successor B_i each have independent P(S)/P_id; B_i do not inherit A's identity; and the transition is necessary within the declared model/evidence scope. If A's P(S) core remains unchanged, it is R01 derivation; if B is merely a state update of the same identity, R02 is not proven.
+
+R02's finite R(S_n) obligations: environment transition boundary; before/after P(S) certificates; source collapse/category-change proof; successor identity proof; no-inheritance proof; necessity; non-substitutability; temporal/scope order; counterfactual denial; dependency closure. Derive these only from the participants' independently established exclusive P(S) boundaries and inter-structure boundary; do not decompose the relation name. Preserve R01 schema/8 and all R01 frozen evidence. Implement only R02 typed input/predicate/witness deltas in canonical owners; reuse the same ProofCertificateV2/V6/PG/coordinator/admission/SIR path. No R02 code may change the frozen R01 contract or its accepted digests.
+
+**R02 finite acceptance predicate:** distinguish source identity/category evolution from R01 source-core preservation; prove successor identities independently and prove non-inheritance; require necessity under one anchored Γ0→Γ1 transition; reject same-identity state updates; return UNKNOWN/INCONCLUSIVE for missing before/after identity evidence, incomplete candidate language, unsupported scope or budget exhaustion; preserve shared A10-3/R(S_n), source-attestation and V6 closure. Next step: audit only the canonical R02 input/evaluator/artifact owners and their tests, freeze the typed R02 contract before code changes.
+
+
 ## 10. Live engineering checkpoint — 2026-12-30 16:00Z (supersedes stale §5/§9 status)
 
 - Repository API `pushed_at`: `2026-12-30T16:00:42Z`; branch `research/r01-current-recovery-2026-12-29`; HEAD `697bd240e00446b23874fa8543a0484159088b2b7f6e876b48aab65ba8ed2040`.

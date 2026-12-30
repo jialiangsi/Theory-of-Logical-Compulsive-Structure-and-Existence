@@ -1,5 +1,12 @@
 
 
+## 28. R01 freeze and R02 activation — 2026-12-30
+
+R01 is now **ACCEPTED / FROZEN**. The finite resource-budget matrix item is covered by the existing shared tests `test_finite_rule_v2_resource_exhaustion_is_unknown_not_false` and `test_finite_rule_v2_field_budget_is_bounded_and_inconclusive`; no duplicate test harness was created. The frozen R01 evidence chain is: 13/13 source proofs V6 PASS/attested → same schema/8 semantic PROVEN → full-root V6 PASS → same-artifact PostgreSQL readback/integrity → default Coordinator/Admission SATISFIED with the complete pinned trust profile → SIR relation-gate digest binding → shared trusted SIR/protocol positive and negative path tests → R01 semantic/source-attestation/revalidation/budget adversarial matrix. Latest CI [52786720855](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52786720855) is 5/5 green. Preserve all exact accepted digests and never repeat R01 acceptance absent a concrete regression or versioned semantic change.
+
+**R02 is the only active relation unit.** Follow the source contract in `ODC_05_ELEVEN_RELATION_FORMAL_SEMANTICS_V0_1.md`: anchored Γ0→Γ1 environment delta; source A's former P(S) reorganizes/collapses/breaks and category/identity changes; successor B_i independently establish P(S)/P_id; no identity inheritance; transition necessity. Distinguish strictly from R01 (source P(S) core remains unchanged) and from same-identity state update (not R02). Freeze its finite R(S_n), exact typed witnesses, A10-3 impact, denial, non-substitution, temporal/scope, evidence and resource bounds before implementation. Modify only canonical relation owners; reuse all shared proof and runtime infrastructure. R03 must not start until R02 is accepted and frozen.
+
+
 ## 27. Live ODC-05 checkpoint override — 2026-12-30 16:00Z
 
 This addendum supersedes stale R01 failure/next-step claims in earlier sections; those entries remain historical.
