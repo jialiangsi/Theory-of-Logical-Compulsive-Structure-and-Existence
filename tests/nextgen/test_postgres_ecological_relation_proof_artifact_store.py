@@ -140,7 +140,7 @@ def test_postgres_schema5_r01_artifact_put_get_by_digest_roundtrip(
 
 
 def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
-    postgres_ecological_artifact_store, tmp_path, monkeypatch,
+    postgres_ecological_artifact_store, tmp_path,
 ):
     from dataclasses import replace
     from datetime import datetime, timedelta, timezone
@@ -166,10 +166,9 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
     from lcse_nextgen.proof_replay_bundle import EcologicalRelationElementCounterfactualFrameV1
     from lcse_nextgen.relation_semantics import (
         EcologicalRelationAvailability, EcologicalRelationKind,
+        ecological_relation_availability,
     )
     from lcse_nextgen.open_domain_sir_builder import OpenDomainSIRBuilder
-    import lcse_nextgen.ecological_relation_admission as admission_module
-    import lcse_nextgen.ecological_relation_semantics as semantics_module
 
     from test_ecological_local_proof_attestation import (
         _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame,
@@ -747,39 +746,14 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
     assert gate.proof_reference_trust_profile.verify_ecological_artifacts(
         root_bundle,
     ) is True
-    # Preflight must run against the declared-but-not-yet-public relation.
-    # Only after the real replay service completes do we exercise the final
-    # admission branch as if the finite R01 formalization gate had promoted it.
-    original_availability = admission_module.ecological_relation_availability
-
-    def _candidate_formalized(kind):
-        if kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION:
-            return EcologicalRelationAvailability.FORMALIZED
-        return original_availability(kind)
-
-    class _StagedAdmissionGate:
-        def __init__(self, inner):
-            self.inner = inner
-
-        def preflight(self, *args, **kwargs):
-            return self.inner.preflight(*args, **kwargs)
-
-        def evaluate(self, *args, **kwargs):
-            monkeypatch.setattr(
-                admission_module, "ecological_relation_availability",
-                _candidate_formalized,
-            )
-            monkeypatch.setattr(
-                semantics_module, "ecological_relation_availability",
-                _candidate_formalized,
-            )
-            return self.inner.evaluate(*args, **kwargs)
-
-        def __getattr__(self, name):
-            return getattr(self.inner, name)
-
+    # R01 semantic availability is now formally registered by the canonical
+    # relation registry. Exercise the unmodified production coordinator and
+    # AdmissionGate path; no staged status substitution or monkeypatch exists.
+    assert ecological_relation_availability(
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
+    ) is EcologicalRelationAvailability.FORMALIZED
     coordinator = EcologicalRelationAdmissionCoordinator(
-        replay_service, _StagedAdmissionGate(gate),
+        replay_service, gate,
         proof_replay_bundle_store=bundle_store,
     )
 
