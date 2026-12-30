@@ -5796,6 +5796,9 @@ def _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             ecological_counterfactual_frames=(frame,),
         )
         assert bundle.validate() == ()
+        # Expose the exact independently replayed source bundle to downstream
+        # coordinator integration by its immutable proof reference.
+        state["source_bundles"][proof_ref] = bundle
 
         def _bundle_with_frame(frame_value):
             candidate = replace(
@@ -6158,6 +6161,7 @@ def _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             ecological_counterfactual_frames=(target_denial_frame,),
         )
         assert target_denial_bundle.validate() == ()
+        state["source_bundles"][environment_target_denial_proof_ref] = target_denial_bundle
         target_denial_identity_proof_ref = target_denial_node.output_structure[
             "assignment"
         ]["source_identity_proof_ref"]
