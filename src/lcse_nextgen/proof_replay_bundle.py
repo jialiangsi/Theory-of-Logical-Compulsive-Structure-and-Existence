@@ -222,6 +222,7 @@ def _hydrate(annotation: Any, value: Any) -> Any:
             value.setdefault("relation_constraint_element_refs_digest", "")
             value.setdefault("relation_constraint_element_bindings_digest", "")
             value.setdefault("obligation_witness_manifest_digest", "")
+            value.setdefault("semantic_binding_digest", "")
         if annotation.__name__ == "EcologicalRelationConstraintElementProofInputV2":
             # Schema/2 element contracts predate the explicit participant
             # subject map introduced in schema/3.
@@ -236,9 +237,14 @@ def _hydrate(annotation: Any, value: Any) -> Any:
             value.setdefault("environment_derivation_binding", None)
             value.setdefault("relation_constraint_element_bindings_digest", "")
             value.setdefault("obligation_witness_manifest", None)
+            value.setdefault("relation_semantic_binding", None)
             if "obligation_witness_manifest_digest" in value:
                 derived_payload["obligation_witness_manifest_digest"] = value.pop(
                     "obligation_witness_manifest_digest"
+                )
+            if "relation_semantic_binding_digest" in value:
+                derived_payload["relation_semantic_binding_digest"] = value.pop(
+                    "relation_semantic_binding_digest"
                 )
             # artifact_ref is content-addressed from body() and is never
             # serialized into that body.
@@ -302,11 +308,34 @@ def _hydrate(annotation: Any, value: Any) -> Any:
                     or supplied_manifest_digest != expected_manifest_digest
                 )
             ) or (
-                instance.schema_version != "lcse-ecological-relation-proof/8"
+                instance.schema_version not in {
+                    "lcse-ecological-relation-proof/8",
+                    "lcse-ecological-relation-proof/9",
+                }
                 and supplied_manifest_digest
             ):
                 raise ValueError(
                     "PROOF_REPLAY_BUNDLE_WITNESS_MANIFEST_DERIVED_DIGEST_MISMATCH"
+                )
+            supplied_semantic_digest = derived_payload.get(
+                "relation_semantic_binding_digest", "",
+            )
+            expected_semantic_digest = (
+                instance.relation_semantic_binding.content_digest
+                if instance.relation_semantic_binding is not None else ""
+            )
+            if (
+                instance.schema_version == "lcse-ecological-relation-proof/9"
+                and (
+                    not supplied_semantic_digest
+                    or supplied_semantic_digest != expected_semantic_digest
+                )
+            ) or (
+                instance.schema_version != "lcse-ecological-relation-proof/9"
+                and supplied_semantic_digest
+            ):
+                raise ValueError(
+                    "PROOF_REPLAY_BUNDLE_SEMANTIC_BINDING_DERIVED_DIGEST_MISMATCH"
                 )
             # Reconstruct the omitted content address from the canonical
             # hydrated body; never trust an independently supplied ref.
