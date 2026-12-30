@@ -1658,7 +1658,10 @@ class ProofReplayInputBundleBuilder:
                     or not isinstance(result[0], RuleRecord)
                     or not isinstance(result[1], RulePublicationReceipt)
                 ):
-                    raise ValueError("PROOF_REPLAY_BUNDLE_RULE_ARTIFACT_UNAVAILABLE")
+                    raise ValueError(
+                        "PROOF_REPLAY_BUNDLE_RULE_ARTIFACT_UNAVAILABLE|"
+                        + node.rule_ref + "@" + node.rule_version
+                    )
                 rule, receipt = result
                 expression = self.rule_expression_provider.resolve(rule.formal_expression_ref)
                 if not isinstance(expression, (FiniteRuleExpressionV2, FiniteRuleExpressionV3)):
