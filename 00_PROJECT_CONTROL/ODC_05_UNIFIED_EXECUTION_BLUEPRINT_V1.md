@@ -1,0 +1,286 @@
+# ODC-05 Unified Relation Semantics — Engineering Execution Blueprint
+
+- Status: **NORMATIVE ODC-05 EXECUTION CONTROL**
+- Version: 1.0.0
+- Updated: 2026-12-30
+- Applies to: ODC-05 only
+- Primary control: `ODC_05_ENGINEERING_GUARDRAILS_AND_EXECUTION_PLAN_V1.md`
+- Ownership/traceability: `ODC_05_ENGINEERING_UNIT_REGISTRY_V1.md`
+- Theory contract: `01_THEORY_AND_COMPUTATION/ODC_05_ELEVEN_RELATION_FORMAL_SEMANTICS_V0_1.md`
+- Current recovery branch: `research/r01-current-recovery-2026-12-29`
+- Last code/test baseline audited for this plan: `0ae9cd02894dd1f6939c3cbb1e08b5d510568837f8bb2cfe952fdacbb226148e`
+- Latest observed CI: run `52749164545`, failed in PostgreSQL 16 and Alpha Compose on the R01 coordinator/admission/SIR integration test; Python 3.11/3.12/3.13 passed.
+
+This document is the operational continuation plan. If any historical checkpoint, status note, speculative implementation note or older next-step list conflicts with this document or the current guardrail plan, the current live branch facts and the newest normative control addenda prevail.
+
+---
+
+## 0. Mandatory resume protocol — execute before any ODC-05 work
+
+At every new ODC-05 session:
+
+1. Read this document, the current Guardrails plan, the Unit Registry, and `00_PROJECT_CONTROL/PROJECT_STATUS.md` before coding.
+2. Query GitHub repository API `pushed_at`, the exact active branch HEAD, the latest commits, and latest Actions runs. Do not trust a remembered SHA or the default `main` branch.
+3. Confirm that the active branch remains `research/r01-current-recovery-2026-12-29`, or explicitly record the newer authorized ODC-05 branch if the project owner has changed it. Do not switch to `main` by assumption and do not merge divergent branches without an explicit graph/ownership analysis.
+4. Read the latest CI failure logs before selecting a task. Reuse accepted evidence by its exact commit, artifact digest, bundle digest and CI reference.
+5. Search the canonical code-owner registry before creating or modifying a module/test. Extend the owner; do not duplicate it.
+6. Select exactly one currently open milestone from §5. Do not reopen a frozen unit absent a named regression/security/invalidation defect or versioned semantic change.
+7. State the one finite acceptance predicate that the change is intended to close. If no such predicate exists, stop; it is not an ODC-05 task.
+
+Repository boundary: only `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence` is authorized. Do not read, cite, or operate on the user's other repositories. Open-domain application closure is complete and out of scope; do not restart it.
+
+## 1. Non-negotiable technical objective
+
+ODC-05 formalizes exactly thirteen same-rank ecological relation semantics **inside one unified LCSE bottom meta-logic**. They are not thirteen independent middleware products or parallel relation engines.
+
+The target dependency chain is:
+
+`LCSE ontology/formal theory`
+→ `logical-compulsion structural reduction`
+→ `P(S), P_id, R, R(S_n), rank/scope/category boundaries`
+→ **one shared relation-semantic kernel and versioned contract registry**
+→ on-demand relation judgments
+→ NMind / ThinkGraph / Event integration as required by the operation
+→ SIR / RuleProtocol governed execution.
+
+One shared kernel and one shared proof/execution path must own:
+- canonical ecological relation taxonomy and stable global IDs;
+- independently established participant P(S), P_id receipts/projections;
+- relation identity R and relation constraints R(S_n), with strict type separation;
+- scope/rank/time/parameter/evidence/rule/contract/checker/resource anchors;
+- relation status and dependency-directed invalidation;
+- compositional proof graph and typed source references;
+- ProofCertificateV2, isolated V6 independent replay and trust closure;
+- immutable PostgreSQL artifact persistence and digest readback;
+- coordinator, AdmissionGate and authorized SIR/RuleProtocol handoff.
+
+Each relation may add only its own finite semantic predicate, typed inputs/obligations, witness facts and distinguishing positive/negative fixtures. Shared proof, storage, replay, trust, orchestration, admission and protocol machinery is reused.
+
+**Forbidden:** relation-specific proof engines, stores, replay workers, V6 workers, coordinators, admission gates, middleware pipelines, duplicated generic test harnesses, or a new global ontology scan.
+
+Generic graph `RelationKind`, the thirteen ecological relation semantics and `R(S_n)` are distinct vocabularies/layers. A graph edge or label never proves an ecological relation.
+
+## 2. Stable taxonomy and work-unit crosswalk
+
+| Global ID | Canonical same-rank relation | ODC unit | Required semantic discriminator |
+|---:|---|---|---|
+| 1 | LOGICAL_ENVIRONMENT_DERIVATION | R01 | Environment delta generates independent target(s), while source P(S) core remains unchanged. |
+| 2 | LOGICAL_ENVIRONMENT_EVOLUTION | R02 | Anchored environment transition reorganizes/collapses/changes the source identity/category; successor(s) have independent P(S)/P_id and do not inherit source identity. |
+| 3 | LOGICAL_NECESSARY_CAUSAL_POSITION_GENERATION | R03 | Strict one-way irreversible causal-position order; no external environment input is a necessary premise; not synchronous mutual necessity. |
+| 4 | LOGICAL_SET_RELATION | R04 | Set/coverage relation among independently complete child structures; child CA impacts set relation, but parent CA does not automatically imply child CA. |
+| 5 | LOGICAL_BOUNDARY_MUTUAL_EXCLUSION | Existing bounded implementation | Reuse the already accepted finite-domain semantics; do not create R05. |
+| 6 | LOGICAL_BINARY_OPPOSITION | Existing bounded implementation | Reuse the already accepted finite-domain semantics; do not create R06. |
+| 7 | LOGICAL_CORRESPONDING_MAPPING | R05 | Typed/versioned mapping over a declared source subdomain, with explicit undefined behavior outside it and no identity transfer. |
+| 8 | LOGICAL_ISOMORPHISM | R06 | Bijection plus bidirectional preservation/reflection of declared logical form, constraints and topology; not identity. |
+| 9 | LOGICAL_INTERACTION | R07 | A's proven state/parameter delta is consumed as an admissible input by B and causes an independently recomputed B transition; reverse direction is separately proven. |
+| 10 | LOGICAL_SYMBIOSIS | R08 | At least two participants, mutual necessity and sufficiency under one anchor, synchronous establishment/failure, no causal ordering. |
+| 11 | LOGICAL_FAMILY_STRUCTURE | R09 | Proven shared semantic basis plus necessary differentiation; members retain independent P(S)/P_id and non-substitutability. |
+| 12 | LOGICAL_PARASITIC_CONSTRAINT | R10 | Strict A→B functional/effect constraint; A's CA may disable B's function but does not prove B's ontological CA; no reciprocal collapse. |
+| 13 | LOGICAL_RECURSION_SELF_REFERENCE_FEEDBACK | R11 | A's output returns to A's own typed legal input slot; feedback transition is measured, P(S)/M1/M2-safe and bounded. |
+
+R01–R11 are engineering work-unit names, not global taxonomy IDs. Global #5/#6 are part of the thirteen-kind aggregate but are already bounded-formalized and must be reused. `LOGICAL_ABSOLUTE_DOMAIN` (#14) is an independent-rank reserved boundary, not a fourteenth same-rank relation, not an ODC-05 work unit, and not a closure gate. It grants no automatic runtime authority.
+
+## 3. Shared semantic and proof contract
+
+### 3.1 Non-circular relation evaluation
+
+For every candidate relation:
+
+1. Freeze anchor `Γ`: logic layer/rank, semantic and category boundaries, precision/limiting standard, object/participant domains, time/order, parameters/ranges, evidence snapshot/provenance/revocation, rules, relation contract/checker versions and resource budget.
+2. Establish each participant's P(S) and P_id independently, with authenticated identity receipts/projections.
+3. Identify R as a separate relation object.
+4. Derive candidate R(S_n) only from participants' exclusive P(S) boundaries and the inter-structure boundary. Never derive R(S_n) by decomposing the relation name or prose definition.
+5. For each retained R(S_n) element, prove its boundary source, semantic role, subject, dependency, exact denial consequence, non-substitutability and non-redundancy within the frozen finite candidate language.
+6. Apply A10-3 as specified by the source theory: denial of the exact element must collapse the relation and independently produce the applicable participant P(S)/P_id CA or typed category-boundary misalignment. Relation collapse and participant identity/category impact are distinct findings. A missing impact proof is not PASS. If a particular impact branch is not applicable, record a source-grounded reason.
+7. Bind all facts to typed certificate nodes, exact inputs, rules/version/digests, scope/evidence snapshots, tenant and transitive source-attestation closure.
+8. Independently recompute semantic facts and replay the exact root proof with V6.
+
+### 3.2 Status semantics
+
+Use the shared status model:
+- `PROVEN`: all required positive and exclusion obligations are independently replayed under the exact anchor.
+- `REFUTED`: a verified counterexample disproves a necessary condition in the same closed local scope.
+- `UNKNOWN/INCONCLUSIVE`: missing evidence, incomplete closure, unsupported scope, checker/trust failure or resource exhaustion.
+- `CONFLICT`: independently authenticated incompatible evidence under the same evidence policy.
+- `OUT_OF_SCOPE`: relation is not required/applicable to this operation; not a negative truth claim.
+
+Only PROVEN can satisfy a required relation predicate. Never coerce UNKNOWN to FALSE. Do not force one unique relation per participant pair. Multiple relations may coexist and evolve. Evaluate only relations required by the current structural operation.
+
+### 3.3 Finite completion, not exhaustive ontology research
+
+Every relation contract freezes a finite `F_R=(W_R,L_R,P_R,M_R,≡_R,A_R)`: declared participants/instance domain, typed finite candidate language, predicates/constraint vocabulary, evaluator/checker versions, equivalence criterion, admissibility/scope/evidence/parameter/resource limits. Minimality and completeness claims are relative to this frame, never global claims about all future relations or evidence.
+
+## 4. Code ownership — one owner per responsibility
+
+Use the existing canonical owners recorded in the Unit Registry:
+- `relation_semantics.py`: taxonomy, typed preconditions, relation constraints and R(S_n) input contracts.
+- `ecological_relation_semantics.py`: relation-specific evaluator, denial and witness recomputation.
+- `ecological_relation_replay.py`: one relation artifact/proof graph/root builder and validation.
+- `ecological_proof_reference_attestations.py`: typed source-attestation records.
+- `ecological_proof_reference_provider.py`: source DAG resolution and attestation closure.
+- `ecological_relation_replay_service.py`: orchestration through existing V6.
+- `ecological_relation_admission.py`: one relation-to-operation gate.
+- `ecological_relation_admission_coordinator.py`: one shared coordinator/handoff path.
+- `postgres_ecological_relation_proof_artifact_store.py`: one immutable relation artifact store.
+- existing ProofCertificateV2/V6, finite-rule, RuleStore, tenant/RLS, replay-bundle, SIR and RuleProtocol owners remain shared infrastructure.
+
+A relation plug-in must not own any of the shared services above. Existing test owners are extended rather than copied. A new file is justified only where the semantic fixture is genuinely distinct and no current owner can hold it without obscuring ownership; record that justification in the registry.
+
+## 5. Execution sequence — no parallel relation streams
+
+### Milestone M0 — finish and freeze R01 (current)
+
+Accepted and frozen subgates:
+- 13/13 local R01 role/subject source proofs independently V6 PASS and source-attested;
+- same schema/8 artifact semantic recomputation PROVEN;
+- same schema/8 root bundle full-root V6 PASS;
+- same schema/8 artifact PostgreSQL put/get-by-digest/readback and integrity parity.
+
+These four gates are not reopened or repeated absent concrete regression evidence.
+
+Only remaining R01 gates:
+1. Fix the trust-profile wiring so AdmissionGate validates the exact complete pinned trust profile used by the V6 worker/source proof path. Current test passes a legacy partially constructed `state["profile"]` to AdmissionGate, while the root source replay uses `state["pinned_profile"]`; the former does not cover schema/8 obligations. The latest failure is `INCONCLUSIVE / ECOLOGICAL_ADMISSION_V6_PROOF_SOURCE_CLOSURE_INVALID`. Add an explicit same-profile/configuration consistency assertion and expose the underlying profile rejection detail. Do not weaken trust validation or broaden trust roots to force a pass.
+2. Remove the staged monkeypatch that temporarily advertises R01 as FORMALIZED for the final acceptance assertion. Keep preflight/candidate testing explicitly separate from public formalization. The public availability transition must be driven by the actual accepted finite gate, not by test substitution.
+3. On the exact same schema/8 artifact and bundle digest, verify durable replay plan/task/receipt/new-proof readback and integrity, Coordinator relation PROVEN, real Admission SATISFIED and trusted SIR handoff through the default path.
+4. Freeze and run the already-defined R01 adversarial/invalidation matrix. Do not expand it without a named source-theory obligation or concrete defect.
+5. Freeze R01 immediately: record contract/checker/fixture versions, artifact/root/bundle digests, proof graph, PG readback, Coordinator/Admission/SIR receipts, adversarial results, commit and CI. Set registry status FROZEN/ACCEPTED and public availability FORMALIZED only after all gates pass.
+
+Single-test-first order: run only `test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff`; if it passes, run the PostgreSQL integration suite and the Alpha Compose acceptance job, then the complete required CI matrix. If it fails, diagnose the first failed layer from structured diagnostics; do not rerun accepted R01 subgates.
+
+### Milestone M1 — shared-kernel contract readiness (one bounded gate before R02)
+
+Before implementing R02, perform one finite architecture audit of the existing shared owners against the eleven relation contracts. This is not a new architecture project and must not delay R01 closure.
+
+Audit only these common capabilities:
+- typed participant identity and role/cardinality;
+- relation object and R(S_n) separation;
+- shared anchor/snapshot and invalidation;
+- relation-specific obligation/witness representation;
+- proof-reference and source-attestation closure;
+- independent semantic recomputation and V6 replay;
+- immutable artifact persistence/readback;
+- coordinator/admission/SIR contract;
+- bounded status and resource handling.
+
+Output one short gap matrix: existing/reusable, missing shared capability, owning module, first relation that needs it, finite acceptance test. Implement a shared abstraction only if at least two relation contracts need it or the shared kernel contract itself requires it. A capability needed by one relation remains a narrowly scoped plug-in in the existing owner. Do not generalize speculatively.
+
+**Artifact schema policy:** do not pre-commit to schema/9 or any other version solely because R01 schema/8 is specialized. First compare the actual schema/8 type/validator with the R02+ common requirements. If schema/8 can carry relation-discriminated typed bindings without weakening R01 validation, extend compatibly. If it cannot, define one versioned generic relation-artifact contract once, with an explicit R01 schema/8 compatibility reader and migration/compatibility tests. Make this decision in M1 with evidence; never create one schema per relation.
+
+### Milestone M2 — implement R02 through R11 sequentially
+
+Strict order: R02 → R03 → R04 → R05 → R06 → R07 → R08 → R09 → R10 → R11. Do not start the next unit until the current unit is accepted and frozen.
+
+For each unit, use the exact bounded work packet:
+1. **Semantic delta (one pass):** read the relevant source-theory passage and the canonical eleven-relation contract. Record the positive truth condition, the nearest two confusable relations, and exclusions. Do not re-summarize the whole theory.
+2. **Reuse audit (one pass):** inspect only the registry owners, existing relation input/evaluator paths, migration/schema and owning tests. Mark each needed item as reuse / extend / absent. No broad repository archaeology after this matrix is complete unless a concrete dependency is discovered.
+3. **Freeze contract:** set arity/cardinality, participant roles, directionality/symmetry, anchor, typed R(S_n), exact obligations, A10-3 impact branch, positive/negative/nearest-neighbor fixtures, finite candidate language/budget and completion predicate before coding.
+4. **Implement delta only:** add/extend relation-specific typed inputs and semantic predicate in the canonical shared owners. Do not implement proof graph, worker, store, coordinator, admission or handoff again.
+5. **Conformance:** add only relation-specific positive, decisive negative and nearest-neighbor distinction cases plus applicable coexistence/invalidation case. Common trust/tamper/RLS/V6 tests are parameterized/reused through existing shared harnesses, not copied per relation.
+6. **End-to-end:** pass the same artifact/proof digest through existing source closure, V6, PostgreSQL, coordinator/admission and SIR only to the extent required by the frozen ODC acceptance contract.
+7. **Accept and freeze:** focused test → relevant full Python matrix → PostgreSQL integration → Alpha acceptance → CI. Record exact evidence and mark ACCEPTED/FROZEN. Immediately begin the next unit.
+
+The semantic contract document V0.1 is a draft, not acceptance. Implement its relation-specific clauses; do not reinterpret it into a new independent system.
+
+### Milestone M3 — thirteen-relation aggregate consistency gate
+
+After R01–R11 and reused #5/#6 are individually frozen, run one aggregate gate only:
+- exactly thirteen canonical same-rank IDs and correct R-unit crosswalk;
+- all eleven new contracts invoke the same kernel interfaces;
+- #5/#6 reuse their accepted bounded implementation;
+- no duplicate proof/store/worker/coordinator/admission path;
+- plural coexistence, scoped conflict, temporal transition and dependency invalidation compose;
+- UNKNOWN/INCONCLUSIVE/OUT_OF_SCOPE semantics remain fail-closed and non-coercive;
+- #14 is excluded from same-rank computation and does not grant runtime authority;
+- shared integration and CI pass.
+
+Do not rerun each relation's full implementation suite in this aggregate gate. Use frozen evidence and targeted composition tests.
+
+### Milestone M4 — ODC-05 closure
+
+Publish a release manifest mapping each global relation ID to its contract/checker version, canonical owner, tests, accepted proof/artifact digests, V6 result, durable readback, admission/handoff status, CI evidence and known limits. Mark ODC-05 closed only when M3 and the release manifest pass. SCO remains outside this plan and cannot be used to expand ODC-05.
+
+## 6. Anti-loop execution controls — mandatory
+
+### 6.1 One work packet, one completion predicate
+
+Before a code change, the work packet must state:
+- current relation/unit and its one open acceptance predicate;
+- accepted evidence that must not be repeated;
+- exact owning modules/tests to change;
+- exact test command(s) and expected output;
+- explicit stop condition and next unit after success.
+
+No change without a named acceptance obligation. No unrelated cleanup/refactor while a relation is open.
+
+### 6.2 Milestone commits, not fragmented exploration
+
+Group changes into coherent milestones: contract freeze, semantic implementation, focused conformance, integrated acceptance, freeze record. A small corrective commit is allowed for a demonstrated failure; speculative micro-commits are not. After each milestone, evaluate whether the single completion predicate is met.
+
+### 6.3 Failure triage by layer
+
+Classify a failure before changing code:
+1. relation semantic predicate;
+2. participant P(S)/P_id or R(S_n) input;
+3. source proof/attestation closure;
+4. independent V6 replay/trust profile;
+5. persistence/readback/integrity;
+6. coordinator/admission;
+7. SIR/RuleProtocol handoff;
+8. test harness/fixture mismatch.
+
+Fix the earliest proven failing layer only. Do not alter already passing lower layers. Do not relax security or semantic obligations to make CI green.
+
+### 6.4 Reopen policy
+
+A frozen unit can be reopened only with a written defect record containing reproduction, affected accepted digest(s), violated contract, impact and a finite regression test. Otherwise it remains frozen. New theory content requires a versioned semantic change request, not an untracked implementation extension.
+
+### 6.5 No-progress stop
+
+If two consecutive focused iterations do not move the same finite acceptance predicate, stop implementation and perform a root-cause review of the owning interface and fixture. Do not add new proof obligations or create another harness to escape the failure.
+
+## 7. Relation-specific guardrails that prevent semantic drift
+
+- R01 vs R02: source P(S) core preservation means derivation; source core/category reorganization or collapse under an anchored environment transition means evolution. Do not mix their denial certificates.
+- R03 vs R08: strict one-way irreversible causal-position order without an external necessary environment input means R03; synchronous mutual necessity/sufficiency without causal ordering means R08.
+- R04: child identities are independently complete; child CA can collapse the set relation, but parent CA does not automatically collapse child identities.
+- R05 vs R06: mapping is scoped, typed and may be partial outside its declared source domain; isomorphism requires a bijection and bidirectional preservation/reflection. Neither merges identity.
+- R07: one direction does not prove reciprocal interaction; each direction needs its own typed input/output proof.
+- R08: arity is **at least two**, not exactly two. The current code's exact-two resolver/ref tuple is a known contract mismatch to correct when R08 begins, not a reason to distort the theory.
+- R09: common ancestry/basis does not establish member identity or substitutability.
+- R10: functional/effect disablement is not ontological nonexistence; prove direction and non-reciprocity.
+- R11: feedback must bind A's output to A's own legal typed input slot and preserve P(S), M1/M2 and declared termination/resource policy.
+
+## 8. Known documentation and code mismatches to reconcile
+
+1. The Guardrails §9 phase label currently says `R07–R11`, while its parenthetical maps work units R05–R11 to global #7–#13. Correct the phase label to R05–R11 in the authoritative addendum; do not alter taxonomy IDs.
+2. R08 source contract says arity ≥2, while the current precondition resolver and mutual-necessity proof-reference tuple constrain exactly two. Correct the shared typed input/validation representation when R08 is the active unit; do not build a separate R08 engine.
+3. Existing `EcologicalRelationProofInputs`/precondition resolver have only partial first-wave coverage; the existence of enum entries or typed fields does not mean an evaluator is implemented. R02/R03/R08 partial inputs are not accepted relation semantics; R04/R05–R07/R09–R11 require a scoped audit when each becomes active.
+4. The R01 schema/8 artifact contains R01-specific environment binding/witness semantics. It is accepted for R01. Do not refactor it during R01 closeout. M1 decides the minimum compatible common representation needed for R02+; do not assume a new schema version before inspecting actual compatibility.
+5. The current test uses a staged monkeypatch to advertise R01 as FORMALIZED and an AdmissionGate trust profile different from the full pinned worker profile. These are acceptance-path defects, not reasons to reopen accepted R01 proofs.
+
+## 9. Current audited baseline and immediate continuation
+
+At plan synchronization time:
+- Repository API `pushed_at`: `2026-12-30T12:23:09Z`.
+- Active branch: `research/r01-current-recovery-2026-12-29`.
+- Code HEAD: `0ae9cd02894dd1f6939c3cbb1e08b5d510568837f8bb2cfe952fdacbb226148e`.
+- Latest CI run: `52749164545`, workflow run 4777, failure.
+- Python 3.11/3.12/3.13 passed.
+- PostgreSQL 16 and Alpha Compose failed. Alpha log confirms `test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff` returns `INCONCLUSIVE` with `ECOLOGICAL_ADMISSION_V6_PROOF_SOURCE_CLOSURE_INVALID`; PG job reports the same failing test.
+- The AdmissionGate in the PG coordinator fixture receives `state["profile"]`, a manually constructed partial legacy profile; root/source replay uses the complete `state["pinned_profile"]`. The complete profile is built from the full schema/8 trust profile and verifies the hydrated bundle; AdmissionGate's profile cannot verify all schema/8 artifact obligations. This is a concrete test/runtime configuration mismatch established by code comparison and CI failure; the correction is not yet implemented or verified.
+- The test's `_StagedAdmissionGate` monkeypatch temporarily changes R01 availability to FORMALIZED. It is not valid public formalization evidence and must be removed from the final acceptance path.
+- Four R01 accepted subgates listed in M0 remain frozen. No R02–R11 implementation has been accepted or started.
+
+**Immediate next task:** make the minimal AdmissionGate trust-profile wiring/diagnostic correction in the existing fixture/owner, ensure the same complete pinned trust configuration is used across source replay and Admission, remove staged public-availability substitution for final acceptance, then run the single PostgreSQL coordinator test. Do not modify the accepted R01 artifact/proof subgates. Upon real R01 acceptance, freeze and start R02 without delay.
+
+## 10. Session completion record
+
+Every ODC-05 work session must append a short record to the Unit Registry/Project Status with:
+- date/time and branch HEAD before/after;
+- exact files changed;
+- acceptance predicate addressed;
+- focused/full tests and CI run;
+- accepted/rejected evidence;
+- next single task.
+
+This blueprint must be read at the start of every future ODC-05 engineering session.
