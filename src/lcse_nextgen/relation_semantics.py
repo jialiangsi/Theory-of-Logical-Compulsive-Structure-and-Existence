@@ -92,6 +92,8 @@ _RELATION_SPECIFIC_PROOF_OBLIGATIONS = {
         "SOURCE_CORE_BREAKAGE",
         "SOURCE_CATEGORICAL_ALIENATION",
         "TARGET_IDENTITY_NONINHERITANCE",
+        "TRANSITION_NECESSITY",
+        "TRANSITION_ORDERED",
         "EVOLUTION_DENIAL_COLLAPSES_SOURCE_AND_TARGET_IDENTITY",
     ),
     EcologicalRelationKind.NECESSARY_CAUSAL_POSITION_GENERATION: (
@@ -846,6 +848,31 @@ class EcologicalEnvironmentParameterBoundaryV1:
 
 
 @dataclass(frozen=True)
+class EcologicalEnvironmentEvolutionSuccessorProofBindingV1:
+    successor_ref: str
+    identity_noninheritance_proof_ref: str
+    transition_necessity_proof_ref: str
+
+    def body(self) -> dict[str, str]:
+        return {
+            "successor_ref": self.successor_ref,
+            "identity_noninheritance_proof_ref": self.identity_noninheritance_proof_ref,
+            "transition_necessity_proof_ref": self.transition_necessity_proof_ref,
+        }
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if not isinstance(self.successor_ref, str) or not self.successor_ref.strip():
+            issues.append("ECOLOGICAL_R02_SUCCESSOR_PROOF_SUBJECT_INVALID")
+        for name, value in (("NONINHERITANCE", self.identity_noninheritance_proof_ref), ("NECESSITY", self.transition_necessity_proof_ref)):
+            if not isinstance(value, str) or not value.strip():
+                issues.append("ECOLOGICAL_R02_SUCCESSOR_" + name + "_PROOF_REQUIRED")
+        if self.identity_noninheritance_proof_ref == self.transition_necessity_proof_ref:
+            issues.append("ECOLOGICAL_R02_SUCCESSOR_PROOF_REF_COLLISION")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
 class EcologicalEnvironmentEvolutionTransitionFrameV1:
     """Typed Γ0→Γ1 identity-transition frame for R02, not an R01 derivation."""
 
@@ -856,6 +883,8 @@ class EcologicalEnvironmentEvolutionTransitionFrameV1:
     source_transition_result_digest: str
     transition_order_digest: str
     successor_identity_projection_digests: tuple[tuple[str, str], ...]
+    transition_order_proof_ref: str = ""
+    successor_proof_bindings: tuple[EcologicalEnvironmentEvolutionSuccessorProofBindingV1, ...] = ()
     schema_version: str = "lcse-r02-environment-evolution-frame/1"
 
     def body(self) -> dict:
@@ -868,6 +897,8 @@ class EcologicalEnvironmentEvolutionTransitionFrameV1:
             "source_identity_before_digest": self.source_identity_before_digest,
             "source_transition_result_digest": self.source_transition_result_digest,
             "transition_order_digest": self.transition_order_digest,
+            "transition_order_proof_ref": self.transition_order_proof_ref,
+            "successor_proof_bindings": [item.body() for item in self.successor_proof_bindings],
             "successor_identity_projection_digests": [
                 {"successor_ref": ref, "identity_projection_digest": value}
                 for ref, value in self.successor_identity_projection_digests
@@ -910,6 +941,18 @@ class EcologicalEnvironmentEvolutionTransitionFrameV1:
                 or any(ch not in "0123456789abcdef" for ch in value)
             ):
                 issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_" + name + "_DIGEST_INVALID")
+        if not isinstance(self.transition_order_proof_ref, str) or not self.transition_order_proof_ref.strip():
+            issues.append("ECOLOGICAL_R02_TRANSITION_ORDER_PROOF_REQUIRED")
+        proof_bindings = self.successor_proof_bindings
+        if (
+            not isinstance(proof_bindings, tuple)
+            or tuple(item.successor_ref for item in proof_bindings if isinstance(item, EcologicalEnvironmentEvolutionSuccessorProofBindingV1)) != self.successor_refs
+            or len(proof_bindings) != len(self.successor_refs)
+            or any(not isinstance(item, EcologicalEnvironmentEvolutionSuccessorProofBindingV1) or item.validate() for item in proof_bindings)
+            or len({item.identity_noninheritance_proof_ref for item in proof_bindings if isinstance(item, EcologicalEnvironmentEvolutionSuccessorProofBindingV1)}) != len(proof_bindings)
+            or len({item.transition_necessity_proof_ref for item in proof_bindings if isinstance(item, EcologicalEnvironmentEvolutionSuccessorProofBindingV1)}) != len(proof_bindings)
+        ):
+            issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_SUCCESSOR_PROOF_BINDINGS_INVALID")
         projections = self.successor_identity_projection_digests
         if (
             not isinstance(projections, tuple)
@@ -1149,6 +1192,12 @@ class EcologicalRelationConstraint:
                         or frame.environment_parameter_boundary.body() != self.environment_parameter_boundary.body()
                     ):
                         issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_BOUNDARY_MISMATCH")
+                    frame_proof_refs = {frame.transition_order_proof_ref}
+                    for item in frame.successor_proof_bindings:
+                        if isinstance(item, EcologicalEnvironmentEvolutionSuccessorProofBindingV1):
+                            frame_proof_refs.update((item.identity_noninheritance_proof_ref, item.transition_necessity_proof_ref))
+                    if not frame_proof_refs.issubset(set(self.required_proof_refs)):
+                        issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_PROOF_REFERENCE_COVERAGE_INVALID")
         elif self.environment_evolution_transition_frame is not None:
             issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_NOT_APPLICABLE")
         if self.environment_parameter_boundary is not None:
@@ -1410,6 +1459,8 @@ def resolve_ecological_relation_preconditions(
         ):
             issues.append("ECOLOGICAL_RELATION_" + name.upper() + "_INVALID")
     targets = participants[1:] if isinstance(participants, tuple) else ()
+    if inputs.kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION and isinstance(inputs.environment_evolution_transition_frame, EcologicalEnvironmentEvolutionTransitionFrameV1):
+        targets = inputs.environment_evolution_transition_frame.successor_refs
     participant_independence_refs = (
         inputs.participant_independence_proof_refs
         if isinstance(inputs.participant_independence_proof_refs, tuple) else ()
@@ -1439,10 +1490,7 @@ def resolve_ecological_relation_preconditions(
         if not isinstance(value, str) or not value.strip():
             issues.append("ECOLOGICAL_RELATION_PROOF_REQUIRED:" + name)
 
-    if inputs.kind in {
-        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
-        EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
-    } and (
+    if inputs.kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION and (
         not isinstance(inputs.transition_necessity_proof_refs, tuple)
         or len(inputs.transition_necessity_proof_refs) != len(targets)
         or any(not isinstance(ref, str) or not ref.strip()
@@ -1490,12 +1538,11 @@ def resolve_ecological_relation_preconditions(
                 issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_BOUNDARY_MISMATCH")
         require("source_core_breakage_proof_ref", inputs.source_core_breakage_proof_ref)
         require("source_categorical_alienation_proof_ref", inputs.source_categorical_alienation_proof_ref)
-        if (
-            not isinstance(inputs.target_identity_noninheritance_proof_refs, tuple)
-            or len(inputs.target_identity_noninheritance_proof_refs) != len(targets)
-            or any(not isinstance(ref, str) or not ref.strip()
-                   for ref in inputs.target_identity_noninheritance_proof_refs)
-        ):
+        if inputs.target_identity_noninheritance_proof_refs:
+            issues.append("ECOLOGICAL_R02_LEGACY_UNBOUND_NONINHERITANCE_REFS_NOT_ALLOWED")
+        if inputs.transition_necessity_proof_refs:
+            issues.append("ECOLOGICAL_R02_LEGACY_UNBOUND_NECESSITY_REFS_NOT_ALLOWED")
+        if not isinstance(frame, EcologicalEnvironmentEvolutionTransitionFrameV1) or not frame.successor_proof_bindings:
             issues.append("ECOLOGICAL_RELATION_TARGET_NONINHERITANCE_PROOFS_REQUIRED")
     elif inputs.kind is EcologicalRelationKind.NECESSARY_CAUSAL_POSITION_GENERATION:
         if len(participants) != 2:
@@ -1594,6 +1641,14 @@ def resolve_ecological_relation_preconditions(
     ):
         if isinstance(value, str) and value.strip():
             required_refs.add(value)
+    if inputs.kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION:
+        frame = inputs.environment_evolution_transition_frame
+        if isinstance(frame, EcologicalEnvironmentEvolutionTransitionFrameV1):
+            if frame.transition_order_proof_ref.strip():
+                required_refs.add(frame.transition_order_proof_ref)
+            for item in frame.successor_proof_bindings:
+                if isinstance(item, EcologicalEnvironmentEvolutionSuccessorProofBindingV1):
+                    required_refs.update((item.identity_noninheritance_proof_ref, item.transition_necessity_proof_ref))
     return EcologicalRelationPreconditionResult(
         status=status,
         relation_constraint_basis_digest=basis_digest,
