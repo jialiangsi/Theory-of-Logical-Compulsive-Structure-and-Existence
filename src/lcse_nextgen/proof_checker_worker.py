@@ -1488,21 +1488,23 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                     and getattr(item, "identity_record", None) is not None
                     and getattr(item.identity_record, "receipt", None) is not None
                 }))
-                # profile.verify_ecological_artifacts() has just independently
-                # authenticated every direct and transitive source attestation.
-                # Pass the actual verified direct local-proof refs into the
-                # semantic kernel; never manufacture a "verified" set by
-                # copying the artifact's own required_proof_refs declaration.
+                # profile.verify_ecological_artifacts() has independently
+                # authenticated the entire source-proof DAG. Required relation
+                # proofs may be transitive dependencies (not only direct root
+                # attestations), and a closure may carry additional verified
+                # source proofs that are not themselves required by this
+                # relation. Pass every verified local proof ref and require
+                # complete coverage; never manufacture a verified set from the
+                # artifact's own declaration.
                 verified_proof_refs = tuple(sorted({
                     item.binding.proof_ref
                     for item in relation_attestations
                     if item.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
-                    and not getattr(item, "parent_proof_ref", "")
                 }))
                 declared_required_proof_refs = tuple(sorted(
                     getattr(artifact, "required_proof_refs", ())
                 ))
-                if verified_proof_refs != declared_required_proof_refs:
+                if not set(declared_required_proof_refs).issubset(verified_proof_refs):
                     return CheckerDecision(
                         checker_ref=profile.checker_ref,
                         checker_version=profile.checker_version,
