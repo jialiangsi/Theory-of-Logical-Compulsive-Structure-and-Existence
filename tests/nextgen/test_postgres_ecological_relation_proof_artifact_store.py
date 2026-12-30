@@ -519,7 +519,9 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
                 if (
                     source_bundle is None
                     or source_bundle.validate()
-                    or source_bundle.plan.new_scope.scope_digest != root_scope.scope_digest
+                    or getattr(
+                        source_bundle.new_scope_snapshot, "scope_digest", ""
+                    ) != root_scope.scope_digest
                 ):
                     raise AssertionError("R01 source V6 bundle/frame provenance is not bound")
                 frame_by_proof_ref[attestation.binding.proof_ref] = (
