@@ -338,9 +338,13 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
         identity_contract = getattr(attestation, "identity_contract", None)
         if identity_record is not None:
             identity_records[identity_record.receipt.receipt_ref] = identity_record
-            revocation_snapshots[identity_record.receipt.receipt_ref] = (
-                attestation.identity_revocation_snapshot
+            revocation_snapshot = getattr(
+                attestation, "identity_revocation_snapshot", None,
             )
+            if revocation_snapshot is not None:
+                revocation_snapshots[identity_record.receipt.receipt_ref] = (
+                    revocation_snapshot
+                )
         if identity_contract is not None:
             identity_contracts[identity_contract.contract_ref] = identity_contract
         if (
@@ -473,6 +477,8 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
     def _revocation_snapshot_resolver(identity_contract, identity_record):
         receipt_ref = identity_record.receipt.receipt_ref
         snapshot = revocation_snapshots.get(receipt_ref)
+        if snapshot is None:
+            snapshot = state.get("active_revocation_snapshot")
         if snapshot is None:
             raise ValueError("R01_TEST_REVOCATION_SNAPSHOT_MISSING")
         return snapshot
