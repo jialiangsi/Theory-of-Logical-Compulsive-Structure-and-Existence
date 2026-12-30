@@ -8,6 +8,7 @@ from lcse_nextgen.relation_semantics import (
     BinaryOppositionPreconditionStatus,
     EcologicalEnvironmentParameterBoundaryV1,
     EcologicalEnvironmentEvolutionTransitionFrameV1,
+    EcologicalEnvironmentEvolutionSuccessorProofBindingV1,
     EcologicalRelationAvailability,
     EcologicalRelationKind,
     EcologicalRelationPreconditionStatus,
@@ -260,6 +261,14 @@ def ecological_inputs(kind, **changes):
             source_transition_result_digest="5" * 64,
             transition_order_digest="6" * 64,
             successor_identity_projection_digests=(("structure:B", "7" * 64),),
+            transition_order_proof_ref="proof:transition-order",
+            successor_proof_bindings=(
+                EcologicalEnvironmentEvolutionSuccessorProofBindingV1(
+                    "structure:B",
+                    tuple(changes.get("target_identity_noninheritance_proof_refs", ("proof:no-identity-inheritance",)))[0],
+                    tuple(changes.get("transition_necessity_proof_refs", ("proof:transition-necessity",)))[0],
+                ),
+            ),
         )
     base=EcologicalRelationProofInputs(
         kind=kind,
@@ -294,6 +303,11 @@ def ecological_inputs(kind, **changes):
             if kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION else ()
         ),
     )
+    if kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION:
+        changes = {
+            key: value for key, value in changes.items()
+            if key not in {"target_identity_noninheritance_proof_refs", "transition_necessity_proof_refs"}
+        }
     return replace(base,**changes)
 
 
@@ -351,8 +365,13 @@ def test_environment_evolution_requires_core_breakage_alienation_and_no_identity
     assert result.relation_constraint_basis_digest
     assert "SOURCE_CORE_BREAKAGE" in result.proof_obligation_kinds
     assert result.environment_evolution_transition_frame is inputs.environment_evolution_transition_frame
+    missing_frame = replace(
+        inputs.environment_evolution_transition_frame,
+        successor_proof_bindings=(),
+    )
     missing=resolve_ecological_relation_preconditions(replace(
-        inputs,target_identity_noninheritance_proof_refs=()))
+        inputs, environment_evolution_transition_frame=missing_frame,
+    ))
     assert missing.status is EcologicalRelationPreconditionStatus.UNRESOLVED
     assert "ECOLOGICAL_RELATION_TARGET_NONINHERITANCE_PROOFS_REQUIRED" in missing.issues
 

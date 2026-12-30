@@ -18,6 +18,7 @@ from lcse_nextgen.relation_semantics import (
     EcologicalRelationProofInputs,
     EcologicalEnvironmentParameterBoundaryV1,
     EcologicalEnvironmentEvolutionTransitionFrameV1,
+    EcologicalEnvironmentEvolutionSuccessorProofBindingV1,
     ecological_relation_assignment_digest,
     ecological_relation_precondition_basis_digest,
     ecological_relation_availability,
@@ -1579,6 +1580,17 @@ def test_r02_environment_evolution_transition_frame_is_typed_and_exactly_partici
         successor_identity_projection_digests=(
             ("structure:async-stream", "e" * 64),
             ("structure:partitioned-stream", "f" * 64),
+        ),
+        transition_order_proof_ref="proof:r02:transition-order",
+        successor_proof_bindings=(
+            EcologicalEnvironmentEvolutionSuccessorProofBindingV1(
+                "structure:async-stream", "proof:r02:async:no-inheritance",
+                "proof:r02:async:necessity",
+            ),
+            EcologicalEnvironmentEvolutionSuccessorProofBindingV1(
+                "structure:partitioned-stream", "proof:r02:partitioned:no-inheritance",
+                "proof:r02:partitioned:necessity",
+            ),
         ),
     )
     participants = (
