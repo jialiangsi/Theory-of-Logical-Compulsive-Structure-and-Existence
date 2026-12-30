@@ -1132,15 +1132,23 @@ class EcologicalRelationConstraint:
             issues.append("ECOLOGICAL_RELATION_ENVIRONMENT_PARAMETER_FIELDS_NOT_APPLICABLE")
         if self.relation_kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION:
             frame = self.environment_evolution_transition_frame
-            if not isinstance(frame, EcologicalEnvironmentEvolutionTransitionFrameV1):
+            canonical_r02 = ecological_relation_proof_obligation_kinds(
+                EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+            )
+            if self.proof_obligation_kinds == canonical_r02 and not isinstance(
+                frame, EcologicalEnvironmentEvolutionTransitionFrameV1,
+            ):
                 issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_REQUIRED")
-            else:
-                issues.extend(frame.validate(self.participant_refs))
-                if (
-                    not isinstance(self.environment_parameter_boundary, EcologicalEnvironmentParameterBoundaryV1)
-                    or frame.environment_parameter_boundary.body() != self.environment_parameter_boundary.body()
-                ):
-                    issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_BOUNDARY_MISMATCH")
+            elif frame is not None:
+                if not isinstance(frame, EcologicalEnvironmentEvolutionTransitionFrameV1):
+                    issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_INVALID")
+                else:
+                    issues.extend(frame.validate(self.participant_refs))
+                    if (
+                        not isinstance(self.environment_parameter_boundary, EcologicalEnvironmentParameterBoundaryV1)
+                        or frame.environment_parameter_boundary.body() != self.environment_parameter_boundary.body()
+                    ):
+                        issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_BOUNDARY_MISMATCH")
         elif self.environment_evolution_transition_frame is not None:
             issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_NOT_APPLICABLE")
         if self.environment_parameter_boundary is not None:
