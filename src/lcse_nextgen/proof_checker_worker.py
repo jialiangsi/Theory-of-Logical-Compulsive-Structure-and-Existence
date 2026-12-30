@@ -1032,11 +1032,6 @@ class HMACReferenceTrustProfile:
             visited_edges = set()
             visiting = set()
 
-            def verify_nested_edge(parent, child):
-                return not validate_nested_proof_source_edge(
-                    parent.source_certificate, child.binding,
-                )
-
             def verify_source(edge, depth):
                 nonlocal inconclusive
                 if depth > MAX_PROOF_SOURCE_CLOSURE_DEPTH:
