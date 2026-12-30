@@ -4257,9 +4257,9 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         else:
             diagnostic_decision = None
             diagnostic_reason = ""
-        assert decision.status is ProofRevalidationStatus.PASS, (
-            letter, decision.status, diagnostic_reason, diagnostic_decision, decision,
-        )
+        if decision.status is not ProofRevalidationStatus.PASS:
+            raise AssertionError(f"{letter}|{diagnostic_reason}")
+        assert decision.input_bundle_digest == source_bundle.bundle_digest
         assert decision.input_bundle_digest == source_bundle.bundle_digest
         source_worker_decisions[proof_ref] = decision
 
