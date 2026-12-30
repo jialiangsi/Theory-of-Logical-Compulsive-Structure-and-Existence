@@ -2936,7 +2936,8 @@ def build_ecological_relation_proof_artifact(
     scope_snapshot_digest: str = "",
     schema_version: str = "lcse-ecological-relation-proof/4",
     environment_derivation_binding: EcologicalEnvironmentDerivationArtifactBinding | None = None,
-    obligation_witness_manifest: EcologicalRelationObligationWitnessManifestV1 | None = None,
+    obligation_witness_manifest: EcologicalRelationObligationWitnessManifestV1 | EcologicalRelationObligationWitnessManifestV2 | None = None,
+    relation_semantic_binding: EcologicalRelationSemanticBindingV1 | None = None,
 ) -> EcologicalRelationProofArtifact:
     """Bind preconditions to certificate nodes before signing the target contract.
 
@@ -2964,6 +2965,7 @@ def build_ecological_relation_proof_artifact(
         "lcse-ecological-relation-proof/6",
         "lcse-ecological-relation-proof/7",
         "lcse-ecological-relation-proof/8",
+        "lcse-ecological-relation-proof/9",
     }:
         element_bindings = preconditions.relation_constraint_element_bindings
         if (
@@ -2977,6 +2979,31 @@ def build_ecological_relation_proof_artifact(
         ):
             raise ValueError("ECOLOGICAL_PROOF_ARTIFACT_RSN_ELEMENT_BINDINGS_INVALID")
         element_bindings_digest = digest([item.body() for item in element_bindings])
+    if schema_version == "lcse-ecological-relation-proof/9":
+        frame = preconditions.environment_evolution_transition_frame
+        if (
+            preconditions.relation_kind is not EcologicalRelationKind.ENVIRONMENT_EVOLUTION
+            or not isinstance(relation_semantic_binding, EcologicalRelationSemanticBindingV1)
+            or relation_semantic_binding.validate(tuple(sorted(set(participant_refs))))
+            or frame is None
+            or frame.body() != relation_semantic_binding.environment_evolution_frame.body()
+            or not isinstance(obligation_witness_manifest, EcologicalRelationObligationWitnessManifestV2)
+            or obligation_witness_manifest.validate()
+            or obligation_witness_manifest.relation_ref != relation_ref
+            or obligation_witness_manifest.relation_kind is not preconditions.relation_kind
+            or obligation_witness_manifest.participant_refs != tuple(sorted(set(participant_refs)))
+            or obligation_witness_manifest.semantic_binding_digest != relation_semantic_binding.content_digest
+            or obligation_witness_manifest.proof_target_assignment_digest != preconditions.proof_target_assignment_digest
+            or obligation_witness_manifest.scope_basis_digest != scope_basis_digest
+            or obligation_witness_manifest.evidence_snapshot_digest != evidence_snapshot_digest
+            or obligation_witness_manifest.rule_snapshot_digest != rule_snapshot_digest
+            or obligation_witness_manifest.relation_constraint_basis_digest != preconditions.relation_constraint_basis_digest
+            or obligation_witness_manifest.parameter_boundary_digest
+                != frame.environment_parameter_boundary.boundary_digest
+        ):
+            raise ValueError("ECOLOGICAL_PROOF_ARTIFACT_SCHEMA9_BUILDER_FRAME_INVALID")
+    elif relation_semantic_binding is not None:
+        raise ValueError("ECOLOGICAL_PROOF_ARTIFACT_SEMANTIC_BINDING_SCHEMA_MISMATCH")
     artifact = EcologicalRelationProofArtifact(
         tenant_ref=tenant_ref,
         scope_id=scope_id,
@@ -2999,6 +3026,7 @@ def build_ecological_relation_proof_artifact(
         environment_derivation_binding=environment_derivation_binding,
         relation_constraint_element_bindings_digest=element_bindings_digest,
         obligation_witness_manifest=obligation_witness_manifest,
+        relation_semantic_binding=relation_semantic_binding,
     )
     return seal_ecological_relation_proof_artifact(artifact)
 
@@ -3020,6 +3048,8 @@ def build_ecological_relation_root_certificate_v2(
     root_node: ProofCertificateNodeV2,
     created_at: str,
     identity_proof_refs_separate: bool | None = None,
+    relation_semantic_binding_digest: str = "",
+    obligation_witness_manifest_digest: str = "",
 ) -> ProofCertificateV2:
     """Assemble a canonical relation DAG from typed proof leaves and rule nodes.
 
@@ -3069,6 +3099,9 @@ def build_ecological_relation_root_certificate_v2(
         or not isinstance(created_at, str)
         or not isinstance(root_node, ProofCertificateNodeV2)
         or root_node.validate()
+        or bool(relation_semantic_binding_digest) != bool(obligation_witness_manifest_digest)
+        or (relation_semantic_binding_digest and not _sha(relation_semantic_binding_digest))
+        or (obligation_witness_manifest_digest and not _sha(obligation_witness_manifest_digest))
     ):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_CERTIFICATE_INPUT_INVALID")
 
@@ -3093,6 +3126,14 @@ def build_ecological_relation_root_certificate_v2(
         or root_node.claim_ref != claim_ref
         or root_node.output_structure.get("effect")
             != "ECOLOGICAL_RELATION:" + relation_kind.value + ":PROVEN"
+        or (
+            relation_semantic_binding_digest
+            and root_assignment.get("relation_semantic_binding_digest") != relation_semantic_binding_digest
+        )
+        or (
+            obligation_witness_manifest_digest
+            and root_assignment.get("obligation_witness_manifest_digest") != obligation_witness_manifest_digest
+        )
     ):
         raise ValueError("ECOLOGICAL_RELATION_ROOT_FRAME_BINDING_INVALID")
 
