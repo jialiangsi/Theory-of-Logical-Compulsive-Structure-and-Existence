@@ -231,6 +231,7 @@ class OpenDomainSIRBuilder:
             or receipt.scope_evidence_snapshot_digest != scope_snapshot.evidence_domain.snapshot_digest
         ):
             raise ValueError("OPEN_DOMAIN_SIR_SCOPE_SNAPSHOT_BINDING_INVALID")
+        self._validate_relation_gate_binding(scope_snapshot, result)
         evidence_claim_refs = tuple(scope_snapshot.evidence_domain.claim_refs)
         evidence_refs = tuple(sorted({
             entry.evidence_ref for entry in scope_snapshot.evidence_domain.entries
@@ -400,6 +401,24 @@ class OpenDomainSIRBuilder:
                     != ("UNKNOWN" if non_decisional else "PASS")
             ):
                 raise ValueError("OPEN_DOMAIN_SIR_REDUCTION_PLAN_META_LOGIC_BINDING_INVALID")
+
+    @staticmethod
+    def _validate_relation_gate_binding(
+        scope_snapshot: Any, result: OpenDomainRunResult,
+    ) -> None:
+        """Do not hand an unresolved relation-gated run into SIR compilation."""
+        constraints = getattr(scope_snapshot, "relation_constraints", ())
+        if not constraints:
+            return
+        if result.relation_value != "TRUE":
+            raise ValueError("OPEN_DOMAIN_SIR_RELATION_GATE_NOT_SATISFIED")
+        for name in ("relation_graph_digest", "relation_evaluation_digest"):
+            value = getattr(result, name, "")
+            if (
+                not isinstance(value, str) or len(value) != 64
+                or any(ch not in "0123456789abcdef" for ch in value)
+            ):
+                raise ValueError("OPEN_DOMAIN_SIR_RELATION_GATE_BINDING_INVALID")
 
     @staticmethod
     def _validate_context(
