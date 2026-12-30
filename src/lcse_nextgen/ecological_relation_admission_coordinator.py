@@ -251,13 +251,19 @@ class EcologicalRelationAdmissionCoordinator:
                 item.proof_ref for item in identity_bindings
                 if isinstance(getattr(item, "proof_ref", None), str)
             }
-            required_local_refs = tuple(sorted(
-                set(artifact.required_proof_refs) - identity_refs
-            ))
+            direct_p_id_refs = {
+                binding.proof_ref for binding in artifact.proof_reference_bindings
+                if binding.source_kind == "P_ID_RECEIPT"
+            }
+            # P_ID receipt refs and local proof-certificate refs are distinct
+            # typed inputs. The artifact.required_proof_refs set is local-proof
+            # only; participant_identity_bindings owns the P_ID receipt refs.
+            required_local_refs = tuple(sorted(set(artifact.required_proof_refs)))
             if (
                 local_refs != required_local_refs
                 or len(local_refs) != len(set(local_refs))
-                or not identity_refs.issubset(set(artifact.required_proof_refs))
+                or direct_p_id_refs != identity_refs
+                or direct_p_id_refs.intersection(set(required_local_refs))
             ):
                 raise ValueError("ECOLOGICAL_COORDINATOR_LOCAL_PROOF_COVERAGE_MISMATCH")
 
