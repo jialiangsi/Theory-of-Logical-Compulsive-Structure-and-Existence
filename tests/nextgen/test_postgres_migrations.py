@@ -4847,7 +4847,9 @@ def test_postgres_ecological_v6_source_dag_root_readback_end_to_end(
         assert handoff_service.calls == []
         captured_replay = replay_capture.get("result")
         captured_plan = replay_capture.get("plan")
-        assert captured_replay is not None and captured_plan is not None
+        assert captured_replay is not None and captured_plan is not None, (
+            decision.status, decision.issues, coordinator.last_failure_detail,
+        )
         statuses_by_task = dict(captured_replay.task_statuses)
         statuses_by_proof = {
             task.proof_ref: statuses_by_task.get(task.task_id, "MISSING")
