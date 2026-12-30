@@ -322,6 +322,23 @@ class EcologicalRelationAdmissionCoordinator:
             replay_result = self.replay_service.replay(
                 delta, historical, **replay_kwargs,
             )
+            replay_status = getattr(
+                getattr(replay_result, "status", None), "value",
+                getattr(replay_result, "status", ""),
+            )
+            replay_issues = tuple(getattr(replay_result, "issues", ()))
+            if (
+                replay_status != "PASS"
+                or not getattr(replay_result, "replay_passed", False)
+            ):
+                return self._inconclusive(
+                    scope_snapshot,
+                    replay_issues[0] if replay_issues
+                    else "ECOLOGICAL_COORDINATOR_REPLAY_NOT_PASS",
+                    relation_ref=relation_ref,
+                    artifact_digest=artifact_digest,
+                    plan_id=getattr(replay_result, "plan_id", ""),
+                )
             plan_id = getattr(replay_result, "plan_id", "")
             proof_replay_bundle = None
             if is_environment_derivation:
