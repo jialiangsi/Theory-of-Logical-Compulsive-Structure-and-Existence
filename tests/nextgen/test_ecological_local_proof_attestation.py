@@ -6256,6 +6256,7 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             build_r01_obligation_witness_manifest,
         )
         from lcse_nextgen.relation_semantics import (
+            EcologicalRelationConstraint,
             EcologicalRelationPreconditionResult,
             EcologicalRelationPreconditionStatus,
         )
