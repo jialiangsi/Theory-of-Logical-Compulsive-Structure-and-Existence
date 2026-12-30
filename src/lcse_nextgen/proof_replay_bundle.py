@@ -28,6 +28,9 @@ from .open_domain_scope import EvidenceDomainSnapshot, OpenDomainScopeSnapshot
 from .proof_certificate_v2 import (
     ProofCertificateV2, ProofCertificateNodeV2, P_ID_IDENTITY_NODE_KIND,
     P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+    P_ID_COUNTERFACTUAL_DENIAL_RULE_REF,
+    P_ID_COUNTERFACTUAL_DENIAL_RULE_VERSION,
+    P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST,
 )
 from .ecological_relation_replay import (
     EcologicalRelationProofArtifact, EcologicalProofReferenceBinding,
@@ -1644,7 +1647,22 @@ class ProofReplayInputBundleBuilder:
         )
         for source_certificate in certificates_for_rules:
             for node in source_certificate.nodes:
-                if node.node_kind in {P_ID_IDENTITY_NODE_KIND, P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND}:
+                if (
+                    node.node_kind in {
+                        P_ID_IDENTITY_NODE_KIND,
+                        P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
+                    }
+                    or (
+                        node.rule_ref == P_ID_COUNTERFACTUAL_DENIAL_RULE_REF
+                        and node.rule_version == P_ID_COUNTERFACTUAL_DENIAL_RULE_VERSION
+                        and node.rule_digest == P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST
+                    )
+                ):
+                    # P_id identity and counterfactual-denial nodes are verified
+                    # by the dedicated P_id trust-profile verifier, not by a
+                    # published generic RuleStore expression. Keep the exact
+                    # built-in rule binding excluded even when a legacy or
+                    # hydrated certificate has lost its node_kind discriminator.
                     continue
                 key = (node.rule_ref, node.rule_version)
                 if key in seen:
