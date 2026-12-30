@@ -16,6 +16,8 @@ from lcse_nextgen.relation_semantics import (
     EcologicalRelationConstraintElementProofInputV2,
     EcologicalRelationKind,
     EcologicalRelationProofInputs,
+    EcologicalEnvironmentParameterBoundaryV1,
+    EcologicalEnvironmentEvolutionTransitionFrameV1,
     ecological_relation_assignment_digest,
     ecological_relation_precondition_basis_digest,
     ecological_relation_availability,
@@ -1544,3 +1546,51 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
             participant_refs=("object:a", "object:b"),
         )
     )
+
+
+
+def test_r02_environment_evolution_transition_frame_is_typed_and_exactly_participant_bound():
+    boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+        parameter_ref="parameter:environment:load",
+        baseline_value_digest="1" * 64,
+        expanded_value_digest="2" * 64,
+        baseline_scope_basis_digest="3" * 64,
+        expanded_scope_basis_digest="4" * 64,
+        baseline_object_domain_digest="5" * 64,
+        expanded_object_domain_digest="6" * 64,
+        baseline_evidence_snapshot_digest="7" * 64,
+        expanded_evidence_snapshot_digest="8" * 64,
+        baseline_rule_snapshot_digest="9" * 64,
+        expanded_rule_snapshot_digest="a" * 64,
+        logic_layer_ref="logic-layer:distributed-system",
+        precision_ref="precision:exact",
+        limiting_standard_ref="standard:finite-model",
+        application_range_ref="range:cluster",
+        time_window_ref="time-window:transition",
+        rank_ref="rank:structural",
+    )
+    frame = EcologicalEnvironmentEvolutionTransitionFrameV1(
+        source_ref="structure:sync-communication",
+        successor_refs=("structure:async-stream", "structure:partitioned-stream"),
+        environment_parameter_boundary=boundary,
+        source_identity_before_digest="b" * 64,
+        source_transition_result_digest="c" * 64,
+        transition_order_digest="d" * 64,
+        successor_identity_projection_digests=(
+            ("structure:async-stream", "e" * 64),
+            ("structure:partitioned-stream", "f" * 64),
+        ),
+    )
+    participants = (
+        "structure:sync-communication",
+        "structure:async-stream",
+        "structure:partitioned-stream",
+    )
+    assert frame.validate(participants) == ()
+    assert "ECOLOGICAL_R02_TRANSITION_FRAME_PARTICIPANT_COVERAGE_INVALID" in frame.validate(
+        ("structure:sync-communication", "structure:async-stream")
+    )
+    assert "ECOLOGICAL_R02_TRANSITION_FRAME_SUCCESSOR_IDENTITY_COVERAGE_INVALID" in replace(
+        frame,
+        successor_identity_projection_digests=frame.successor_identity_projection_digests[:1],
+    ).validate(participants)

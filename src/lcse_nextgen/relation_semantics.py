@@ -844,6 +844,81 @@ class EcologicalEnvironmentParameterBoundaryV1:
         return tuple(sorted(set(issues)))
 
 
+
+@dataclass(frozen=True)
+class EcologicalEnvironmentEvolutionTransitionFrameV1:
+    """Typed Γ0→Γ1 identity-transition frame for R02, not an R01 derivation."""
+
+    source_ref: str
+    successor_refs: tuple[str, ...]
+    environment_parameter_boundary: EcologicalEnvironmentParameterBoundaryV1
+    source_identity_before_digest: str
+    source_transition_result_digest: str
+    transition_order_digest: str
+    successor_identity_projection_digests: tuple[tuple[str, str], ...]
+    schema_version: str = "lcse-r02-environment-evolution-frame/1"
+
+    def body(self) -> dict:
+        return {
+            "schema_version": self.schema_version,
+            "source_ref": self.source_ref,
+            "successor_refs": list(self.successor_refs),
+            "environment_parameter_boundary": self.environment_parameter_boundary.body(),
+            "environment_parameter_boundary_digest": self.environment_parameter_boundary.boundary_digest,
+            "source_identity_before_digest": self.source_identity_before_digest,
+            "source_transition_result_digest": self.source_transition_result_digest,
+            "transition_order_digest": self.transition_order_digest,
+            "successor_identity_projection_digests": [
+                {"successor_ref": ref, "identity_projection_digest": value}
+                for ref, value in self.successor_identity_projection_digests
+            ],
+        }
+
+    @property
+    def content_digest(self) -> str:
+        return digest(self.body())
+
+    def validate(self, participant_refs: tuple[str, ...]) -> tuple[str, ...]:
+        issues: list[str] = []
+        if self.schema_version != "lcse-r02-environment-evolution-frame/1":
+            issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_SCHEMA_UNSUPPORTED")
+        if (
+            not isinstance(participant_refs, tuple)
+            or len(participant_refs) < 2
+            or self.source_ref != participant_refs[0]
+            or self.successor_refs != participant_refs[1:]
+            or len(set(participant_refs)) != len(participant_refs)
+        ):
+            issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_PARTICIPANT_COVERAGE_INVALID")
+        if (
+            not isinstance(self.environment_parameter_boundary, EcologicalEnvironmentParameterBoundaryV1)
+            or self.environment_parameter_boundary.validate()
+        ):
+            issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_ENVIRONMENT_BOUNDARY_INVALID")
+        for name, value in (
+            ("SOURCE_IDENTITY_BEFORE", self.source_identity_before_digest),
+            ("SOURCE_TRANSITION_RESULT", self.source_transition_result_digest),
+            ("TRANSITION_ORDER", self.transition_order_digest),
+        ):
+            if (
+                not isinstance(value, str) or len(value) != 64
+                or any(ch not in "0123456789abcdef" for ch in value)
+            ):
+                issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_" + name + "_DIGEST_INVALID")
+        projections = self.successor_identity_projection_digests
+        if (
+            not isinstance(projections, tuple)
+            or tuple(ref for ref, _ in projections) != self.successor_refs
+            or any(
+                not isinstance(value, str) or len(value) != 64
+                or any(ch not in "0123456789abcdef" for ch in value)
+                for _, value in projections
+            )
+        ):
+            issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_SUCCESSOR_IDENTITY_COVERAGE_INVALID")
+        return tuple(sorted(set(issues)))
+
+
 @dataclass(frozen=True)
 class EcologicalRelationProofInputs:
     kind: EcologicalRelationKind
@@ -857,6 +932,7 @@ class EcologicalRelationProofInputs:
     environment_parameter_ref: str = ""
     environment_parameter_proof_ref: str = ""
     environment_parameter_boundary: EcologicalEnvironmentParameterBoundaryV1 | None = None
+    environment_evolution_transition_frame: EcologicalEnvironmentEvolutionTransitionFrameV1 | None = None
     participant_independence_proof_refs: tuple[str, ...] = ()
     target_independence_proof_refs: tuple[str, ...] = ()
     transition_necessity_proof_refs: tuple[str, ...] = ()
@@ -894,6 +970,7 @@ def ecological_relation_assignment_digest(
     environment_parameter_proof_ref: str = "",
     parameter_boundary_digest: str = "",
     environment_parameter_boundary: EcologicalEnvironmentParameterBoundaryV1 | None = None,
+    environment_evolution_transition_frame: EcologicalEnvironmentEvolutionTransitionFrameV1 | None = None,
 ) -> str:
     payload = {
         "relation_kind": relation_kind.value,
@@ -908,6 +985,8 @@ def ecological_relation_assignment_digest(
             "parameter_boundary_digest": parameter_boundary_digest,
             "boundary": environment_parameter_boundary.body(),
         }
+    if environment_evolution_transition_frame is not None:
+        payload["environment_evolution_transition_frame"] = environment_evolution_transition_frame.body()
     if relation_constraint_element_bindings:
         payload["relation_constraint_element_bindings"] = [
             asdict(item) for item in relation_constraint_element_bindings
@@ -931,6 +1010,7 @@ class EcologicalRelationConstraint:
     environment_parameter_proof_ref: str = ""
     parameter_boundary_digest: str = ""
     environment_parameter_boundary: EcologicalEnvironmentParameterBoundaryV1 | None = None
+    environment_evolution_transition_frame: EcologicalEnvironmentEvolutionTransitionFrameV1 | None = None
 
     def validate(self, graph_domain: object) -> tuple[str, ...]:
         issues: list[str] = []
@@ -1044,6 +1124,19 @@ class EcologicalRelationConstraint:
         }
         if environment_fields_present and self.relation_kind not in environment_kinds:
             issues.append("ECOLOGICAL_RELATION_ENVIRONMENT_PARAMETER_FIELDS_NOT_APPLICABLE")
+        if self.relation_kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION:
+            frame = self.environment_evolution_transition_frame
+            if not isinstance(frame, EcologicalEnvironmentEvolutionTransitionFrameV1):
+                issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_REQUIRED")
+            else:
+                issues.extend(frame.validate(self.participant_refs))
+                if (
+                    not isinstance(self.environment_parameter_boundary, EcologicalEnvironmentParameterBoundaryV1)
+                    or frame.environment_parameter_boundary.body() != self.environment_parameter_boundary.body()
+                ):
+                    issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_BOUNDARY_MISMATCH")
+        elif self.environment_evolution_transition_frame is not None:
+            issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_NOT_APPLICABLE")
         if self.environment_parameter_boundary is not None:
             boundary = self.environment_parameter_boundary
             if not isinstance(boundary, EcologicalEnvironmentParameterBoundaryV1):
@@ -1074,6 +1167,7 @@ class EcologicalRelationConstraint:
                 self.proof_obligation_kinds, self.required_proof_refs, bindings,
                 self.environment_parameter_ref, self.environment_parameter_proof_ref,
                 self.parameter_boundary_digest, self.environment_parameter_boundary,
+                self.environment_evolution_transition_frame,
             )
             if expected != self.proof_target_assignment_digest:
                 issues.append("ECOLOGICAL_RELATION_CONSTRAINT_ASSIGNMENT_DIGEST_MISMATCH")
@@ -1109,6 +1203,7 @@ def build_ecological_relation_constraint(
         environment_parameter_proof_ref=preconditions.environment_parameter_proof_ref,
         parameter_boundary_digest=preconditions.parameter_boundary_digest,
         environment_parameter_boundary=preconditions.environment_parameter_boundary,
+        environment_evolution_transition_frame=preconditions.environment_evolution_transition_frame,
     )
 
 
@@ -1125,6 +1220,7 @@ class EcologicalRelationPreconditionResult:
     environment_parameter_proof_ref: str = ""
     parameter_boundary_digest: str = ""
     environment_parameter_boundary: EcologicalEnvironmentParameterBoundaryV1 | None = None
+    environment_evolution_transition_frame: EcologicalEnvironmentEvolutionTransitionFrameV1 | None = None
 
     @property
     def proof_target_assignment_digest(self) -> str:
@@ -1136,6 +1232,7 @@ class EcologicalRelationPreconditionResult:
             self.relation_constraint_element_bindings,
             self.environment_parameter_ref, self.environment_parameter_proof_ref,
             self.parameter_boundary_digest, self.environment_parameter_boundary,
+            self.environment_evolution_transition_frame,
         )
 
 
@@ -1367,6 +1464,16 @@ def resolve_ecological_relation_preconditions(
         require("source_core_preservation_proof_ref", inputs.source_core_preservation_proof_ref)
         require("source_non_alienation_proof_ref", inputs.source_non_alienation_proof_ref)
     elif inputs.kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION:
+        frame = inputs.environment_evolution_transition_frame
+        if not isinstance(frame, EcologicalEnvironmentEvolutionTransitionFrameV1):
+            issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_REQUIRED")
+        else:
+            issues.extend(frame.validate(participants))
+            if (
+                not isinstance(inputs.environment_parameter_boundary, EcologicalEnvironmentParameterBoundaryV1)
+                or frame.environment_parameter_boundary.body() != inputs.environment_parameter_boundary.body()
+            ):
+                issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_BOUNDARY_MISMATCH")
         require("source_core_breakage_proof_ref", inputs.source_core_breakage_proof_ref)
         require("source_categorical_alienation_proof_ref", inputs.source_categorical_alienation_proof_ref)
         if (
@@ -1485,6 +1592,7 @@ def resolve_ecological_relation_preconditions(
         environment_parameter_proof_ref=inputs.environment_parameter_proof_ref,
         parameter_boundary_digest=inputs.parameter_boundary_digest,
         environment_parameter_boundary=inputs.environment_parameter_boundary,
+        environment_evolution_transition_frame=inputs.environment_evolution_transition_frame,
     )
 
 
