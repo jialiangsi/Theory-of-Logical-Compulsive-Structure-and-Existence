@@ -254,3 +254,29 @@ The current same-artifact schema/8 semantic evaluator therefore continues to ret
 
 ### Next unit
 Build and independently V6-replay the four remaining typed source proofs, reusing existing ProofCertificateV2/finite-rule/3/V6/attestation/schema/8/semantic owners. Bind every source proof to its role and exact subject and to the exact replay bundle digest. Then rerun semantic recomputation on the same schema/8 artifact, require PROVEN, execute full-root V6, same-artifact PostgreSQL write/readback, coordinator, admission and authorized SIR, complete the frozen adversarial matrix, and freeze R01 immediately. R02 remains blocked until R01 is closed. Do not repeat the accepted A–G or target-denial proof work.
+
+## 16. R01.3.6 — same schema/8 artifact full-root V6 PASS + PostgreSQL readback (2026-12-30)
+
+**Status: accepted subgates; R01 parent remains PARTIAL.**
+
+Verified code/test checkpoint before the documentation synchronization: HEAD `b517bdf5f3f1b26de92c36daad3c48901209c9b121d1f6aedf6da691184a1422`; repository API `pushed_at=2026-12-30T04:06:50Z`; CI [52676309096](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52676309096) SUCCESS, 5/5. Python 3.11/3.12/3.13: 1028 passed, 7 skipped, 1 warning each; PostgreSQL 16: 85 passed; Alpha Compose/API: 85 passed.
+
+### Newly accepted
+
+- **13/13** local R01 role/subject proof refs now have independent source-task V6 PASS and valid role/subject attestations.
+- The same schema/8 artifact has complete witness manifest, typed R(S_n) elements, environment binding, participant identity bindings and the complete source-reference graph. The independent semantic evaluator recomputes `PROVEN` with no issues.
+- The same artifact's root certificate and V6 root bundle replay through the existing worker and return PASS; the decision is bound to the exact bundle digest.
+- New test `test_postgres_r01_schema8_artifact_roundtrip_uses_full_v6_root` invokes the same full-root fixture and persists the exact schema/8 artifact through the existing PostgreSQL artifact store. It verifies readback body/digest/artifact-ref/certificate-digest parity and store integrity.
+- The source evidence binding fix preserves the common proof-reference rule: child evidence closure is carried by certificate-node `evidence_refs` and checked against typed attestations, not duplicated as a generic finite-rule output. Nested binding reconstruction reads refs from child certificate nodes; schema/8 direct root edges are checked; legacy schema/3–7 root-node contracts remain compatible; PostgreSQL hydration restores tuple types.
+
+### Still open — do not call R01 frozen
+
+1. Real coordinator decision `PROVEN` on the same schema/8 root.
+2. Public R01 availability `FORMALIZED` and real admission `SATISFIED` after durable replay-plan/task/receipt/new-proof readback and integrity verification. Current semantic fixture still uses candidate-only allowance.
+3. Authorized trusted SIR build/verification/handoff from that satisfied R01 gate.
+4. Frozen adversarial/invalidation matrix.
+5. R01 contract/checker/fixture/digest/acceptance freeze and status/registry transition.
+
+The earlier R01.3.5 record that four local refs remained is historical and is superseded by this section: those 13 local refs are now all accepted. Do not rebuild them. The schema/4 PostgreSQL test remains a negative fail-closed regression, not the positive schema/8 admission path.
+
+**Next single unit:** continue the existing coordinator → admission → authorized SIR path and the frozen adversarial matrix on the same schema/8 artifact. Only after all gates pass, freeze R01 immediately and start R02. R02–R11 remain unstarted; ODC-05 remains OPEN; SCO has not started.
