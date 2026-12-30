@@ -300,13 +300,14 @@ class EcologicalRelationAdmissionGate:
         rule_snapshot_digest: str | None = None,
         proof_replay_bundle: ProofReplayInputBundle | None = None,
     ) -> EcologicalRelationAdmissionPreflight:
-        """Verify all signed relation inputs before allocating proof-replay work.
+        """Validate static admission bindings, then defer semantic proof to V6.
 
-        A deliberately nonexistent, syntactically valid plan ID makes evaluate()
-        traverse the same tenant, store-integrity, target-contract, artifact,
-        participant-identity, semantic-availability and proof-closure checks,
-        then stop at the replay-plan lookup. Only that exact terminal issue
-        represents a successful preflight.
+        Preflight uses a deliberately nonexistent plan ID to traverse tenant,
+        store-integrity, target-contract, artifact and participant-identity
+        checks. It confirms the relation is formally registered, but it does
+        not recompute semantic truth without the V6 source-closure bundle.
+        Only the exact replay-plan sentinel issue represents successful
+        preflight; final evaluate() must independently verify the full bundle.
         """
         sentinel_plan_id = "proof-revalidation-plan:" + ("0" * 64)
         decision = self._evaluate(
@@ -314,7 +315,7 @@ class EcologicalRelationAdmissionGate:
             evidence_snapshot_digest=evidence_snapshot_digest,
             rule_snapshot_digest=rule_snapshot_digest,
             proof_replay_bundle=proof_replay_bundle,
-            allow_unformalized_semantics=True,
+            preflight_only=True,
         )
         passed = (
             decision.status == "INCONCLUSIVE"
@@ -340,7 +341,7 @@ class EcologicalRelationAdmissionGate:
             evidence_snapshot_digest=evidence_snapshot_digest,
             rule_snapshot_digest=rule_snapshot_digest,
             proof_replay_bundle=proof_replay_bundle,
-            allow_unformalized_semantics=False,
+            preflight_only=False,
         )
 
     def _evaluate(
@@ -349,7 +350,7 @@ class EcologicalRelationAdmissionGate:
         evidence_snapshot_digest: str | None = None,
         rule_snapshot_digest: str | None = None,
         proof_replay_bundle: ProofReplayInputBundle | None = None,
-        allow_unformalized_semantics: bool = False,
+        preflight_only: bool = False,
     ) -> EcologicalRelationAdmissionDecision:
         now = now or datetime.now(timezone.utc)
         if not isinstance(now, datetime) or now.tzinfo is None:
@@ -484,7 +485,7 @@ class EcologicalRelationAdmissionGate:
             semantic_verified_p_id_receipts = ()
             if constraint.relation_kind.value == "ENVIRONMENT_DERIVATION":
                 if not isinstance(proof_replay_bundle, ProofReplayInputBundle):
-                    if not allow_unformalized_semantics:
+                    if not preflight_only:
                         if (
                             getattr(semantic_availability, "value", semantic_availability)
                             != "FORMALIZED"
@@ -599,46 +600,40 @@ class EcologicalRelationAdmissionGate:
                                     "BASELINE_P_ID_READBACK_MISMATCH:" + str(receipt_ref)
                                 )[:1024]
                                 raise ValueError("ECOLOGICAL_ADMISSION_BASELINE_P_ID_READBACK_MISMATCH")
-            if (
-                getattr(semantic_availability, "value", semantic_availability) != "FORMALIZED"
-                and not (
-                    allow_unformalized_semantics
-                    and constraint.relation_kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION
-                )
-            ):
+            if getattr(semantic_availability, "value", semantic_availability) != "FORMALIZED":
                 raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED")
-            semantic_result = verify_ecological_relation_semantics(
-                constraint=constraint,
-                scope_snapshot=scope_snapshot,
-                evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
-                participant_identity_evidence=participant_identity_evidence,
-                artifact=artifact,
-                proof_reference_attestations=semantic_attestations,
-                verified_proof_refs=semantic_verified_proofs,
-                verified_p_id_receipt_refs=semantic_verified_p_id_receipts,
-                relation_certificate=certificate,
-                counterfactual_frames=(
-                    proof_replay_bundle.ecological_counterfactual_frames
-                    if proof_replay_bundle is not None else ()
-                ),
-            )
-            semantic_proof_digest = semantic_result.proof_digest
-            semantic_status = semantic_result.status
-            unformalized_environment_only = (
-                allow_unformalized_semantics
-                and semantic_status is EcologicalRelationSemanticStatus.INCONCLUSIVE
-                and tuple(semantic_result.issues) == (
-                    "ECOLOGICAL_RELATION_KIND_NOT_FORMALIZED",
+            if preflight_only and proof_replay_bundle is None:
+                # This is a readiness check, not a semantic verdict. Source
+                # attestations and A10-3 witnesses are not available until the
+                # replay service builds the immutable V6 bundle. Never let
+                # this branch satisfy admission or authorize SIR.
+                semantic_proof_digest = ""
+            else:
+                semantic_result = verify_ecological_relation_semantics(
+                    constraint=constraint,
+                    scope_snapshot=scope_snapshot,
+                    evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+                    participant_identity_evidence=participant_identity_evidence,
+                    artifact=artifact,
+                    proof_reference_attestations=semantic_attestations,
+                    verified_proof_refs=semantic_verified_proofs,
+                    verified_p_id_receipt_refs=semantic_verified_p_id_receipts,
+                    relation_certificate=certificate,
+                    counterfactual_frames=(
+                        proof_replay_bundle.ecological_counterfactual_frames
+                        if proof_replay_bundle is not None else ()
+                    ),
                 )
-                and constraint.relation_kind is EcologicalRelationKind.ENVIRONMENT_DERIVATION
-            )
-            if (
-                semantic_status is not EcologicalRelationSemanticStatus.PROVEN
-                and not unformalized_environment_only
-            ):
-                raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_PROVEN")
+                semantic_proof_digest = semantic_result.proof_digest
+                if semantic_result.status is not EcologicalRelationSemanticStatus.PROVEN:
+                    self.last_failure_detail = (
+                        "RELATION_SEMANTICS:"
+                        + str(getattr(semantic_result.status, "value", semantic_result.status))
+                        + ":" + ",".join(semantic_result.issues)
+                    )[:1024]
+                    raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_PROVEN")
             root = self.revalidation_store.get_proof(certificate.proof_ref)
-            if root is None and allow_unformalized_semantics:
+            if root is None and preflight_only:
                 stored_root = self.local_scope_store.get_proof(certificate.proof_ref)
                 root = getattr(stored_root, "proof", stored_root)
             if not isinstance(root, LocalProofRecord) or root.validate():
