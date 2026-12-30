@@ -512,6 +512,7 @@ def _local_source_binding(
         expected_output_digest="0" * 64,
         semantic_role=semantic_role,
         subject_ref=subject_ref,
+        source_evidence_refs=tuple(sorted(set(source["proof"].evidence_refs))),
     )
     return replace(
         provisional,
@@ -577,7 +578,9 @@ def _build_local_source(
             input_node_refs=(),
             input_slot_refs=(),
             claim_ref=certificate_claim_ref,
-            evidence_refs=tuple(evidence_refs),
+            # This node represents the child proof, so its evidence
+            # must be the child's exact evidence closure, not the parent's.
+            evidence_refs=binding.source_evidence_refs,
             assumption_refs=(),
             output_structure=child_output,
             output_digest=binding.expected_output_digest,
@@ -4241,24 +4244,6 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         source = sources_by_letter[letter]
         source_bundle = source_bundles[proof_ref]
         source_task = source_tasks[proof_ref]
-        if letter == "B":
-            for proof_node in source["certificate"].nodes:
-                if proof_node.node_ref.endswith(":child-C"):
-                    assignment = proof_node.output_structure.get("assignment", {})
-                    source_refs = assignment.get("source_evidence_refs", ())
-                    if (
-                        not isinstance(source_refs, (tuple, list))
-                        or tuple(source_refs) != proof_node.evidence_refs
-                        or tuple(source_refs) != tuple(sorted(set(source_refs)))
-                        or any(
-                            not isinstance(item, str) or not item.startswith("evidence:")
-                            for item in source_refs
-                        )
-                    ):
-                        raise AssertionError(
-                            f"CHILD_C_EVIDENCE_BINDING|assignment={source_refs!r}"
-                            f"|node={proof_node.evidence_refs!r}"
-                        )
         decision = worker.check_with_bundle(
             source_plan,
             source_task,
@@ -4275,8 +4260,9 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         else:
             diagnostic_decision = None
             diagnostic_reason = ""
-        if decision.status is not ProofRevalidationStatus.PASS:
-            raise AssertionError(f"{letter}|{diagnostic_reason}")
+        assert decision.status is ProofRevalidationStatus.PASS, (
+            f"{letter}|{diagnostic_reason}|{diagnostic_decision}|{decision}"
+        )
         assert decision.input_bundle_digest == source_bundle.bundle_digest
         assert decision.input_bundle_digest == source_bundle.bundle_digest
         source_worker_decisions[proof_ref] = decision
