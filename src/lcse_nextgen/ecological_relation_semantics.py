@@ -1649,6 +1649,14 @@ def _environment_derivation_semantics(
         item for item in proof_reference_attestations
         if getattr(item, "relation_ref", None) == constraint.relation_ref
     )
+    environment_binding = getattr(
+        artifact, "environment_derivation_binding", None,
+    )
+    if environment_binding is None:
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_ENVIRONMENT_DERIVATION_BINDING_REQUIRED",
+        )
     baseline_receipt_ref = getattr(
         environment_binding, "baseline_source_receipt_ref", "",
     )
