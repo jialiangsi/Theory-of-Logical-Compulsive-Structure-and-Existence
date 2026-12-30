@@ -885,8 +885,13 @@ class EcologicalEnvironmentEvolutionTransitionFrameV1:
         if (
             not isinstance(participant_refs, tuple)
             or len(participant_refs) < 2
-            or self.source_ref != participant_refs[0]
-            or self.successor_refs != participant_refs[1:]
+            or not isinstance(self.source_ref, str)
+            or not self.source_ref.strip()
+            or self.source_ref not in participant_refs
+            or not isinstance(self.successor_refs, tuple)
+            or not self.successor_refs
+            or self.successor_refs != tuple(sorted(set(self.successor_refs)))
+            or set(self.successor_refs) != set(participant_refs).difference({self.source_ref})
             or len(set(participant_refs)) != len(participant_refs)
         ):
             issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_PARTICIPANT_COVERAGE_INVALID")
@@ -909,6 +914,7 @@ class EcologicalEnvironmentEvolutionTransitionFrameV1:
         if (
             not isinstance(projections, tuple)
             or tuple(ref for ref, _ in projections) != self.successor_refs
+            or len({ref for ref, _ in projections}) != len(projections)
             or any(
                 not isinstance(value, str) or len(value) != 64
                 or any(ch not in "0123456789abcdef" for ch in value)
