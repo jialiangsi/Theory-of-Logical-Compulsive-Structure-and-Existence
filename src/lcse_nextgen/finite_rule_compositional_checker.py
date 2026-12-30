@@ -1103,7 +1103,11 @@ class FiniteRuleCompositionalCertificateChecker:
                         not isinstance(item, str) or not item.startswith("evidence:")
                         for item in source_evidence_refs
                     )
-                    or (expected_relation_frame is not None and not source_evidence_refs)
+                    or (
+                        expected_relation_frame is not None
+                        and "obligation_witness_manifest_digest" in expected_relation_frame
+                        and not source_evidence_refs
+                    )
                 ):
                     self.last_failure_reason = (
                         "ECOLOGICAL_PROOF_REFERENCE_SOURCE_EVIDENCE_REFS_INVALID:" + node.node_ref

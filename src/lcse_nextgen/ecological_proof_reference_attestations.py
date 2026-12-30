@@ -182,7 +182,7 @@ class EcologicalProofReferenceAttestation:
                     self.binding.source_evidence_refs
                     and self.binding.source_evidence_refs != identity_evidence_refs
                 ) or (
-                    self.binding.relation_scope_basis_digest
+                    self.binding.obligation_witness_manifest_digest
                     and not identity_evidence_refs
                 ):
                     issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_SOURCE_EVIDENCE_REFS_MISMATCH")
@@ -267,7 +267,7 @@ class EcologicalProofReferenceAttestation:
                     self.binding.source_evidence_refs
                     and self.binding.source_evidence_refs != proof.evidence_refs
                 ) or (
-                    self.binding.relation_scope_basis_digest
+                    self.binding.obligation_witness_manifest_digest
                     and not proof.evidence_refs
                 ):
                     issues.append("ECOLOGICAL_PROOF_REFERENCE_LOCAL_SOURCE_EVIDENCE_REFS_MISMATCH")
