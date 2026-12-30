@@ -1328,6 +1328,7 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
         if not profile.target_contract_verifier.verify(
             bundle.target_contract, now=profile.now(),
         ):
+            profile.last_v6_failure_reason = "ROOT_TARGET_CONTRACT_INVALID"
             return CheckerDecision(
                 checker_ref=profile.checker_ref,
                 checker_version=profile.checker_version,
@@ -1345,6 +1346,7 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
             if not profile.rule_authority_verifier.verify(
                 receipt, rule, now=profile.now(),
             ):
+                profile.last_v6_failure_reason = "RULE_PUBLICATION_RECEIPT_INVALID"
                 return CheckerDecision(
                     checker_ref=profile.checker_ref,
                     checker_version=profile.checker_version,
@@ -1361,6 +1363,7 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
         # finite-rule checker turn one into PASS without that semantic profile.
         profile_status = profile.verify_ecological_artifacts(bundle)
         if profile_status is False:
+            profile.last_v6_failure_reason = "ECOLOGICAL_ARTIFACT_OR_SOURCE_CLOSURE_INVALID"
             return CheckerDecision(
                 checker_ref=profile.checker_ref,
                 checker_version=profile.checker_version,
@@ -1409,6 +1412,10 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                         target_contract=bundle.target_contract,
                     )
                     if validation_issues:
+                        profile.last_v6_failure_reason = (
+                            "ECOLOGICAL_ARTIFACT_FRAME_INVALID:"
+                            + "|".join(validation_issues[:8])
+                        )
                         return CheckerDecision(
                             checker_ref=profile.checker_ref,
                             checker_version=profile.checker_version,
@@ -1603,6 +1610,10 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                 relation_kind, {},
             ).get("P_ID_RECEIPT", frozenset())
             if (parent_node.rule_ref, parent_node.rule_version, parent_node.rule_digest) not in allowed_rules:
+                profile.last_v6_failure_reason = (
+                    "P_ID_DENIAL_PARENT_RULE_NOT_ALLOWED:"
+                    + parent_node.rule_ref + "@" + parent_node.rule_version
+                )
                 return CheckerDecision(
                     checker_ref=profile.checker_ref,
                     checker_version=profile.checker_version,
@@ -1650,6 +1661,7 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                 for item in source_attestations
             }
             if len(identity_source_keys) != 1:
+                profile.last_v6_failure_reason = "P_ID_DENIAL_SOURCE_IDENTITY_CONFLICT"
                 return CheckerDecision(
                     checker_ref=profile.checker_ref,
                     checker_version=profile.checker_version,
@@ -1730,6 +1742,8 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
         ),
     )
     decision = replace(decision, input_bundle_digest=bundle.bundle_digest)
+    if decision.status is ProofRevalidationStatus.FAIL:
+        profile.last_v6_failure_reason = "FINITE_RULE_CERTIFICATE_REPLAY_FAILED"
     issues = decision.validate(bundle.task)
     if issues:
         raise ValueError("CHECKER_DECISION_INVALID|" + "|".join(issues))
