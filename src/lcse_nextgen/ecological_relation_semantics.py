@@ -1684,7 +1684,10 @@ def _environment_derivation_semantics(
             getattr(item.identity_contract, "contract_ref", ""),
             getattr(item.identity_record, "projection_digest", ""),
             getattr(receipt, "receipt_ref", ""),
-            getattr(item.identity_revocation_snapshot, "snapshot_digest", ""),
+            getattr(
+                getattr(item, "identity_revocation_snapshot", None),
+                "snapshot_digest", "",
+            ),
         )
         baseline_attestations_by_identity.setdefault(identity_key, item)
     baseline_attestations = tuple(
