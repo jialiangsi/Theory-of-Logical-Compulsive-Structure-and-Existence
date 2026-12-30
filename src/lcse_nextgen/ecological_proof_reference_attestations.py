@@ -420,6 +420,8 @@ def validate_nested_proof_source_edge(
         return ("PROOF_SOURCE_CHILD_NODE_CANNOT_BE_ROOT",)
 
     issues = []
+    if node.evidence_refs != child_binding.source_evidence_refs:
+        issues.append("PROOF_SOURCE_CHILD_EVIDENCE_BINDING_MISMATCH")
     if (
         node.rule_ref != child_binding.rule_ref
         or node.rule_version != child_binding.rule_version
