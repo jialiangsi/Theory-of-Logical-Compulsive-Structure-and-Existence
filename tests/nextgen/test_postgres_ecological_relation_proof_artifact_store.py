@@ -550,6 +550,8 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
                     source_bundle.ecological_counterfactual_frames
                 )
 
+    coordinator_debug = []
+
     class _AttestedBundleProvider:
         def build(self, plan, task, proof, certificate):
             has_counterfactual_denial = any(
@@ -631,11 +633,66 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
                 )
             if any(frame.validate() for frame in frames):
                 raise AssertionError("R01 coordinator counterfactual frame binding is invalid")
-            return base_builder.build(
+            bundle = base_builder.build(
                 plan, task, proof, certificate,
                 ecological_proof_reference_attestations=source_attestations,
                 ecological_counterfactual_frames=frames,
             )
+            if is_root_proof:
+                profile = state["pinned_profile"]
+                profile_ok = profile.verify_ecological_artifacts(bundle)
+                if profile_ok is not True:
+                    from lcse_nextgen.ecological_proof_reference_attestations import (
+                        validate_proof_source_closure_graph,
+                    )
+                    expected_direct = {
+                        item.proof_ref: item for item in artifact.proof_reference_bindings
+                    }
+                    closure_issues = validate_proof_source_closure_graph(
+                        bundle.ecological_proof_reference_attestations,
+                        expected_direct,
+                        artifact.relation_ref,
+                    )
+                    source_checks = []
+                    for attestation in bundle.ecological_proof_reference_attestations:
+                        if attestation.binding.source_kind == "P_ID_RECEIPT":
+                            verified = profile._verify_p_id_attestation(
+                                bundle, attestation, now,
+                            )
+                            detail = getattr(profile, "_last_p_id_attestation_error", "")
+                        else:
+                            verified = profile._verify_local_proof_attestation(
+                                bundle, attestation, now,
+                            )
+                            detail = getattr(
+                                profile, "last_local_proof_attestation_failure", "",
+                            )
+                        source_checks.append((
+                            attestation.parent_proof_ref,
+                            attestation.binding.proof_ref,
+                            verified,
+                            detail,
+                        ))
+                    root_nodes = {
+                        node.node_ref: node for node in bundle.certificate.nodes
+                    }
+                    evidence_mismatches = tuple(
+                        (
+                            binding.proof_ref,
+                            tuple(root_nodes[binding.certificate_node_ref].evidence_refs),
+                            tuple(binding.source_evidence_refs),
+                        )
+                        for binding in expected_direct.values()
+                        if binding.certificate_node_ref not in root_nodes
+                        or root_nodes[binding.certificate_node_ref].evidence_refs
+                            != binding.source_evidence_refs
+                    )
+                    coordinator_debug.append((
+                        "ROOT_SOURCE_CLOSURE_DIAGNOSTIC",
+                        profile_ok, closure_issues, evidence_mismatches,
+                        tuple(source_checks),
+                    ))
+            return bundle
 
     executor = ProofRevalidationCheckerExecutor(
         state["worker"], state["source_signer"],
@@ -723,6 +780,7 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
     )
     assert decision.status == "SATISFIED", (
         decision.status, decision.issues, coordinator.last_failure_detail,
+        tuple(coordinator_debug),
     )
     assert decision.satisfied
     assert decision.relation_ref == artifact.relation_ref
