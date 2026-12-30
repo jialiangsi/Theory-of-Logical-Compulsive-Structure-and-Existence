@@ -1758,10 +1758,11 @@ class EcologicalRelationObligationWitnessManifestV2:
             or expected_pairs != tuple(sorted(set(expected_pairs)))
         ):
             return ("ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_EXPECTED_COVERAGE_INVALID",)
+        if self.validate():
+            return ("ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_INVALID",)
         actual_pairs = tuple(
             (item.obligation_kind, item.subject_ref)
             for item in self.entries
-            if isinstance(item, EcologicalRelationObligationWitnessEntryV1)
         )
         return () if actual_pairs == expected_pairs else (
             "ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_COVERAGE_MISMATCH",
@@ -1771,6 +1772,10 @@ class EcologicalRelationObligationWitnessManifestV2:
     def from_body(cls, value: Mapping[str, Any]):
         if not isinstance(value, Mapping):
             raise ValueError("ECOLOGICAL_RELATION_WITNESS_MANIFEST_V2_BODY_INVALID")
+        raw_entries = tuple(
+            EcologicalRelationObligationWitnessEntryV1.from_body(item)
+            for item in value.get("entries", ())
+        )
         manifest = cls(
             relation_ref=value.get("relation_ref", ""),
             relation_kind=EcologicalRelationKind(value.get("relation_kind")),
@@ -1783,11 +1788,7 @@ class EcologicalRelationObligationWitnessManifestV2:
             semantic_binding_digest=value.get("semantic_binding_digest", ""),
             participant_refs=tuple(value.get("participant_refs", ())),
             element_refs=tuple(value.get("element_refs", ())),
-            entries=tuple(sorted(
-                (EcologicalRelationObligationWitnessEntryV1.from_body(item)
-                 for item in value.get("entries", ())),
-                key=lambda item: (item.obligation_kind, item.subject_ref),
-            )),
+            entries=raw_entries,
             schema_version=value.get(
                 "schema_version", "lcse-ecological-relation-obligation-witness-manifest/2",
             ),
