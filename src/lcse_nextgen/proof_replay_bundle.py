@@ -1855,6 +1855,12 @@ class ProofReplayInputBundleBuilder:
             if self.bundle_store.put(bundle) is not True:
                 raise ValueError("PROOF_REPLAY_BUNDLE_STORE_WRITE_FAILED")
             stored = self.bundle_store.get_by_digest(bundle.bundle_digest)
-            if stored != bundle or self.bundle_store.verify_integrity() is not True:
+            if (
+                not isinstance(stored, ProofReplayInputBundle)
+                or stored.validate()
+                or stored.bundle_digest != bundle.bundle_digest
+                or stored.to_payload() != bundle.to_payload()
+                or self.bundle_store.verify_integrity() is not True
+            ):
                 raise ValueError("PROOF_REPLAY_BUNDLE_STORE_READBACK_MISMATCH")
         return bundle
