@@ -302,7 +302,10 @@ def _hydrate(annotation: Any, value: Any) -> Any:
                 "obligation_witness_manifest_digest", ""
             )
             if (
-                instance.schema_version == "lcse-ecological-relation-proof/8"
+                instance.schema_version in {
+                    "lcse-ecological-relation-proof/8",
+                    "lcse-ecological-relation-proof/9",
+                }
                 and (
                     not supplied_manifest_digest
                     or supplied_manifest_digest != expected_manifest_digest
