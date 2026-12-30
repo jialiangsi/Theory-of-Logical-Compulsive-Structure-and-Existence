@@ -1541,9 +1541,14 @@ def ecological_relation_availability(
     if kind is EcologicalRelationKind.LOGICAL_ABSOLUTE_DOMAIN:
         return EcologicalRelationAvailability.RESERVED_NON_OPERATIONAL
     if kind in {
+        EcologicalRelationKind.ENVIRONMENT_DERIVATION,
         EcologicalRelationKind.BOUNDARY_EXCLUSION,
         EcologicalRelationKind.BINARY_OPPOSITION,
     }:
+        # R01's finite semantic contract, A10-3 counterfactual obligations,
+        # schema/8 witness coverage and independent V6 proof path are now
+        # formally established. Operational admission remains independently
+        # fail-closed until the coordinator/SIR acceptance path succeeds.
         return EcologicalRelationAvailability.FORMALIZED
     return EcologicalRelationAvailability.DECLARED_NOT_FORMALIZED
 
