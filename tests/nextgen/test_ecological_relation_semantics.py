@@ -1582,9 +1582,9 @@ def test_r02_environment_evolution_transition_frame_is_typed_and_exactly_partici
         ),
     )
     participants = (
+        "structure:sync-communication",
         "structure:async-stream",
         "structure:partitioned-stream",
-        "structure:sync-communication",
     )
     assert frame.validate(participants) == ()
     assert "ECOLOGICAL_R02_TRANSITION_FRAME_PARTICIPANT_COVERAGE_INVALID" in frame.validate(

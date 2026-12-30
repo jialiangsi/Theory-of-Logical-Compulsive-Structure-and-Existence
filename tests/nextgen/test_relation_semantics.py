@@ -7,6 +7,7 @@ from lcse_nextgen.relation_semantics import (
     BoundaryExclusionPreconditionStatus,
     BinaryOppositionPreconditionStatus,
     EcologicalEnvironmentParameterBoundaryV1,
+    EcologicalEnvironmentEvolutionTransitionFrameV1,
     EcologicalRelationAvailability,
     EcologicalRelationKind,
     EcologicalRelationPreconditionStatus,
@@ -249,6 +250,18 @@ def ecological_inputs(kind, **changes):
             time_window_ref="time:bounded",
             rank_ref="rank:core",
         )
+    transition_frame = None
+    if kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION:
+        transition_frame = EcologicalEnvironmentEvolutionTransitionFrameV1(
+            source_ref="structure:A",
+            successor_refs=("structure:B",),
+            environment_parameter_boundary=boundary,
+        environment_evolution_transition_frame=transition_frame,
+            source_identity_before_digest="4" * 64,
+            source_transition_result_digest="5" * 64,
+            transition_order_digest="6" * 64,
+            successor_identity_projection_digests=(("structure:B", "7" * 64),),
+        )
     base=EcologicalRelationProofInputs(
         kind=kind,
         participant_refs=("structure:A","structure:B"),
@@ -337,6 +350,7 @@ def test_environment_evolution_requires_core_breakage_alienation_and_no_identity
     assert result.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
     assert result.relation_constraint_basis_digest
     assert "SOURCE_CORE_BREAKAGE" in result.proof_obligation_kinds
+    assert result.environment_evolution_transition_frame is inputs.environment_evolution_transition_frame
     missing=resolve_ecological_relation_preconditions(replace(
         inputs,target_identity_noninheritance_proof_refs=()))
     assert missing.status is EcologicalRelationPreconditionStatus.UNRESOLVED
