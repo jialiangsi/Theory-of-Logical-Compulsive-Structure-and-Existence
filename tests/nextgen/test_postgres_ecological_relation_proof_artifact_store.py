@@ -277,9 +277,10 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
     assert revalidation_store.register_plan(seed_plan, historical_proofs, now=now)
 
     base_builder = state["builder"]
-    # Preserve the source-task V6 bundles before rebinding the builder to the
-    # fresh PostgreSQL store used by this coordinator integration.
-    source_bundle_store = base_builder.bundle_store
+    # The existing two-P_id V6 fixture exposes the exact independently
+    # checked source-task bundles; retain those typed frames when rebuilding
+    # the coordinator's plan rather than guessing from the root frame.
+    source_bundles = state["source_bundles"]
     base_contract_store = base_builder.target_contract_store
     base_contract_store.contracts[root_contract.contract_ref] = root_contract
     scope_snapshot_provider = base_builder.scope_snapshot_provider
@@ -512,8 +513,8 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
                 if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
             ]
             if denial_nodes:
-                source_bundle = source_bundle_store.get_by_digest(
-                    attestation.source_replay_bundle_digest,
+                source_bundle = source_bundles.get(
+                    attestation.binding.proof_ref,
                 )
                 if (
                     source_bundle is None
