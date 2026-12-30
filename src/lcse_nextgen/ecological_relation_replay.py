@@ -2461,7 +2461,7 @@ class EcologicalRelationProofArtifact:
                         item.non_substitution_proof_ref for item in element_bindings
                     )),
                 }
-            if self.schema_version == "lcse-ecological-relation-proof/8" and self.obligation_witness_manifest is not None and self.obligation_witness_manifest.element_refs != tuple(sorted(element_refs)):
+            if self.schema_version in {"lcse-ecological-relation-proof/8", "lcse-ecological-relation-proof/9"} and self.obligation_witness_manifest is not None and self.obligation_witness_manifest.element_refs != tuple(sorted(element_refs)):
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_WITNESS_ELEMENT_SET_MISMATCH")
             actual_obligation_proofs = {}
             for obligation_binding in self.obligation_bindings:
@@ -2583,6 +2583,7 @@ class EcologicalRelationProofArtifact:
                     "lcse-ecological-relation-proof/6",
                     "lcse-ecological-relation-proof/7",
                     "lcse-ecological-relation-proof/8",
+                    "lcse-ecological-relation-proof/9",
                 }
                 else getattr(target_contract, "required_assumption_refs", None) != self.required_proof_refs
             )
