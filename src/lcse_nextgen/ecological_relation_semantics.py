@@ -1682,7 +1682,7 @@ def _environment_derivation_semantics(
         receipt = getattr(item.identity_record, "receipt", None)
         identity_key = (
             getattr(item.identity_contract, "contract_ref", ""),
-            getattr(item.identity_record, "record_digest", ""),
+            getattr(item.identity_record, "projection_digest", ""),
             getattr(receipt, "receipt_ref", ""),
             getattr(item.identity_revocation_snapshot, "snapshot_digest", ""),
         )
