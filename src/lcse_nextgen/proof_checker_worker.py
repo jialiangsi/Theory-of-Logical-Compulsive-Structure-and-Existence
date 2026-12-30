@@ -1766,7 +1766,10 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
     )
     decision = replace(decision, input_bundle_digest=bundle.bundle_digest)
     if decision.status is ProofRevalidationStatus.FAIL:
-        profile.last_v6_failure_reason = "FINITE_RULE_CERTIFICATE_REPLAY_FAILED"
+        profile.last_v6_failure_reason = (
+            "FINITE_RULE_CERTIFICATE_REPLAY_FAILED:"
+            + getattr(checker, "last_failure_reason", "UNCLASSIFIED")
+        )
     issues = decision.validate(bundle.task)
     if issues:
         raise ValueError("CHECKER_DECISION_INVALID|" + "|".join(issues))
