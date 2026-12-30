@@ -139,6 +139,7 @@ class EcologicalProofReferenceBinding:
     semantic_fact_digest: str = ""
     source_root_output_digest: str = ""
     source_evidence_refs: tuple[str, ...] = ()
+    semantic_binding_digest: str = ""
 
     def body(self) -> dict[str, Any]:
         body = {
@@ -187,6 +188,8 @@ class EcologicalProofReferenceBinding:
         }
         if self.obligation_witness_manifest_digest:
             relation_frame["obligation_witness_manifest_digest"] = self.obligation_witness_manifest_digest
+        if self.semantic_binding_digest:
+            relation_frame["semantic_binding_digest"] = self.semantic_binding_digest
         if any(relation_frame.values()):
             body.update(relation_frame)
         return body
@@ -235,6 +238,8 @@ class EcologicalProofReferenceBinding:
             issues.append("ECOLOGICAL_PROOF_REFERENCE_SOURCE_EVIDENCE_REFS_INVALID")
         if self.obligation_witness_manifest_digest and not _sha(self.obligation_witness_manifest_digest):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_WITNESS_MANIFEST_DIGEST_INVALID")
+        if self.semantic_binding_digest and not _sha(self.semantic_binding_digest):
+            issues.append("ECOLOGICAL_PROOF_REFERENCE_SEMANTIC_BINDING_DIGEST_INVALID")
         relation_frame = (
             self.relation_ref,
             self.relation_constraint_basis_digest,
@@ -1900,7 +1905,8 @@ class EcologicalRelationProofArtifact:
     artifact_ref: str = ""
     environment_derivation_binding: EcologicalEnvironmentDerivationArtifactBinding | None = None
     relation_constraint_element_bindings_digest: str = ""
-    obligation_witness_manifest: EcologicalRelationObligationWitnessManifestV1 | None = None
+    obligation_witness_manifest: EcologicalRelationObligationWitnessManifestV1 | EcologicalRelationObligationWitnessManifestV2 | None = None
+    relation_semantic_binding: EcologicalRelationSemanticBindingV1 | None = None
 
     def body(self) -> dict[str, Any]:
         return {
@@ -1945,6 +1951,14 @@ class EcologicalRelationProofArtifact:
                 "obligation_witness_manifest_digest": self.obligation_witness_manifest.content_digest,
             } if self.schema_version == "lcse-ecological-relation-proof/8" and self.obligation_witness_manifest is not None else {}),
             **({
+                "relation_semantic_binding": self.relation_semantic_binding.body(),
+                "relation_semantic_binding_digest": self.relation_semantic_binding.content_digest,
+                "obligation_witness_manifest": self.obligation_witness_manifest.body(),
+                "obligation_witness_manifest_digest": self.obligation_witness_manifest.content_digest,
+            } if self.schema_version == "lcse-ecological-relation-proof/9"
+                and self.relation_semantic_binding is not None
+                and self.obligation_witness_manifest is not None else {}),
+            **({
                 "scope_snapshot_digest": self.scope_snapshot_digest,
             } if self.schema_version == "lcse-ecological-relation-proof/3" else {}),
             "obligation_bindings": [
@@ -1984,6 +1998,7 @@ class EcologicalRelationProofArtifact:
             "lcse-ecological-relation-proof/6",
             "lcse-ecological-relation-proof/7",
             "lcse-ecological-relation-proof/8",
+            "lcse-ecological-relation-proof/9",
         }:
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCHEMA_UNSUPPORTED")
         if not all(_ref(value) for value in (self.tenant_ref, self.scope_id, self.relation_ref)):
@@ -2025,7 +2040,42 @@ class EcologicalRelationProofArtifact:
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_ELEMENT_BINDINGS_DIGEST_INVALID")
         elif self.relation_constraint_element_bindings_digest:
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_RSN_ELEMENT_BINDINGS_SCHEMA_MISMATCH")
-        if self.schema_version == "lcse-ecological-relation-proof/8":
+        if self.schema_version == "lcse-ecological-relation-proof/9":
+            if self.relation_kind is not EcologicalRelationKind.ENVIRONMENT_EVOLUTION:
+                issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCHEMA9_KIND_UNSUPPORTED")
+            if self.environment_derivation_binding is not None:
+                issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCHEMA9_R01_BINDING_FORBIDDEN")
+            if not isinstance(self.relation_semantic_binding, EcologicalRelationSemanticBindingV1):
+                issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCHEMA9_SEMANTIC_BINDING_REQUIRED")
+            else:
+                issues.extend(self.relation_semantic_binding.validate(self.participant_refs))
+                if (
+                    self.relation_semantic_binding.relation_kind is not self.relation_kind
+                    or tuple(sorted((self.relation_semantic_binding.environment_evolution_frame.source_ref,
+                                     *self.relation_semantic_binding.environment_evolution_frame.successor_refs)))
+                        != self.participant_refs
+                ):
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCHEMA9_SEMANTIC_FRAME_MISMATCH")
+            if not isinstance(self.obligation_witness_manifest, EcologicalRelationObligationWitnessManifestV2):
+                issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCHEMA9_WITNESS_MANIFEST_REQUIRED")
+            else:
+                issues.extend(self.obligation_witness_manifest.validate())
+                manifest = self.obligation_witness_manifest
+                if (
+                    manifest.relation_ref != self.relation_ref
+                    or manifest.relation_kind is not self.relation_kind
+                    or manifest.scope_basis_digest != self.scope_basis_digest
+                    or manifest.evidence_snapshot_digest != self.evidence_snapshot_digest
+                    or manifest.rule_snapshot_digest != self.rule_snapshot_digest
+                    or manifest.relation_constraint_basis_digest != self.relation_constraint_basis_digest
+                    or manifest.proof_target_assignment_digest != self.proof_target_assignment_digest
+                    or manifest.participant_refs != self.participant_refs
+                    or self.relation_semantic_binding is None
+                    or manifest.semantic_binding_digest != self.relation_semantic_binding.content_digest
+                    or manifest.parameter_boundary_digest != self.relation_semantic_binding.environment_evolution_frame.environment_parameter_boundary.boundary_digest
+                ):
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCHEMA9_WITNESS_FRAME_MISMATCH")
+        elif self.schema_version == "lcse-ecological-relation-proof/8":
             if not isinstance(self.obligation_witness_manifest, EcologicalRelationObligationWitnessManifestV1):
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_WITNESS_MANIFEST_REQUIRED")
             else:
@@ -2048,6 +2098,20 @@ class EcologicalRelationProofArtifact:
                     issues.extend(manifest.validate_r01_coverage())
         elif self.obligation_witness_manifest is not None:
             issues.append("ECOLOGICAL_PROOF_ARTIFACT_WITNESS_MANIFEST_SCHEMA_MISMATCH")
+        if self.schema_version == "lcse-ecological-relation-proof/9":
+            if self.relation_semantic_binding is None or self.obligation_witness_manifest is None:
+                pass
+            else:
+                expected_semantic_digest = self.relation_semantic_binding.content_digest
+                expected_manifest_digest = self.obligation_witness_manifest.content_digest
+                if any(
+                    item.semantic_binding_digest != expected_semantic_digest
+                    or item.obligation_witness_manifest_digest != expected_manifest_digest
+                    for item in self.proof_reference_bindings
+                ):
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCHEMA9_PROOF_REFERENCE_FRAME_MISMATCH")
+        elif self.relation_semantic_binding is not None:
+            issues.append("ECOLOGICAL_PROOF_ARTIFACT_SEMANTIC_BINDING_SCHEMA_MISMATCH")
         if (
             not isinstance(self.proof_obligation_kinds, tuple)
             or not self.proof_obligation_kinds
@@ -2082,6 +2146,7 @@ class EcologicalRelationProofArtifact:
             "lcse-ecological-relation-proof/6",
             "lcse-ecological-relation-proof/7",
             "lcse-ecological-relation-proof/8",
+            "lcse-ecological-relation-proof/9",
         }:
             if any(not isinstance(item, EcologicalProofReferenceBinding)
                    for item in self.proof_reference_bindings):
@@ -2103,7 +2168,7 @@ class EcologicalRelationProofArtifact:
                     or len(node_refs) != len(set(node_refs))
                 ):
                     issues.append("ECOLOGICAL_PROOF_ARTIFACT_PROOF_REFERENCE_COVERAGE_MISMATCH")
-                if self.schema_version in {"lcse-ecological-relation-proof/7", "lcse-ecological-relation-proof/8"}:
+                if self.schema_version in {"lcse-ecological-relation-proof/7", "lcse-ecological-relation-proof/8", "lcse-ecological-relation-proof/9"}:
                     for binding in self.proof_reference_bindings:
                         if not binding.semantic_role or not binding.subject_ref:
                             issues.append("ECOLOGICAL_PROOF_ARTIFACT_ROLE_SUBJECT_BINDING_REQUIRED")

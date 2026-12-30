@@ -11,6 +11,8 @@ from .postgres_schema import verify_tenant_rls_schema, verify_named_check_constr
 from .ecological_relation_replay import (
     EcologicalEnvironmentDenialProofBinding,
     EcologicalRelationObligationWitnessManifestV1,
+    EcologicalRelationObligationWitnessManifestV2,
+    EcologicalRelationSemanticBindingV1,
     EcologicalEnvironmentDerivationArtifactBinding,
     EcologicalProofObligationBinding,
     EcologicalParticipantIdentityProofBinding,
@@ -134,13 +136,29 @@ class PostgresEcologicalRelationProofArtifactStore:
         payload["proof_reference_bindings"] = tuple(proof_reference_bindings)
         witness_manifest_payload = payload.pop("obligation_witness_manifest", None)
         witness_manifest_digest = payload.pop("obligation_witness_manifest_digest", None)
-        witness_manifest = (
-            EcologicalRelationObligationWitnessManifestV1.from_body(witness_manifest_payload)
-            if isinstance(witness_manifest_payload, Mapping) else None
-        )
+        witness_manifest = None
+        if isinstance(witness_manifest_payload, Mapping):
+            manifest_schema = witness_manifest_payload.get("schema_version")
+            if manifest_schema == "lcse-ecological-relation-obligation-witness-manifest/2":
+                witness_manifest = EcologicalRelationObligationWitnessManifestV2.from_body(
+                    witness_manifest_payload,
+                )
+            else:
+                witness_manifest = EcologicalRelationObligationWitnessManifestV1.from_body(
+                    witness_manifest_payload,
+                )
         if witness_manifest is not None and witness_manifest_digest != witness_manifest.content_digest:
             raise ValueError("POSTGRES_ECOLOGICAL_PROOF_ARTIFACT_WITNESS_MANIFEST_DIGEST_MISMATCH")
         payload["obligation_witness_manifest"] = witness_manifest
+        semantic_binding_payload = payload.pop("relation_semantic_binding", None)
+        semantic_binding_digest = payload.pop("relation_semantic_binding_digest", None)
+        semantic_binding = (
+            EcologicalRelationSemanticBindingV1.from_body(semantic_binding_payload)
+            if isinstance(semantic_binding_payload, Mapping) else None
+        )
+        if semantic_binding is not None and semantic_binding_digest != semantic_binding.content_digest:
+            raise ValueError("POSTGRES_ECOLOGICAL_PROOF_ARTIFACT_SEMANTIC_BINDING_DIGEST_MISMATCH")
+        payload["relation_semantic_binding"] = semantic_binding
         environment_binding_payload = payload.get("environment_derivation_binding")
         if environment_binding_payload is not None:
             environment_binding_payload = dict(environment_binding_payload)
