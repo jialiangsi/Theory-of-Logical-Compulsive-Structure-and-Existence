@@ -685,7 +685,21 @@ class EcologicalRelationAdmissionGate:
                 set(verified_refs).union(proof.proof_ref for proof in closure)
             ))
             plan = self.revalidation_store.get_plan(plan_id)
-            if plan is None or plan.validate() or plan.new_scope.scope_digest != scope_snapshot.to_local_scope().scope_digest:
+            if plan is None:
+                self.last_failure_detail = "REPLAY_PLAN_MISSING:" + str(plan_id)
+                raise ValueError("ECOLOGICAL_ADMISSION_REPLAY_PLAN_INVALID")
+            plan_issues = plan.validate()
+            if plan_issues:
+                self.last_failure_detail = (
+                    "REPLAY_PLAN_VALIDATION:" + repr(plan_issues)
+                )[:1024]
+                raise ValueError("ECOLOGICAL_ADMISSION_REPLAY_PLAN_INVALID")
+            expected_new_scope_digest = scope_snapshot.to_local_scope().scope_digest
+            if plan.new_scope.scope_digest != expected_new_scope_digest:
+                self.last_failure_detail = (
+                    "REPLAY_PLAN_SCOPE_MISMATCH:"
+                    + plan.new_scope.scope_digest + ":" + expected_new_scope_digest
+                )
                 raise ValueError("ECOLOGICAL_ADMISSION_REPLAY_PLAN_INVALID")
             task_by_proof = {task.proof_ref: task for task in plan.tasks}
             if proof_replay_bundle is not None and (
