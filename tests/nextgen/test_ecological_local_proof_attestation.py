@@ -7035,6 +7035,7 @@ def _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         observed["schema8_root_plan"] = schema8_root_plan
         observed["schema8_root_task"] = schema8_root_task
         observed["schema8_root_scope_snapshot"] = schema8_root_scope_snapshot
+        observed["schema8_root_historical_scope_snapshot"] = base_scope_template
         observed["schema8_root_target_contract"] = schema8_root_target_contract
         observed["schema8_root_attestations"] = schema8_root_attestations
         observed["schema8_root_counterfactual_frames"] = schema8_root_counterfactual_frames
