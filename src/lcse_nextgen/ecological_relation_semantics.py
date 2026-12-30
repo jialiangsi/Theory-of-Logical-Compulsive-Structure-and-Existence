@@ -1652,19 +1652,44 @@ def _environment_derivation_semantics(
     environment_binding = getattr(
         artifact, "environment_derivation_binding", None,
     )
-    if environment_binding is None:
-        return result(
-            EcologicalRelationSemanticStatus.INCONCLUSIVE,
-            "ECOLOGICAL_ENVIRONMENT_DERIVATION_BINDING_REQUIRED",
-        )
     baseline_receipt_ref = getattr(
         environment_binding, "baseline_source_receipt_ref", "",
     )
-    baseline_attestations = tuple(
+    baseline_attestation_candidates = tuple(
         item for item in attestations
         if getattr(getattr(item, "binding", None), "source_kind", None) == "P_ID_RECEIPT"
         and getattr(item, "parent_proof_ref", "")
-        and getattr(item.binding, "source_receipt_ref", "") == baseline_receipt_ref
+        and (
+            not baseline_receipt_ref
+            or (
+                getattr(
+                    getattr(getattr(item, "identity_record", None), "receipt", None),
+                    "receipt_ref", "",
+                ) == baseline_receipt_ref
+                and getattr(item.binding, "source_receipt_ref", "") in {
+                    "", baseline_receipt_ref,
+                }
+            )
+        )
+    )
+    # One P_ID receipt can be nested beneath multiple independently verified
+    # source-proof edges. Count the underlying identity source once, while
+    # rejecting any disagreement in its contract, record, receipt or
+    # revocation snapshot. Older schema-5/7 artifacts lack the explicit
+    # environment binding receipt ref and retain their single-baseline fallback.
+    baseline_attestations_by_identity = {}
+    for item in baseline_attestation_candidates:
+        receipt = getattr(item.identity_record, "receipt", None)
+        identity_key = (
+            getattr(item.identity_contract, "contract_ref", ""),
+            getattr(item.identity_record, "record_digest", ""),
+            getattr(receipt, "receipt_ref", ""),
+            getattr(item.identity_revocation_snapshot, "snapshot_digest", ""),
+        )
+        baseline_attestations_by_identity.setdefault(identity_key, item)
+    baseline_attestations = tuple(
+        baseline_attestations_by_identity[key]
+        for key in sorted(baseline_attestations_by_identity)
     )
     if len(baseline_attestations) != 1:
         return result(
