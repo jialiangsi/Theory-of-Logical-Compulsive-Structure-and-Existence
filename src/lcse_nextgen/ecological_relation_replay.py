@@ -339,8 +339,9 @@ def ecological_proof_reference_output_v2(
         assignment["semantic_fact_digest"] = binding.semantic_fact_digest
     if binding.source_root_output_digest:
         assignment["source_root_output_digest"] = binding.source_root_output_digest
-    if binding.source_evidence_refs:
-        assignment["source_evidence_refs"] = list(binding.source_evidence_refs)
+    # Source evidence references are bound by the certificate node's
+    # evidence_refs and the typed attestation, not duplicated as rule output
+    # fields. This keeps the proof-reference rule independent of evidence data.
     if binding.relation_ref:
         assignment.update({
             "relation_ref": binding.relation_ref,
