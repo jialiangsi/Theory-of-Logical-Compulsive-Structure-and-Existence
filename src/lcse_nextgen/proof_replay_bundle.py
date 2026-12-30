@@ -219,6 +219,10 @@ def _hydrate(annotation: Any, value: Any) -> Any:
             value.setdefault("environment_derivation_binding", None)
             value.setdefault("relation_constraint_element_bindings_digest", "")
             value.setdefault("obligation_witness_manifest", None)
+            if "obligation_witness_manifest_digest" in value:
+                derived_payload["obligation_witness_manifest_digest"] = value.pop(
+                    "obligation_witness_manifest_digest"
+                )
             # artifact_ref is content-addressed from body() and is never
             # serialized into that body.
             value.setdefault("artifact_ref", "")
@@ -267,6 +271,26 @@ def _hydrate(annotation: Any, value: Any) -> Any:
             ):
                 raise ValueError("PROOF_REPLAY_BUNDLE_ENVIRONMENT_BINDING_DERIVED_FIELD_MISMATCH")
         if annotation.__name__ == "EcologicalRelationProofArtifact":
+            manifest = instance.obligation_witness_manifest
+            expected_manifest_digest = (
+                manifest.content_digest if manifest is not None else ""
+            )
+            supplied_manifest_digest = derived_payload.get(
+                "obligation_witness_manifest_digest", ""
+            )
+            if (
+                instance.schema_version == "lcse-ecological-relation-proof/8"
+                and (
+                    not supplied_manifest_digest
+                    or supplied_manifest_digest != expected_manifest_digest
+                )
+            ) or (
+                instance.schema_version != "lcse-ecological-relation-proof/8"
+                and supplied_manifest_digest
+            ):
+                raise ValueError(
+                    "PROOF_REPLAY_BUNDLE_WITNESS_MANIFEST_DERIVED_DIGEST_MISMATCH"
+                )
             # Reconstruct the omitted content address from the canonical
             # hydrated body; never trust an independently supplied ref.
             instance = replace(instance, artifact_ref=instance.expected_artifact_ref)
