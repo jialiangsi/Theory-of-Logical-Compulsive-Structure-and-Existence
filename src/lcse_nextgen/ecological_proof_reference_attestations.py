@@ -503,10 +503,28 @@ def validate_proof_source_closure_graph(
             children_by_parent.setdefault(item.parent_proof_ref, []).append(item)
         try:
             body = item.body()
-            source_body = {
-                key: value for key, value in body.items()
-                if key not in {"relation_ref", "binding", "parent_proof_ref"}
-            }
+            if item.binding.source_kind == "P_ID_RECEIPT":
+                # A P_id receipt may be referenced directly by the relation
+                # root and nested beneath one or more counterfactual source
+                # proofs. The nested edge additionally carries the frozen
+                # source scope/evidence snapshots needed to replay that edge;
+                # those edge-context snapshots do not change the underlying
+                # identity source. Compare the canonical identity material,
+                # while each attestation still validates its own required
+                # direct/nested snapshot shape and digest bindings.
+                source_body = {
+                    key: body.get(key)
+                    for key in (
+                        "identity_contract",
+                        "identity_record",
+                        "identity_revocation_snapshot",
+                    )
+                }
+            else:
+                source_body = {
+                    key: value for key, value in body.items()
+                    if key not in {"relation_ref", "binding", "parent_proof_ref"}
+                }
             source_digest = digest(source_body)
         except Exception:
             issues.append("PROOF_SOURCE_CLOSURE_SOURCE_NOT_CANONICAL")
