@@ -1541,7 +1541,7 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                 if semantic_result.status is EcologicalRelationSemanticStatus.REJECTED:
                     profile.last_v6_failure_reason = (
                         "ECOLOGICAL_RELATION_SEMANTIC_REJECTED:"
-                        + "|".join(semantic_result.issues[:8])
+                        + "|".join(getattr(semantic_result, "issues", ())[:8])
                     )
                     return CheckerDecision(
                         checker_ref=profile.checker_ref,
