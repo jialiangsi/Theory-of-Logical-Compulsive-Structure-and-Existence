@@ -4576,7 +4576,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         integration_callback({**locals(), "NOW": NOW})
 
 
-def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_path):
+def _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_path):
     from dataclasses import replace
     import pytest
 
@@ -7029,6 +7029,16 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         observed["schema8_integrated_semantic_result"] = integrated_semantic_result
         observed["schema8_verified_source_proof_refs"] = verified_proof_refs
         observed["schema8_missing_source_proof_refs"] = missing_verified_proof_refs
+        observed["schema8_root_bundle"] = schema8_root_bundle
+        observed["schema8_root_proof"] = schema8_root_proof
+        observed["schema8_root_certificate"] = schema8_root_certificate
+        observed["schema8_root_plan"] = schema8_root_plan
+        observed["schema8_root_task"] = schema8_root_task
+        observed["schema8_root_scope_snapshot"] = schema8_root_scope_snapshot
+        observed["schema8_root_target_contract"] = schema8_root_target_contract
+        observed["schema8_root_attestations"] = schema8_root_attestations
+        observed["schema8_root_counterfactual_frames"] = schema8_root_counterfactual_frames
+        observed["schema8_source_state"] = state
 
     _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
         tmp_path,
@@ -7039,6 +7049,11 @@ def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
     assert observed["decision"].status is ProofRevalidationStatus.PASS
     assert observed["schema8_full_root_v6"].status is ProofRevalidationStatus.PASS
     assert len(observed["schema8_full_root_bundle_digest"]) == 64
+    return observed
+
+
+def test_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_path):
+    _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_path)
 
 
 def test_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(tmp_path):
