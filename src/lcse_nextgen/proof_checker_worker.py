@@ -1021,8 +1021,15 @@ class HMACReferenceTrustProfile:
             # source evidence closure declared by their typed attestations.
             # Nested edges are checked against their parent source certificate
             # by validate_nested_proof_source_edge.
+            # Schema/8 adds source-evidence closure to the relation-root
+            # certificate protocol. Earlier artifact schemas remain readable
+            # under their historical node contract and are not retroactively
+            # required to carry this additive binding.
             root_certificate = getattr(bundle, "certificate", None)
-            if root_certificate is not None:
+            if (
+                artifact.schema_version == "lcse-ecological-relation-proof/8"
+                and root_certificate is not None
+            ):
                 root_certificate_nodes = {
                     node.node_ref: node for node in root_certificate.nodes
                 }
