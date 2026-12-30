@@ -137,7 +137,10 @@ class EcologicalProofReferenceAttestationProvider:
             )
             baseline_scope_snapshot = None
             baseline_evidence_snapshot = None
-            schema_version = "lcse-ecological-proof-reference-attestation/1"
+            role_bound = bool(binding.semantic_role or binding.subject_ref)
+            schema_version = "lcse-ecological-proof-reference-attestation/4" if role_bound else (
+                "lcse-ecological-proof-reference-attestation/1"
+            )
             if parent_proof_ref:
                 baseline_scope_snapshot = baseline_scope_snapshot_resolver(
                     binding.participant_ref, binding.source_scope_digest,
@@ -147,7 +150,8 @@ class EcologicalProofReferenceAttestationProvider:
                     identity_contract.source_evidence_snapshot_digest,
                     plan.new_scope.tenant_ref,
                 )
-                schema_version = "lcse-ecological-proof-reference-attestation/2"
+                if not role_bound:
+                    schema_version = "lcse-ecological-proof-reference-attestation/2"
             return EcologicalProofReferenceAttestation(
                 relation_ref=artifact.relation_ref,
                 binding=binding,
