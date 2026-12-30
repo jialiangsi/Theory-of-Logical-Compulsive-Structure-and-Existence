@@ -4068,6 +4068,11 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
 
     first_receipt = participant_records[participants[0]].receipt
     first_contract = participant_contracts[participants[0]]
+    from lcse_nextgen.proof_certificate_v2 import (
+        P_ID_COUNTERFACTUAL_DENIAL_RULE_REF,
+        P_ID_COUNTERFACTUAL_DENIAL_RULE_VERSION,
+        P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST,
+    )
     trust_profile = {
         "schema_version": "lcse-checker-trust-profile-hmac/1",
         "trust_profile_ref": "checker-trust-profile:two-pid-v6-e2e",
@@ -4130,6 +4135,15 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                         "rule_ref": "rule:lcse.ecological.proof_reference.local",
                         "rule_version": "1.0.0",
                         "rule_digest": rule_digests["rule:lcse.ecological.proof_reference.local"],
+                    },
+                    {
+                        # Counterfactual P_id denial certificates are typed
+                        # source proofs replayed by the dedicated P_id verifier;
+                        # they are not generic RuleStore expressions.
+                        "source_kind": "LOCAL_PROOF_CERTIFICATE",
+                        "rule_ref": P_ID_COUNTERFACTUAL_DENIAL_RULE_REF,
+                        "rule_version": P_ID_COUNTERFACTUAL_DENIAL_RULE_VERSION,
+                        "rule_digest": P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST,
                     },
                 ],
             },
