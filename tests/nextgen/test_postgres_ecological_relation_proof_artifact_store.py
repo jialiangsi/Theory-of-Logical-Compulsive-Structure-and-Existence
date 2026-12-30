@@ -277,6 +277,9 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
     assert revalidation_store.register_plan(seed_plan, historical_proofs, now=now)
 
     base_builder = state["builder"]
+    # Preserve the source-task V6 bundles before rebinding the builder to the
+    # fresh PostgreSQL store used by this coordinator integration.
+    source_bundle_store = base_builder.bundle_store
     base_contract_store = base_builder.target_contract_store
     base_contract_store.contracts[root_contract.contract_ref] = root_contract
     scope_snapshot_provider = base_builder.scope_snapshot_provider
@@ -508,17 +511,19 @@ def test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff(
                 node for node in attestation.source_certificate.nodes
                 if node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
             ]
-            for node in denial_nodes:
-                assignment = node.output_structure["assignment"]
-                frame = next((
-                    item for item in counterfactual_frames
-                    if item.denied_target_ref == assignment["denied_target_ref"]
-                    and getattr(item, "denied_constraint_ref", "")
-                        == assignment.get("denied_constraint_ref", "")
-                ), None)
-                if frame is None:
-                    raise AssertionError("R01 source denial frame is not bound")
-                frame_by_proof_ref[attestation.binding.proof_ref] = (frame,)
+            if denial_nodes:
+                source_bundle = source_bundle_store.get_by_digest(
+                    attestation.source_replay_bundle_digest,
+                )
+                if (
+                    source_bundle is None
+                    or source_bundle.validate()
+                    or source_bundle.plan.new_scope.scope_digest != root_scope.scope_digest
+                ):
+                    raise AssertionError("R01 source V6 bundle/frame provenance is not bound")
+                frame_by_proof_ref[attestation.binding.proof_ref] = (
+                    source_bundle.ecological_counterfactual_frames
+                )
 
     class _AttestedBundleProvider:
         def build(self, plan, task, proof, certificate):
