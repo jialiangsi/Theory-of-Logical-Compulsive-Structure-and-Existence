@@ -893,22 +893,16 @@ def test_proof_source_closure_graph_detects_transitive_dependency_cycle():
 
 
 
-@dataclass(frozen=True)
-class _WorkerAttestationFixture:
-    relation_ref: str
-    binding: EcologicalProofReferenceBinding
-    parent_proof_ref: str = ""
-    identity_contract: object = None
-    identity_record: object = None
-    identity_revocation_snapshot: object = None
-    source_proof: object = None
-    source_certificate: object = None
-    source_scope_snapshot: object = None
-    source_target_contract: object = None
-    source_revalidation_task: object = None
-    source_revalidation_receipt: object = None
-    source_replay_bundle_digest: str = ""
+from lcse_nextgen.ecological_proof_reference_attestations import (
+    EcologicalProofReferenceAttestation,
+)
 
+
+@dataclass(frozen=True)
+class _WorkerAttestationFixture(EcologicalProofReferenceAttestation):
+    # Keep this small recursive-closure fixture typed as the production
+    # attestation record. Only its cryptographic payload is stubbed; the shared
+    # closure validator still exercises the same field/body contract.
     def validate(self):
         return ()
 
