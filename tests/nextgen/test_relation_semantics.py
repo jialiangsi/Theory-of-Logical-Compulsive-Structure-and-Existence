@@ -364,6 +364,9 @@ def test_environment_evolution_requires_core_breakage_alienation_and_no_identity
     assert result.status is EcologicalRelationPreconditionStatus.READY_FOR_PROOF_CHECK
     assert result.relation_constraint_basis_digest
     assert "SOURCE_CORE_BREAKAGE" in result.proof_obligation_kinds
+    assert "TRANSITION_NECESSITY" in result.proof_obligation_kinds
+    assert "TRANSITION_ORDERED" in result.proof_obligation_kinds
+    assert "proof:transition-order" in result.required_proof_refs
     assert result.environment_evolution_transition_frame is inputs.environment_evolution_transition_frame
     missing_frame = replace(
         inputs.environment_evolution_transition_frame,
