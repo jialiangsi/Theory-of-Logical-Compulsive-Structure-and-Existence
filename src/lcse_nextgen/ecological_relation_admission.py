@@ -629,7 +629,7 @@ class EcologicalRelationAdmissionGate:
                     self.last_failure_detail = (
                         "RELATION_SEMANTICS:"
                         + str(getattr(semantic_result.status, "value", semantic_result.status))
-                        + ":" + ",".join(semantic_result.issues)
+                        + ":" + ",".join(getattr(semantic_result, "issues", ()))
                     )[:1024]
                     raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_PROVEN")
             root = self.revalidation_store.get_proof(certificate.proof_ref)
