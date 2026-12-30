@@ -1539,6 +1539,10 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                     counterfactual_frames=getattr(bundle, "ecological_counterfactual_frames", ()),
                 )
                 if semantic_result.status is EcologicalRelationSemanticStatus.REJECTED:
+                    profile.last_v6_failure_reason = (
+                        "ECOLOGICAL_RELATION_SEMANTIC_REJECTED:"
+                        + "|".join(semantic_result.issues[:8])
+                    )
                     return CheckerDecision(
                         checker_ref=profile.checker_ref,
                         checker_version=profile.checker_version,
@@ -1682,6 +1686,8 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                     bundle, source_attestation, profile.now(),
                 )
                 if source_status is not True:
+                    if source_status is False:
+                        profile.last_v6_failure_reason = "P_ID_RECEIPT_ATTESTATION_INVALID"
                     return CheckerDecision(
                         checker_ref=profile.checker_ref,
                         checker_version=profile.checker_version,
@@ -1697,6 +1703,7 @@ def evaluate_bundle(bundle: ProofReplayInputBundle, profile: HMACReferenceTrustP
                     )
             source_identity_service = profile._verified_p_id_identity_services.get(source_proof_ref)
             if source_identity_service is None:
+                profile.last_v6_failure_reason = "P_ID_RECEIPT_IDENTITY_SERVICE_MISSING"
                 return CheckerDecision(
                     checker_ref=profile.checker_ref,
                     checker_version=profile.checker_version,
