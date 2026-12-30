@@ -203,6 +203,9 @@ class EcologicalRelationAdmissionGate:
             receipt = record.receipt
             identity_contract = self.identity_contract_store.get(
                 tenant, scope_snapshot.scope_id, binding.participant_ref,
+                binding.identity_scope_digest,
+                contract_ref=binding.identity_contract_ref,
+                now=now,
             )
             if (
                 not isinstance(identity_contract, PSIdentityTargetContractV1)
