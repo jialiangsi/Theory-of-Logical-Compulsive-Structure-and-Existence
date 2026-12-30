@@ -916,6 +916,7 @@ class HMACReferenceTrustProfile:
     def verify_ecological_artifacts(self, bundle: ProofReplayInputBundle):
         """Verify the relation artifact and every bounded transitive source attestation."""
         inconclusive = False
+        inconclusive_reasons = []
         for artifact in bundle.ecological_relation_artifacts:
             artifact_certificate_digest = getattr(artifact, "certificate_digest", None)
             bundle_certificate_digest = getattr(
@@ -968,6 +969,9 @@ class HMACReferenceTrustProfile:
             )
             if profile is None:
                 inconclusive = True
+                inconclusive_reasons.append(
+                    "ECOLOGICAL_RULE_PROFILE_MISSING:" + artifact.schema_version
+                )
                 continue
             if set(profile) != set(artifact.proof_obligation_kinds):
                 return False
@@ -1050,6 +1054,10 @@ class HMACReferenceTrustProfile:
                 allowed = proof_rule_profile.get(binding.source_kind)
                 if not allowed:
                     inconclusive = True
+                    inconclusive_reasons.append(
+                        "ECOLOGICAL_PROOF_REFERENCE_RULE_KIND_MISSING:"
+                        + binding.source_kind
+                    )
                 elif (binding.rule_ref, binding.rule_version, binding.rule_digest) not in allowed:
                     return False
 
@@ -1063,6 +1071,10 @@ class HMACReferenceTrustProfile:
                     return False
                 if verified is None:
                     inconclusive = True
+                    inconclusive_reasons.append(
+                        "ECOLOGICAL_PROOF_REFERENCE_VERIFICATION_INCONCLUSIVE:"
+                        + proof_ref
+                    )
 
                 children = children_by_parent.get(proof_ref, [])
                 # The shared source-closure validator has already enforced
@@ -1087,6 +1099,9 @@ class HMACReferenceTrustProfile:
             if visited_edges != set(attestation_by_edge):
                 return False
 
+        self.last_ecological_artifact_inconclusive_reasons = tuple(
+            sorted(set(inconclusive_reasons))
+        )
         return None if inconclusive else True
 
     def now(self) -> datetime:
