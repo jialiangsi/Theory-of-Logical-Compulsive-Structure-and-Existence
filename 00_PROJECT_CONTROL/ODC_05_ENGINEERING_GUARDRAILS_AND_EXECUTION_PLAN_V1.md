@@ -242,7 +242,7 @@ The remaining R01 objective is **not** to rebuild the root or artifact. It is to
 
 - Phase 0 — shared-kernel and catalog audit: confirm #5/#6 reuse; confirm one relation registry/kernel/proof path; map all 13 IDs; freeze shared interfaces.
 - Phase 1 — R01–R04 sequential formalization and immediate freeze.
-- Phase 2 — R07–R11 sequential formalization and immediate freeze (work-unit IDs R05–R11 correspond to global IDs 7–13; keep the mapping table authoritative).
+- Phase 2 — R05–R11 sequential formalization and immediate freeze (work-unit IDs R05–R11 correspond to global IDs 7–13; keep the mapping table authoritative).
 - Phase 3 — cross-relation composition/compatibility and registry consistency gate; no reimplementation.
 - Phase 4 — formal ODC-05 closure report and project-status update.
 - SCO begins only after ODC-05 is formally closed. ODC-05 completion does not claim all possible relations or global universe closure.
@@ -555,3 +555,40 @@ R01 remains **PARTIAL / public availability DECLARED_NOT_FORMALIZED** until all 
 - Keep the legacy schema/4 PostgreSQL source-DAG test as a negative fail-closed regression; do not treat it as the positive schema/8 gate.
 - Do not mark R01 `FORMALIZED` until the real coordinator/admission/SIR and adversarial gates pass. The current schema/8 semantic fixture still uses `allow_unformalized_candidate=True`; remove that allowance only after formalization and prove the default public path.
 - Do not start R02 before R01 is immediately frozen. R02–R11 remain unstarted. ODC-05 remains OPEN; SCO remains blocked.
+
+
+---
+
+## 26. Normative execution-blueprint synchronization — 2026-12-30
+
+The complete operational plan is maintained in **`00_PROJECT_CONTROL/ODC_05_UNIFIED_EXECUTION_BLUEPRINT_V1.md`**. This blueprint is mandatory reading before every ODC-05 engineering session and is part of this normative control document.
+
+The blueprint supersedes stale continuation instructions and non-normative historical status text where they conflict. It does not supersede source-theory semantics; it translates the frozen theory contracts into a finite engineering sequence.
+
+### Current audited baseline
+- Authorized repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence` only.
+- Active branch: `research/r01-current-recovery-2026-12-29`.
+- Code HEAD audited: `0ae9cd02894dd1f6939c3cbb1e08b5d510568837f8bb2cfe952fdacbb226148e`.
+- Latest CI: [52749164545](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52749164545), failed.
+- Python 3.11/3.12/3.13 pass. PostgreSQL 16 and Alpha Compose fail on `test_postgres_r01_coordinator_proves_relation_and_authorizes_sir_handoff`; result `INCONCLUSIVE / ECOLOGICAL_ADMISSION_V6_PROOF_SOURCE_CLOSURE_INVALID`.
+- Concrete configuration defect: AdmissionGate receives a partial legacy `state["profile"]`, while source/root V6 verification uses the complete `state["pinned_profile"]`; schema/8 obligation rules are therefore absent from the AdmissionGate profile. The correction remains unimplemented/unverified.
+- The same test stages a monkeypatch that temporarily reports R01 as FORMALIZED. This is not valid public acceptance evidence and must be removed from the final path.
+
+### Frozen R01 child gates
+The following are accepted and must not be repeated absent concrete regression evidence: 13/13 role/subject source proofs with V6 PASS and source attestations; same schema/8 semantic recomputation PROVEN; exact full-root V6 PASS; same-artifact PostgreSQL write/readback and digest/integrity parity.
+
+Only coordinator → real AdmissionGate → authorized SIR handoff, frozen adversarial/invalidation matrix, and immediate R01 freeze remain. R01 remains PARTIAL / DECLARED_NOT_FORMALIZED until those gates pass. Do not start R02 before R01 freeze.
+
+### Fixed execution order
+1. Finish/freeze R01 using the exact existing schema/8 artifact and shared path.
+2. Run one bounded shared-kernel readiness audit (M1); no speculative generalization.
+3. Implement R02, R03, R04, R05, R06, R07, R08, R09, R10, R11 sequentially; accept and freeze each immediately.
+4. Run one thirteen-relation aggregate consistency gate without repeating individual suites.
+5. Publish the ODC-05 release manifest and close ODC-05.
+6. SCO is outside ODC-05 and remains blocked until ODC-05 closure.
+
+The schema/8 to future artifact compatibility decision must be made once in M1 after inspecting actual shared contract needs. Do not assume schema/9 in advance. R08 must support arity ≥2; the current exact-two resolver/ref tuple is a known mismatch to correct only when R08 is active.
+
+**Mandatory anti-loop controls:** every change names one open acceptance predicate; preserve accepted subgates; diagnose the earliest failing layer; no duplicate owner/harness; no unrelated cleanup; stop for root-cause review after two focused iterations without progress; frozen relations reopen only under a written reproducible defect or versioned semantic change.
+
+See the blueprint for the full relation-by-relation truth discriminators, exact work packet, test/CI sequence, schema policy, failure triage and resume protocol.
