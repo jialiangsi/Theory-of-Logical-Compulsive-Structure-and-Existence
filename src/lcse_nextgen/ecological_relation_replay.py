@@ -2226,7 +2226,14 @@ class EcologicalRelationProofArtifact:
                             or binding.subject_ref != binding.participant_ref
                         ):
                             issues.append("ECOLOGICAL_PROOF_ARTIFACT_P_ID_ROLE_SUBJECT_MISMATCH")
-                    if self.environment_derivation_binding is not None or self.schema_version == "lcse-ecological-relation-proof/9":
+                    if (
+                        self.schema_version == "lcse-ecological-relation-proof/9"
+                        and isinstance(self.relation_semantic_binding, EcologicalRelationSemanticBindingV1)
+                        and isinstance(self.obligation_witness_manifest, EcologicalRelationObligationWitnessManifestV2)
+                    ) or (
+                        self.schema_version != "lcse-ecological-relation-proof/9"
+                        and self.environment_derivation_binding is not None
+                    ):
                         if self.schema_version == "lcse-ecological-relation-proof/9":
                             expected_frame = {
                                 "relation_ref": self.relation_ref,
