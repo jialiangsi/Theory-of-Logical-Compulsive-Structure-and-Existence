@@ -338,6 +338,12 @@ class EcologicalProofReferenceBinding:
             issues.append("ECOLOGICAL_PROOF_REFERENCE_ROLE_SUBJECT_INVALID")
         if self.semantic_role.startswith("R02_") and not _sha(self.semantic_fact_digest):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_R02_SEMANTIC_FACT_DIGEST_REQUIRED")
+        if (
+            self.semantic_role == "PARTICIPANT_P_ID_IDENTITY"
+            and self.semantic_binding_digest
+            and not _sha(self.semantic_fact_digest)
+        ):
+            issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_SEMANTIC_FACT_DIGEST_REQUIRED")
         if self.source_kind == "P_ID_RECEIPT":
             if (
                 not self.participant_ref

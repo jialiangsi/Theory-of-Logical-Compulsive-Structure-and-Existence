@@ -3309,6 +3309,17 @@ def _environment_evolution_semantics(
         ):
             return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
                           "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
+        identity_proof_binding = proof_bindings.get(identity_binding.proof_ref)
+        if (
+            identity_proof_binding is None
+            or identity_proof_binding.semantic_fact_digest
+                != projection_by_ref.get(identity_binding.participant_ref)
+        ):
+            return result(
+                EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                "ECOLOGICAL_R02_P_ID_PROJECTION_FACT_BINDING_MISSING",
+                proof_context={"participant_ref": identity_binding.participant_ref},
+            )
 
     independence_refs = tuple(obligation_map["PARTICIPANT_IDENTITY_INDEPENDENCE"].required_proof_refs)
     independence_subjects = []

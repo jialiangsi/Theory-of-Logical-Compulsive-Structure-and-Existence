@@ -1146,6 +1146,49 @@ def test_r02_source_proof_binding_accepts_schema9_frame_and_requires_semantic_fa
     )
     assert "ECOLOGICAL_PROOF_REFERENCE_ROLE_SUBJECT_INVALID" in unknown_role.validate()
 
+
+
+def test_r02_schema9_p_id_reference_requires_exact_projection_fact_digest():
+    from lcse_nextgen.ecological_relation_replay import EcologicalProofReferenceBinding
+
+    receipt_digest = "6" * 64
+    values = dict(
+        proof_ref="proof:p-id:" + receipt_digest,
+        source_kind="P_ID_RECEIPT",
+        participant_ref="object:a",
+        source_scope_digest="1" * 64,
+        source_certificate_digest="2" * 64,
+        source_contract_ref="ps-identity-contract-sha256:" + "3" * 64,
+        source_receipt_ref="p-id-receipt-sha256:" + receipt_digest,
+        certificate_node_ref="proof-node:p-id-source-a",
+        rule_ref="rule:p-id-identity",
+        rule_version="1.0.0",
+        rule_digest="4" * 64,
+        expected_output_digest="5" * 64,
+        semantic_role="PARTICIPANT_P_ID_IDENTITY",
+        subject_ref="object:a",
+        relation_scope_basis_digest="7" * 64,
+        relation_evidence_snapshot_digest="8" * 64,
+        relation_rule_snapshot_digest="9" * 64,
+        relation_ref="relation:r02:source-transition",
+        relation_constraint_basis_digest="a" * 64,
+        proof_target_assignment_digest="b" * 64,
+        participant_refs_digest="c" * 64,
+        participant_identity_bindings_digest="d" * 64,
+        environment_parameter_boundary_digest="e" * 64,
+        relation_constraint_element_refs_digest="f" * 64,
+        relation_constraint_element_bindings_digest="1" * 64,
+        semantic_binding_digest="2" * 64,
+        obligation_witness_manifest_digest="3" * 64,
+        semantic_fact_digest="",
+    )
+    missing = EcologicalProofReferenceBinding(**values)
+    assert "ECOLOGICAL_PROOF_REFERENCE_P_ID_SEMANTIC_FACT_DIGEST_REQUIRED" in missing.validate()
+    bound = EcologicalProofReferenceBinding(
+        **{**values, "semantic_fact_digest": "4" * 64},
+    )
+    assert bound.validate() == ()
+
 def test_r02_semantic_binding_envelope_roundtrips_typed_transition_frame():
     from lcse_nextgen.ecological_relation_replay import EcologicalRelationSemanticBindingV1
     from lcse_nextgen.relation_semantics import (
