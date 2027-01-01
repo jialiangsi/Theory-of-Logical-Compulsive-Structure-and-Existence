@@ -627,7 +627,7 @@ def _proof_reference_output(binding):
 def _local_source_binding(
     source, node_ref, rule_digest="4" * 64,
     rule_ref="rule:lcse.ecological.proof_reference.local",
-    semantic_role="", subject_ref="",
+    semantic_role="", subject_ref="", semantic_fact_digest="",
 ):
     provisional = EcologicalProofReferenceBinding(
         proof_ref=source["proof"].proof_ref,
@@ -644,6 +644,7 @@ def _local_source_binding(
         expected_output_digest="0" * 64,
         semantic_role=semantic_role,
         subject_ref=subject_ref,
+        semantic_fact_digest=semantic_fact_digest,
         source_evidence_refs=tuple(sorted(set(source["proof"].evidence_refs))),
     )
     return replace(
@@ -658,6 +659,7 @@ def _build_local_source(
     certificate_evidence_refs=None,
     root_rule_ref="rule:source-proof:root", extra_nodes=(),
     semantic_role="", subject_ref="", semantic_fact_kind="", semantic_fact_ref="",
+    semantic_fact_digest="",
 ):
     assignment = {
         "proof_ref": proof_ref,
@@ -669,6 +671,8 @@ def _build_local_source(
     if semantic_fact_kind:
         assignment["semantic_fact_kind"] = semantic_fact_kind
         assignment["semantic_fact_ref"] = semantic_fact_ref
+    if semantic_fact_digest:
+        assignment["semantic_fact_digest"] = semantic_fact_digest
     output = {
         "structure_ref": "structure:" + proof_ref.removeprefix("proof:").replace(":", "-"),
         "assignment": assignment,
@@ -7713,6 +7717,227 @@ def test_r01_obligation_witness_manifest_has_exact_subject_coverage():
     )
     assert "ECOLOGICAL_RELATION_WITNESS_MANIFEST_ENTRIES_INVALID" in duplicate.validate()
 
+
+
+def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6_fixture(tmp_path):
+    from lcse_nextgen.ecological_proof_reference_attestations import (
+        EcologicalProofReferenceAttestation, validate_proof_source_closure_graph,
+    )
+    from lcse_nextgen.proof_certificate_v2 import ProofCertificateNodeV2
+    from lcse_nextgen.proof_revalidation import (
+        ProofRevalidationStatus, build_proof_revalidation_plan,
+    )
+    from lcse_nextgen.locality import ScopeExpansionDelta
+    from lcse_nextgen.relation_semantics import (
+        EcologicalEnvironmentEvolutionSourceTransitionResultV1,
+    )
+
+    def inspect_r02_source_edge(state):
+        relation_ref = state["r02_relation_ref"]
+        source_ref = "object:a"
+        baseline = state["baseline_record"]
+        core_proof_ref = "proof:two-pid-r02:source-core-breakage"
+        category_proof_ref = "proof:two-pid-r02:source-category-alienation"
+        transition = EcologicalEnvironmentEvolutionSourceTransitionResultV1(
+            source_ref=source_ref,
+            source_identity_before_digest=baseline.projection_digest,
+            source_core_before_digest=baseline.projection_digest,
+            source_core_after_digest=digest({
+                "schema": "lcse-r02-fixture-source-core-after/1",
+                "source_ref": source_ref,
+                "relation_ref": relation_ref,
+            }),
+            source_category_before_ref="category:source-a:gamma0",
+            source_category_after_ref="category:source-a:gamma1-alienated",
+            source_core_breakage_witness_digest=digest({
+                "schema": "lcse-r02-fixture-core-breakage-witness/1",
+                "source_identity_before_digest": baseline.projection_digest,
+                "relation_ref": relation_ref,
+            }),
+            source_category_transition_witness_digest=digest({
+                "schema": "lcse-r02-fixture-category-alienation-witness/1",
+                "source_ref": source_ref,
+                "relation_ref": relation_ref,
+            }),
+            logic_layer_ref=state["scope"].logic_layer_ref,
+            source_core_breakage_proof_ref=core_proof_ref,
+            source_category_alienation_proof_ref=category_proof_ref,
+        )
+        assert transition.validate() == ()
+
+        # The exact Γ0 receipt is a typed child node of the R02 source-core
+        # proof. It is not the expanded-A receipt used by the shared R01 path.
+        baseline_binding_provisional = replace(
+            state["baseline_binding"],
+            semantic_role="PARTICIPANT_P_ID_IDENTITY",
+            subject_ref=source_ref,
+            semantic_fact_digest=baseline.projection_digest,
+            expected_output_digest="0" * 64,
+        )
+        baseline_binding = replace(
+            baseline_binding_provisional,
+            expected_output_digest=digest(_proof_reference_output(
+                baseline_binding_provisional,
+            )),
+        )
+        baseline_reference_node = ProofCertificateNodeV2(
+            node_ref="proof-node:two-pid-r02:gamma0-source-identity",
+            rule_ref=baseline_binding.rule_ref,
+            rule_version=baseline_binding.rule_version,
+            rule_digest=baseline_binding.rule_digest,
+            input_node_refs=(),
+            input_slot_refs=(),
+            claim_ref=state["scope"].claim_ref,
+            evidence_refs=baseline_binding.source_evidence_refs,
+            assumption_refs=(),
+            output_structure=_proof_reference_output(baseline_binding),
+            output_digest=baseline_binding.expected_output_digest,
+        )
+
+        core_source = _build_local_source(
+            state["scope"],
+            core_proof_ref,
+            (),
+            (),
+            state["local_authority"],
+            state["NOW"],
+            rule_digests=state["rule_digests"],
+            claim_ref=state["scope"].claim_ref,
+            root_rule_ref=state["source_root_rule_refs"]["A"],
+            extra_nodes=(baseline_reference_node,),
+            semantic_role="R02_SOURCE_CORE_BREAKAGE",
+            subject_ref=source_ref,
+            semantic_fact_kind="R02_SOURCE_CORE_BREAKAGE",
+            semantic_fact_ref=relation_ref,
+            semantic_fact_digest=transition.core_breakage_fact_digest,
+        )
+        core_binding = _local_source_binding(
+            core_source,
+            "proof-node:two-pid-r02:relation-core-breakage",
+            rule_digest=state["rule_digests"][state["source_root_rule_refs"]["A"]],
+            rule_ref=state["source_root_rule_refs"]["A"],
+            semantic_role="R02_SOURCE_CORE_BREAKAGE",
+            subject_ref=source_ref,
+            semantic_fact_digest=transition.core_breakage_fact_digest,
+        )
+        category_source = _build_local_source(
+            state["scope"],
+            category_proof_ref,
+            (),
+            (),
+            state["local_authority"],
+            state["NOW"],
+            rule_digests=state["rule_digests"],
+            claim_ref=state["scope"].claim_ref,
+            root_rule_ref=state["source_root_rule_refs"]["C"],
+            semantic_role="R02_SOURCE_CATEGORICAL_ALIENATION",
+            subject_ref=source_ref,
+            semantic_fact_kind="R02_SOURCE_CATEGORICAL_ALIENATION",
+            semantic_fact_ref=relation_ref,
+            semantic_fact_digest=transition.category_alienation_fact_digest,
+        )
+        category_binding = _local_source_binding(
+            category_source,
+            "proof-node:two-pid-r02:relation-category-alienation",
+            rule_digest=state["rule_digests"][state["source_root_rule_refs"]["C"]],
+            rule_ref=state["source_root_rule_refs"]["C"],
+            semantic_role="R02_SOURCE_CATEGORICAL_ALIENATION",
+            subject_ref=source_ref,
+            semantic_fact_digest=transition.category_alienation_fact_digest,
+        )
+
+        historical = tuple(state["historical_proofs"])
+        new_proofs = (core_source["proof"], category_source["proof"])
+        plan = build_proof_revalidation_plan(
+            (*historical, *new_proofs),
+            ScopeExpansionDelta(state["relation_scope"].to_local_scope()),
+            now=state["NOW"],
+            force_revalidate_refs=tuple(sorted(
+                item.proof_ref for item in (*historical, *new_proofs)
+            )),
+        )
+        tasks = {item.proof_ref: item for item in plan.tasks}
+
+        def local_attestation(source, binding):
+            proof = source["proof"]
+            contract = source["contract"]
+            task = tasks[proof.proof_ref]
+            replay_digest = digest({
+                "proof_ref": proof.proof_ref,
+                "certificate_digest": proof.certificate_digest,
+                "source_scope_digest": proof.scope.scope_digest,
+                "target_contract_ref": contract.contract_ref,
+                "revalidation_plan_id": plan.plan_id,
+            })
+            receipt = state["source_signer"].sign(
+                task,
+                status=ProofRevalidationStatus.PASS,
+                checker_version=state["source_checker_version"],
+                issued_at=(state["NOW"] - timedelta(minutes=1)).isoformat(),
+                expires_at=(state["NOW"] + timedelta(hours=1)).isoformat(),
+                certificate_digest=proof.certificate_digest,
+                dependency_refs=proof.dependency_refs,
+                evidence_refs=proof.evidence_refs,
+                assumption_refs=proof.assumption_refs,
+                checker_ref=state["source_checker_ref"],
+                input_bundle_digest=replay_digest,
+            )
+            return EcologicalProofReferenceAttestation(
+                relation_ref=relation_ref,
+                binding=binding,
+                parent_proof_ref="",
+                source_proof=proof,
+                source_certificate=source["certificate"],
+                source_scope_snapshot=source["scope_snapshot"],
+                source_target_contract=contract,
+                source_revalidation_task=task,
+                source_revalidation_receipt=receipt,
+                source_revalidation_scope=plan.new_scope,
+                source_replay_bundle_digest=replay_digest,
+                schema_version="lcse-ecological-proof-reference-attestation/4",
+            )
+
+        core_attestation = local_attestation(core_source, core_binding)
+        category_attestation = local_attestation(category_source, category_binding)
+        baseline_attestation = replace(
+            state["baseline_attestation"],
+            relation_ref=relation_ref,
+            parent_proof_ref=core_proof_ref,
+            binding=baseline_binding,
+        )
+        attestations = tuple(sorted(
+            (baseline_attestation, core_attestation, category_attestation),
+            key=lambda item: (
+                item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
+            ),
+        ))
+        assert all(item.validate() == () for item in attestations)
+        assert core_proof_ref != state["source_a"]["proof"].proof_ref
+        assert baseline_attestation.parent_proof_ref == core_proof_ref
+        assert baseline_attestation.parent_proof_ref != state["source_a"]["proof"].proof_ref
+        assert baseline.projection_digest == baseline_binding.semantic_fact_digest
+        assert transition.core_breakage_fact_digest == core_binding.semantic_fact_digest
+        assert transition.category_alienation_fact_digest == category_binding.semantic_fact_digest
+        assert core_source["certificate"].root_node_ref != baseline_reference_node.node_ref
+        assert any(
+            node.node_ref == baseline_binding.certificate_node_ref
+            for node in core_source["certificate"].nodes
+        )
+        assert validate_proof_source_closure_graph(
+            attestations,
+            {
+                core_binding.proof_ref: core_binding,
+                category_binding.proof_ref: category_binding,
+            },
+            relation_ref,
+        ) == ()
+
+    _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
+        tmp_path,
+        integration_callback=inspect_r02_source_edge,
+        include_environment_parameter_binding=True,
+        include_r02_relation_profile=True,
+    )
 
 
 def test_shared_v6_fixture_registers_r02_evolution_profile_without_parallel_engine(tmp_path):
