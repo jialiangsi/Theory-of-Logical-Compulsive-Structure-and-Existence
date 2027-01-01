@@ -465,6 +465,7 @@ def build_ecological_relation_obligation_expression_v3(
     frame_from_first_input: bool = False,
     include_witness_manifest: bool = False,
     witness_subject_from_first_input: bool = False,
+    include_semantic_binding_digest: bool = False,
 ):
     """Build a bounded finite-rule/3 expression for one typed obligation kind.
 
@@ -485,9 +486,11 @@ def build_ecological_relation_obligation_expression_v3(
         or type(frame_from_first_input) is not bool
         or type(include_witness_manifest) is not bool
         or type(witness_subject_from_first_input) is not bool
+        or type(include_semantic_binding_digest) is not bool
         or (frame_from_first_input and max_input_slots < 1)
         or (include_witness_manifest and not frame_from_first_input)
         or (witness_subject_from_first_input and not include_witness_manifest)
+        or (include_semantic_binding_digest and not include_witness_manifest)
         or any(
             not _ref(field) or field in {
                 "condition_gate", "member_proof_refs", "member_proof_refs_digest",
@@ -579,6 +582,8 @@ def build_ecological_relation_obligation_expression_v3(
         }
         if include_witness_manifest:
             frame_sources["obligation_witness_manifest_digest"] = "obligation_witness_manifest_digest"
+        if include_semantic_binding_digest:
+            frame_sources["relation_semantic_binding_digest"] = "semantic_binding_digest"
         output_bindings.extend(
             FiniteRuleOutputBindingV3(
                 field, "string",
@@ -4259,7 +4264,8 @@ def build_ecological_relation_root_node_v4(
         or not isinstance(expression, FiniteRuleExpressionV3)
         or finite_rule_v3_digest(expression) != finite_rule_v3_digest(canonical)
         or not isinstance(obligation_nodes, tuple)
-        or len(obligation_nodes) != len(expected_obligation_kinds)
+        or len(obligation_nodes) < len(expected_obligation_kinds)
+        or len(obligation_nodes) > 128
         or any(not isinstance(item, ProofCertificateNodeV2) or item.validate() for item in obligation_nodes)
         or tuple(item.node_ref for item in obligation_nodes)
             != tuple(sorted({item.node_ref for item in obligation_nodes}))
@@ -4281,7 +4287,7 @@ def build_ecological_relation_root_node_v4(
             raise ValueError("ECOLOGICAL_RELATION_ROOT_V4_OBLIGATION_EFFECT_INVALID")
         kind = effect[len(prefix):-len(suffix)]
         if (
-            kind not in expected_obligation_kinds or kind in seen_kinds
+            kind not in expected_obligation_kinds
             or output.get("structure_ref") != "structure:ecological-obligation:" + kind.lower()
             or assignment.get("obligation_kind") != kind
             or any(field not in assignment for field in _SCHEMA9_ROOT_FRAME_ASSIGNMENT_FIELDS)
