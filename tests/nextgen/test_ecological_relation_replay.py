@@ -1430,3 +1430,31 @@ def test_schema9_shared_root_excludes_independent_rank_logical_absolute_domain()
         assert "ECOLOGICAL_RELATION_ROOT_V4_INPUT_INVALID" in str(exc)
     else:
         raise AssertionError("independent-rank #14 entered the same-rank relation root composer")
+
+
+
+def test_v6_trust_profile_recognizes_schema9_and_fails_inconclusive_without_r02_rule_profile():
+    from types import SimpleNamespace
+
+    from lcse_nextgen.proof_checker_worker import HMACReferenceTrustProfile
+    from lcse_nextgen.relation_semantics import EcologicalRelationKind
+
+    profile = object.__new__(HMACReferenceTrustProfile)
+    profile.ecological_rule_profiles = {}
+    profile.ecological_proof_reference_rules = {}
+    profile.last_ecological_artifact_inconclusive_reasons = ()
+    artifact = SimpleNamespace(
+        schema_version="lcse-ecological-relation-proof/9",
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        certificate_digest="a" * 64,
+        validate=lambda: (),
+    )
+    bundle = SimpleNamespace(
+        ecological_relation_artifacts=(artifact,),
+        certificate=SimpleNamespace(certificate_digest="a" * 64),
+        ecological_proof_reference_attestations=(),
+    )
+    assert profile.verify_ecological_artifacts(bundle) is None
+    assert profile.last_ecological_artifact_inconclusive_reasons == (
+        "ECOLOGICAL_RULE_PROFILE_MISSING:lcse-ecological-relation-proof/9",
+    )
