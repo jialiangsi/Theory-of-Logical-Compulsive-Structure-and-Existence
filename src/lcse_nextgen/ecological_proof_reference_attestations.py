@@ -331,8 +331,12 @@ class EcologicalProofReferenceAttestation:
                 source_root_output_digest = getattr(
                     self.binding, "source_root_output_digest", ""
                 )
+                is_r02_semantic_role = (
+                    isinstance(self.binding.semantic_role, str)
+                    and self.binding.semantic_role.startswith("R02_")
+                )
                 r02_semantic_fact_bound = (
-                    not self.binding.semantic_role.startswith("R02_")
+                    not is_r02_semantic_role
                     or (
                         bool(self.binding.semantic_fact_digest)
                         and isinstance(root_assignment, Mapping)
@@ -402,7 +406,7 @@ class EcologicalProofReferenceAttestation:
                     or root_output.get("effect") != contract.expected_effect
                     or digest(root_assignment) != contract.expected_assignment_digest
                     or (bool(self.binding.semantic_role) and not role_subject_bound)
-                    or (self.binding.semantic_role.startswith("R02_") and not r02_semantic_fact_bound)
+                    or (is_r02_semantic_role and not r02_semantic_fact_bound)
                 ):
                     issues.append(
                         "ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_ROOT_TARGET_CONTRACT_MISMATCH"

@@ -336,7 +336,7 @@ class EcologicalProofReferenceBinding:
             self.semantic_role not in allowed_roles or not _ref(self.subject_ref)
         ):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_ROLE_SUBJECT_INVALID")
-        if self.semantic_role.startswith("R02_") and not _sha(self.semantic_fact_digest):
+        if isinstance(self.semantic_role, str) and self.semantic_role.startswith("R02_") and not _sha(self.semantic_fact_digest):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_R02_SEMANTIC_FACT_DIGEST_REQUIRED")
         if (
             self.semantic_role == "PARTICIPANT_P_ID_IDENTITY"

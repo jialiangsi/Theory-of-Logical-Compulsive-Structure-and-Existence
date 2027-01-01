@@ -425,6 +425,138 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
 
     assert binding.validate() == ()
     assert attestation.validate() == ()
+
+    # R02 source proofs must bind their role-specific semantic fact into the
+    # actual ProofCertificateV2 root assignment, not only into the relation
+    # proof-reference wrapper.
+    r02_proof_ref = "proof:r02:source-core-breakage"
+    r02_semantic_fact_digest = digest({
+        "schema": "lcse-r02-source-core-breakage-fact/1",
+        "source": "object:source-A",
+        "fact": "typed-source-core-breakage",
+    })
+    r02_assignment = {
+        **assignment,
+        "proof_ref": r02_proof_ref,
+        "semantic_role": "R02_SOURCE_CORE_BREAKAGE",
+        "subject_ref": "object:source-A",
+        "semantic_fact_digest": r02_semantic_fact_digest,
+    }
+    r02_output = {
+        "structure_ref": "structure:r02-source-core-breakage",
+        "assignment": r02_assignment,
+        "effect": "LOCAL_PROOF:PROVEN",
+    }
+    r02_contract = local_authority.sign(
+        tenant_ref=scope.tenant_ref,
+        scope_id=scope.scope_id,
+        target_ref=scope.target_ref,
+        semantic_version=scope.semantic_domain.semantic_version,
+        expected_structure_ref=r02_output["structure_ref"],
+        expected_effect=r02_output["effect"],
+        expected_assignment_digest=digest(r02_assignment),
+        required_assumption_refs=(),
+        required_proof_refs=(),
+        issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+    )
+    r02_scope_snapshot = replace(
+        scope, target_contract_ref=r02_contract.contract_ref,
+    )
+    r02_projected_scope = r02_scope_snapshot.to_local_scope()
+    r02_root = replace(
+        root,
+        node_ref="proof-node:r02-source-core-breakage:root",
+        claim_ref="claim:r02-source-core-breakage",
+        output_structure=r02_output,
+        output_digest=digest(r02_output),
+    )
+    r02_certificate = ProofCertificateV2(
+        proof_ref=r02_proof_ref,
+        scope_digest=r02_projected_scope.scope_digest,
+        root_node_ref=r02_root.node_ref,
+        nodes=(r02_root,),
+        evidence_refs=(),
+        assumption_refs=(),
+        created_at=NOW.isoformat(),
+        rule_protocol_digest=rule_protocol_digest_v2((r02_root,)),
+    )
+    assert r02_certificate.validate() == ()
+    r02_proof = LocalProofRecord(
+        proof_ref=r02_proof_ref,
+        scope=r02_projected_scope,
+        proof_kind=ProofKind.INSTANCE,
+        dependency_refs=(),
+        evidence_refs=r02_certificate.evidence_refs,
+        assumption_refs=r02_certificate.assumption_refs,
+        certificate_digest=r02_certificate.certificate_digest,
+        checker_version="checker:source-proof:1",
+    )
+    r02_new_scope = replace(
+        r02_projected_scope,
+        assumptions=tuple(sorted((
+            *r02_projected_scope.assumptions,
+            "assumption:revalidation-scope",
+        ))),
+    )
+    r02_plan = build_proof_revalidation_plan(
+        (r02_proof,), ScopeExpansionDelta(r02_new_scope), now=NOW,
+        force_revalidate_refs=(r02_proof_ref,),
+    )
+    r02_task = r02_plan.tasks[0]
+    r02_replay_bundle_digest = digest({
+        "proof_ref": r02_proof_ref,
+        "certificate_digest": r02_certificate.certificate_digest,
+        "scope_digest": r02_projected_scope.scope_digest,
+        "target_contract_ref": r02_contract.contract_ref,
+    })
+    r02_receipt = signer.sign(
+        r02_task,
+        status=ProofRevalidationStatus.PASS,
+        checker_version="checker:source-proof:1",
+        issued_at=(NOW - timedelta(minutes=1)).isoformat(),
+        expires_at=(NOW + timedelta(hours=1)).isoformat(),
+        certificate_digest=r02_certificate.certificate_digest,
+        dependency_refs=r02_proof.dependency_refs,
+        evidence_refs=r02_proof.evidence_refs,
+        assumption_refs=r02_proof.assumption_refs,
+        checker_ref=checker_ref,
+        input_bundle_digest=r02_replay_bundle_digest,
+    )
+    r02_binding = replace(
+        binding,
+        proof_ref=r02_proof_ref,
+        source_scope_digest=r02_projected_scope.scope_digest,
+        source_certificate_digest=r02_certificate.certificate_digest,
+        source_contract_ref=r02_contract.contract_ref,
+        certificate_node_ref="proof-node:relation:r02:source-core-breakage",
+        semantic_role="R02_SOURCE_CORE_BREAKAGE",
+        subject_ref="object:source-A",
+        semantic_fact_digest=r02_semantic_fact_digest,
+    )
+    r02_attestation = replace(
+        attestation,
+        relation_ref="relation:r02:source-transition:test",
+        binding=r02_binding,
+        source_proof=r02_proof,
+        source_certificate=r02_certificate,
+        source_scope_snapshot=r02_scope_snapshot,
+        source_target_contract=r02_contract,
+        source_revalidation_task=r02_task,
+        source_revalidation_receipt=r02_receipt,
+        source_revalidation_scope=r02_new_scope,
+        source_replay_bundle_digest=r02_replay_bundle_digest,
+    )
+    assert r02_binding.validate() == ()
+    assert r02_attestation.validate() == ()
+    wrong_fact_binding = replace(
+        r02_binding, semantic_fact_digest="0" * 64,
+    )
+    assert (
+        "ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_ROOT_TARGET_CONTRACT_MISMATCH"
+        in replace(r02_attestation, binding=wrong_fact_binding).validate()
+    )
+
     assert (
         "ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_SCHEMA_MISMATCH"
         in replace(

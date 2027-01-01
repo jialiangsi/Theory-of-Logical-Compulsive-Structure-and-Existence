@@ -1722,6 +1722,10 @@ def test_r02_source_transition_result_separates_core_breakage_from_category_alie
     assert "ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_PROOF_ROLE_COLLISION" in replace(
         result, source_category_alienation_proof_ref=result.source_core_breakage_proof_ref,
     ).validate()
+    assert "ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_WITNESS_ROLE_COLLISION" in replace(
+        result,
+        source_category_transition_witness_digest=result.source_core_breakage_witness_digest,
+    ).validate()
 
 def test_r02_environment_evolution_transition_frame_is_typed_and_exactly_participant_bound():
     boundary = EcologicalEnvironmentParameterBoundaryV1.create(
