@@ -3174,11 +3174,11 @@ def _environment_evolution_semantics(
         if kind in {"PARTICIPANT_P_ID_VALID", "PARTICIPANT_IDENTITY_INDEPENDENCE"}:
             expected_facts["identity_projection_digest"] = projection_by_ref[subject]
         elif kind == "R_SN_DERIVED_FROM_PARTICIPANT_P_ID":
-            expected_facts.update({
-                "relation_constraint_basis_digest": constraint.relation_constraint_basis_digest,
-                "proof_target_assignment_digest": constraint.proof_target_assignment_digest,
-                "participant_projection_digests_digest": digest(tuple((ref, projection_by_ref[ref]) for ref in participants)),
-            })
+            # Relation basis and assignment digests are manifest-header fields;
+            # witness-entry facts must not duplicate reserved header keys.
+            expected_facts["participant_projection_digests_digest"] = digest(
+                tuple((ref, projection_by_ref[ref]) for ref in participants)
+            )
         elif kind == "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING":
             expected_facts.update({
                 "baseline_scope_basis_digest": boundary.baseline_scope_basis_digest,
@@ -3187,7 +3187,6 @@ def _environment_evolution_semantics(
                 "expanded_evidence_snapshot_digest": boundary.expanded_evidence_snapshot_digest,
                 "baseline_rule_snapshot_digest": boundary.baseline_rule_snapshot_digest,
                 "expanded_rule_snapshot_digest": boundary.expanded_rule_snapshot_digest,
-                "parameter_boundary_digest": boundary.boundary_digest,
             })
         elif kind in {"RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED", "RELATION_CONSTRAINT_ELEMENTS_MINIMAL", "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE"}:
             element = element_by_ref[subject]
@@ -3199,12 +3198,11 @@ def _environment_evolution_semantics(
             else:
                 expected_facts.update({"candidate_coverage_digest": element.candidate_coverage_digest, "non_substitution_witness_digest": element.non_substitution_witness_digest})
         elif kind == "ENVIRONMENT_PARAMETER_ANCHORED":
-            expected_facts.update({"parameter_boundary_digest": boundary.boundary_digest, "parameter_proof_ref": constraint.environment_parameter_proof_ref})
+            expected_facts["parameter_proof_ref"] = constraint.environment_parameter_proof_ref
         elif kind in {"SOURCE_CORE_BREAKAGE", "SOURCE_CATEGORICAL_ALIENATION"}:
             expected_facts.update({
                 "source_identity_before_digest": source_identity_digest,
                 "source_transition_result_digest": frame.source_transition_result_digest,
-                "parameter_boundary_digest": boundary.boundary_digest,
                 "transition_order_digest": frame.transition_order_digest,
             })
         elif kind == "TARGET_IDENTITY_NONINHERITANCE":
