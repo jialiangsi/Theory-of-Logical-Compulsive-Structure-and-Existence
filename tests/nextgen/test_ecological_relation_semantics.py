@@ -126,6 +126,9 @@ def _relation_fixture(kind, *, target_extensions=None):
 
 def _r02_temporal_identity_fixture():
     baseline_scope, evidence_snapshot, resolver, base_contract, _, contract_signer = _evidence_backed_fixture()
+    # The lightweight evidence fixture is a snapshot-shaped test double; give it
+    # the same explicit validation surface as the persisted evidence snapshot.
+    evidence_snapshot.validate = lambda: ()
     relation_ref = "relation:r02:gamma0-gamma1-fixture"
     parameter_ref = "parameter:r02:environment-state"
     baseline_value_digest = digest({"environment_parameter": "gamma0"})
