@@ -437,3 +437,30 @@ Latest verified branch HEAD `a8982903818a99d17342909e82b9e688822304f218c50c3ad30
 - CI [52840244448](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/52840244448) SUCCESS 5/5: Python 3.11/3.12/3.13 each 1043 passed, 7 skipped, 1 warning; PostgreSQL 16 and Alpha acceptance succeeded.
 - Acceptance boundary: this component test coverage does **not** yet prove a positive schema/9 artifact through real PostgreSQL put/get, V6 replay, Coordinator, AdmissionGate and SIR. No R02 evaluator or Γ0/Γ1 admission acceptance is claimed. Schema/8 R01 remains immutable.
 - Next finite predicate: implement the R02 semantic evaluator in the existing semantic owner; match the frozen Γ0 source P_ID projection and transition/category-alienation proof to the typed frame, independently validate every successor P_ID at Γ1, then verify relation obligations and denial witnesses. AdmissionGate temporal baseline/current-scope validation follows. R03–R11 remain blocked.
+
+
+
+## 16. R02-SEM-EVAL / R02-ADM-TEMPORAL / R02-V6-INT — 2027-01-01
+
+- **Verified parent code/test HEAD:** \`d66eb70ff7d9832995bd31ac4620e5776686ee4bd18ea89bcb8c629036ba6fec\`.
+- **Repository API pushed_at:** \`2027-01-01T02:20:06Z\`.
+- **CI:** [53075031457](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53075031457) SUCCESS 5/5. Python 3.11/3.12/3.13 each 1047 passed, 7 skipped, 1 warning; PostgreSQL 16 86 passed; Alpha Compose/API acceptance passed.
+- **Changed canonical owners:** \`ecological_relation_semantics.py\`, \`ecological_relation_admission.py\`, \`ecological_relation_admission_coordinator.py\`, \`proof_checker_worker.py\`; tests extend existing \`test_ecological_relation_semantics.py\`, \`test_ecological_relation_admission.py\`, \`test_ecological_relation_admission_coordinator.py\`, \`test_ecological_relation_replay.py\`, and deterministic clock handling in \`test_sir_protocol.py\`. No new engine, store, worker, coordinator, admission gate or test harness.
+
+### Child-unit status
+
+| Child unit | State | Implemented boundary |
+|---|---|---|
+| R02-S9-WM2 | COMPONENT IMPLEMENTED / CI VERIFIED | Generic V2 exact \`(obligation_kind, subject_ref)\` witness manifest in shared artifact owner |
+| R02-S9-ART1 | COMPONENT IMPLEMENTED / CI VERIFIED | Shared schema/9 envelope, R02 typed binding, root composer, PostgreSQL payload parser and strict V6 hydration |
+| R02-SEM-EVAL | CANDIDATE IMPLEMENTED / CI VERIFIED | Γ0 source nested P_ID, Γ1 successor P_ID projections, R(S_n) projection binding, exact manifest coverage/fact recomputation, root/role/subject checks |
+| R02-ADM-TEMPORAL | CANDIDATE IMPLEMENTED / CI VERIFIED | Schema/9 admission; source A readback and Γ0 scope/evidence verification; B_i independent Γ1 verification |
+| R02-V6-INT | CANDIDATE IMPLEMENTED / CI VERIFIED | Schema/9 recognized by shared V6 trust verifier; R02 Coordinator uses shared V6 bundle store/transitive source closure; candidate switch default false |
+
+**R02 aggregate state: ACTIVE / NOT ACCEPTED.** No positive full schema/9 artifact has yet been proven through the semantic evaluator and temporal AdmissionGate. Real schema/9 PostgreSQL roundtrip, same-artifact V6 PASS, Coordinator PROVEN, AdmissionGate SATISFIED, authorized SIR handoff and the frozen R02 adversarial matrix remain OPEN.
+
+### Exact next unit
+
+**R02-POSITIVE-S9-FIXTURE:** create one positive source-grounded R02 schema/9 artifact fixture by adapting existing V6/P_ID/attestation fixture owners. It must include A's nested Γ0 baseline receipt and scope/evidence snapshots, each B_i's independent Γ1 P_ID receipt, all exact role/subject-bound local proof refs, typed R(S_n) V2 elements, manifest V2 and root certificate. Prove semantic PROVEN and temporal admission candidate-path acceptance on the same artifact. Do not copy the R01 harness or synthetic proof refs.
+
+After this positive fixture: same-artifact PostgreSQL put/get and digest parity → isolated V6 PASS → Coordinator → AdmissionGate → authorized SIR → R02 adversarial/invalidation matrix → ACCEPTED/FROZEN. R03–R11 remain blocked. #5/#6 remain reused; #14 remains excluded.
