@@ -987,3 +987,12 @@ ODC-05 remains OPEN. SCO remains blocked until ODC-05 closes. R03–R11 remain b
 - The existing temporal identity regression in the shared R01 fixture validates only the reusable signed identity/attestation mechanism; it is not an R02 source-core-breakage proof or a positive R02 artifact.
 
 **Current project status remains PRE-ALPHA / RESEARCH KERNEL, not Production GA. R02 remains ACTIVE / NOT ACCEPTED.** The next open unit is R02-POSITIVE-S9-FIXTURE: one real source-grounded Schema/9 artifact through semantic PROVEN and temporal AdmissionGate candidate-path acceptance. Same-artifact PostgreSQL, V6, Coordinator, AdmissionGate, SIR, adversarial/invalidation and R02 freeze remain open. R03–R11 remain blocked. R01 remains frozen. #14 remains excluded from the thirteen same-rank relations.
+
+
+## 2027-01-01 07:15Z — R02 Γ0/Γ1 shared-fixture identity checkpoint
+
+Verified code/test HEAD `8993d28de82753558ff81b884a725659b3587ccd0e442b2001faa2b226839e45` on `research/r01-current-recovery-2026-12-29`; repository API `pushed_at=2027-01-01T07:15:01Z`. CI [53105557145](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53105557145) SUCCESS 5/5: Python 3.11/3.12/3.13 each 1056 passed, 7 skipped, 1 warning; PostgreSQL 16 86 passed; Alpha Compose/API acceptance 86 passed.
+
+The shared V6/P_ID fixture regression now directly asserts that source A has a real nested Γ0 baseline identity receipt/scope, successor B has an independently issued Γ1 receipt/scope, and the receipts/projections are distinct and represented in the attestation closure. A preceding test failure was a test-contract error: the fixture helper invokes its callback but intentionally returns `None`; the test now asserts within the callback instead of asserting a nonexistent helper return value. No production behavior changed.
+
+**Acceptance boundary unchanged:** this is identity-fixture substrate coverage only, not the positive source-grounded Schema/9 artifact. R02 remains ACTIVE / NOT ACCEPTED; same-artifact semantic PROVEN plus temporal AdmissionGate candidate acceptance remains the next open unit. PostgreSQL Schema/9 roundtrip, isolated V6 PASS, Coordinator, AdmissionGate, SIR and adversarial closure remain open. R01 remains frozen; R03–R11 remain blocked.

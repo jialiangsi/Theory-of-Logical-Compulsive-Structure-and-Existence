@@ -517,3 +517,8 @@ After this fixture: same-artifact PostgreSQL put/get and digest parity → isola
 **R02 aggregate state: ACTIVE / NOT ACCEPTED.** The positive artifact is still the next unit. It must use the existing V6/P_ID/attestation fixture owner, a real nested Γ0 baseline receipt/scope/evidence, independent Γ1 successor receipts, all exact role/subject/fact-bound local proof refs, typed R(S_n) V2 elements, manifest V2 and root certificate. Keep relation-level rule snapshot commitment distinct from each local source replay bundle/receipt to avoid circular fact-digest commitments.
 
 After the positive fixture: same-artifact PostgreSQL put/get and digest parity → isolated V6 PASS → Coordinator PROVEN → AdmissionGate SATISFIED → authorized SIR handoff → adversarial/invalidation matrix → R02 ACCEPTED/FROZEN. R03–R11 remain blocked and sequential. R01 remains frozen. #5/#6 remain reused. #14 remains outside the thirteen same-rank relations.
+
+
+### 2027-01-01 07:15Z — R02 positive-fixture substrate regression
+
+The existing shared V6/P_ID fixture now has a CI-verified assertion for the actual nested Γ0 source A identity and independent Γ1 successor B identity, including distinct receipt/projection digests and baseline attestation closure. This is supporting fixture groundwork only; it does **not** close `R02-POSITIVE-S9-FIXTURE` and must not be counted as a positive Schema/9 artifact. The unit remains **OPEN**. Next work remains one real Schema/9 artifact with typed V3 source transition, role/subject/fact-bound local proofs, typed R(S_n) elements, manifest V2 and root certificate, accepted by the existing semantic evaluator and temporal AdmissionGate on the same artifact.
