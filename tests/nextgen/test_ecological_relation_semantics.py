@@ -1615,3 +1615,66 @@ def test_r02_environment_evolution_transition_frame_is_typed_and_exactly_partici
         frame,
         successor_identity_projection_digests=frame.successor_identity_projection_digests[:1],
     ).validate(participants)
+
+
+
+def test_r02_semantic_dispatch_remains_fail_closed_without_schema9_artifact():
+    scope, snapshot, base_constraint, identity_evidence = _relation_fixture(
+        EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+    )
+    boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+        parameter_ref="parameter:r02-semantic-dispatch",
+        baseline_value_digest="1" * 64,
+        expanded_value_digest="2" * 64,
+        baseline_scope_basis_digest="3" * 64,
+        expanded_scope_basis_digest="4" * 64,
+        baseline_object_domain_digest="5" * 64,
+        expanded_object_domain_digest="6" * 64,
+        baseline_evidence_snapshot_digest="7" * 64,
+        expanded_evidence_snapshot_digest="8" * 64,
+        baseline_rule_snapshot_digest="9" * 64,
+        expanded_rule_snapshot_digest="a" * 64,
+        logic_layer_ref="logic-layer:application",
+        precision_ref="precision:exact",
+        limiting_standard_ref="standard:finite",
+        application_range_ref="range:local",
+        time_window_ref="time-window:transition",
+        rank_ref="rank:structural",
+    )
+    frame = EcologicalEnvironmentEvolutionTransitionFrameV2(
+        source_ref="object:a",
+        successor_refs=("object:b",),
+        environment_parameter_boundary=boundary,
+        source_identity_before_digest="b" * 64,
+        source_transition_result_digest="c" * 64,
+        transition_order_digest="d" * 64,
+        successor_identity_projection_digests=(("object:b", "e" * 64),),
+        transition_order_proof_ref="proof:r02:transition-order",
+        successor_proof_bindings=(
+            EcologicalEnvironmentEvolutionSuccessorProofBindingV1(
+                "object:b", "proof:r02:no-inheritance", "proof:r02:necessity",
+            ),
+        ),
+    )
+    proof_refs = tuple(sorted((
+        *base_constraint.required_proof_refs,
+        "proof:r02:environment-parameter",
+    )))
+    constraint = replace(
+        base_constraint,
+        required_proof_refs=proof_refs,
+        environment_parameter_ref=boundary.parameter_ref,
+        environment_parameter_proof_ref="proof:r02:environment-parameter",
+        parameter_boundary_digest=boundary.boundary_digest,
+        environment_parameter_boundary=boundary,
+        environment_evolution_transition_frame=frame,
+    )
+    result = verify_ecological_relation_semantics(
+        constraint=constraint,
+        scope_snapshot=scope,
+        evidence_snapshot_digest=snapshot.snapshot_digest,
+        participant_identity_evidence=identity_evidence,
+        allow_unformalized_candidate=True,
+    )
+    assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+    assert result.issues == ("ECOLOGICAL_R02_SCHEMA9_ARTIFACT_INCOMPLETE",)
