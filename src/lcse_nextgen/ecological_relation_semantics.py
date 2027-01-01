@@ -3252,47 +3252,157 @@ def _environment_evolution_semantics(
                           proof_context={"witness": (kind, subject), "expected_facts": expected_facts})
 
     proof_bindings = {item.proof_ref: item for item in artifact.proof_reference_bindings}
-    expected_role_subjects = {
-        source_breakage_refs[0]: ("SOURCE_CORE_BREAKAGE", source_ref),
-        source_alienation_refs[0]: ("SOURCE_CATEGORICAL_ALIENATION", source_ref),
-        constraint.environment_parameter_proof_ref: ("ENVIRONMENT_PARAMETER_ANCHORED", boundary.parameter_ref),
-        frame.transition_order_proof_ref: ("TRANSITION_ORDERED", constraint.relation_ref),
-    }
+    expected_role_subjects = {}
+
     def add_role_subject(proof_ref, role, subject):
         if proof_ref in expected_role_subjects:
             return False
         expected_role_subjects[proof_ref] = (role, subject)
         return True
 
-    for successor_ref in successors:
-        successor_binding = next(item for item in frame.successor_proof_bindings if item.successor_ref == successor_ref)
-        if not add_role_subject(successor_binding.identity_noninheritance_proof_ref, "TARGET_IDENTITY_NONINHERITANCE", successor_ref):
-            return result(EcologicalRelationSemanticStatus.INCONCLUSIVE, "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
-        if not add_role_subject(successor_binding.transition_necessity_proof_ref, "TRANSITION_NECESSITY", successor_ref):
-            return result(EcologicalRelationSemanticStatus.INCONCLUSIVE, "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
-    for element in elements:
-        for proof_ref, role in (
-            (element.constraint_proof_ref, "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED"),
-            (element.minimality_proof_ref, "RELATION_CONSTRAINT_ELEMENTS_MINIMAL"),
-            (element.non_substitution_proof_ref, "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE"),
+    for identity_binding in artifact.participant_identity_bindings:
+        if not add_role_subject(
+            identity_binding.proof_ref, "PARTICIPANT_P_ID_IDENTITY",
+            identity_binding.participant_ref,
         ):
-            if not add_role_subject(proof_ref, role, element.constraint_ref):
-                return result(EcologicalRelationSemanticStatus.INCONCLUSIVE, "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
-        for denial_proof_ref, participant_ref in element.p_id_denial_subject_bindings:
-            if not add_role_subject(denial_proof_ref, "P_ID_COUNTERFACTUAL_DENIAL", participant_ref):
-                return result(EcologicalRelationSemanticStatus.INCONCLUSIVE, "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
+            return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                          "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
 
-    for proof_ref, (expected_role, expected_subject) in expected_role_subjects.items():
+    independence_refs = tuple(obligation_map["PARTICIPANT_IDENTITY_INDEPENDENCE"].required_proof_refs)
+    independence_subjects = []
+    for proof_ref in independence_refs:
         binding = proof_bindings.get(proof_ref)
         if (
             binding is None
-            or binding.semantic_role != expected_role
+            or binding.semantic_role != "R02_PARTICIPANT_IDENTITY_INDEPENDENCE"
+            or binding.subject_ref not in participants
+            or not add_role_subject(
+                proof_ref, "R02_PARTICIPANT_IDENTITY_INDEPENDENCE",
+                binding.subject_ref,
+            )
+        ):
+            return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                          "ECOLOGICAL_R02_PARTICIPANT_INDEPENDENCE_ROLE_SUBJECT_INVALID")
+        independence_subjects.append(binding.subject_ref)
+    if (
+        len(independence_refs) != len(participants)
+        or tuple(sorted(independence_subjects)) != tuple(sorted(participants))
+    ):
+        return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                      "ECOLOGICAL_R02_PARTICIPANT_INDEPENDENCE_SUBJECT_COVERAGE_INVALID")
+
+    element_establishment_refs = tuple(sorted(item.constraint_proof_ref for item in elements))
+    if (
+        tuple(sorted(obligation_map["R_SN_DERIVED_FROM_PARTICIPANT_P_ID"].required_proof_refs))
+            != element_establishment_refs
+        or tuple(sorted(obligation_map["RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED"].required_proof_refs))
+            != element_establishment_refs
+    ):
+        return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                      "ECOLOGICAL_R02_RSN_ESTABLISHMENT_PROOF_COVERAGE_INVALID")
+    for element in elements:
+        if not add_role_subject(
+            element.constraint_proof_ref, "R02_RSN_ELEMENT_ESTABLISHMENT",
+            element.constraint_ref,
+        ):
+            return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                          "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
+
+    scope_refs = tuple(obligation_map["SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING"].required_proof_refs)
+    if not scope_refs:
+        return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                      "ECOLOGICAL_R02_SCOPE_BINDING_PROOF_MISSING")
+    for proof_ref in scope_refs:
+        if not add_role_subject(
+            proof_ref, "R02_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING",
+            scope_snapshot.scope_id,
+        ):
+            return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                          "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
+
+    expected_minimality_refs = tuple(sorted(
+        ref for item in elements
+        for ref in (item.minimality_proof_ref, *item.p_id_denial_proof_refs)
+    ))
+    if tuple(sorted(obligation_map["RELATION_CONSTRAINT_ELEMENTS_MINIMAL"].required_proof_refs)) != expected_minimality_refs:
+        return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                      "ECOLOGICAL_R02_RSN_MINIMALITY_PROOF_COVERAGE_INVALID")
+    for element in elements:
+        if not add_role_subject(
+            element.minimality_proof_ref, "R02_RSN_ELEMENT_DENIAL_COLLAPSE",
+            element.constraint_ref,
+        ):
+            return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                          "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
+        for denial_proof_ref, participant_ref in element.p_id_denial_subject_bindings:
+            if not add_role_subject(
+                denial_proof_ref, "R02_PARTICIPANT_P_ID_DENIAL",
+                participant_ref,
+            ):
+                return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                              "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
+
+    expected_non_substitution_refs = tuple(sorted(item.non_substitution_proof_ref for item in elements))
+    if tuple(sorted(obligation_map["RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE"].required_proof_refs)) != expected_non_substitution_refs:
+        return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                      "ECOLOGICAL_R02_RSN_NON_SUBSTITUTION_PROOF_COVERAGE_INVALID")
+    for element in elements:
+        if not add_role_subject(
+            element.non_substitution_proof_ref, "R02_RSN_ELEMENT_NON_SUBSTITUTION",
+            element.constraint_ref,
+        ):
+            return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                          "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
+
+    expected_specific_roles = (
+        (constraint.environment_parameter_proof_ref,
+         "R02_ENVIRONMENT_PARAMETER_ANCHOR", boundary.parameter_ref),
+        (source_breakage_refs[0], "R02_SOURCE_CORE_BREAKAGE", source_ref),
+        (source_alienation_refs[0], "R02_SOURCE_CATEGORICAL_ALIENATION", source_ref),
+        (frame.transition_order_proof_ref, "R02_TRANSITION_ORDER", constraint.relation_ref),
+    )
+    for proof_ref, role, subject in expected_specific_roles:
+        if not add_role_subject(proof_ref, role, subject):
+            return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                          "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
+    for successor_ref in successors:
+        successor_binding = next(
+            item for item in frame.successor_proof_bindings
+            if item.successor_ref == successor_ref
+        )
+        for proof_ref, role in (
+            (successor_binding.identity_noninheritance_proof_ref,
+             "R02_TARGET_IDENTITY_NONINHERITANCE"),
+            (successor_binding.transition_necessity_proof_ref,
+             "R02_TRANSITION_NECESSITY"),
+        ):
+            if not add_role_subject(proof_ref, role, successor_ref):
+                return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                              "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
+
+    expected_denial_refs = expected_minimality_refs
+    if tuple(sorted(obligation_map["EVOLUTION_DENIAL_COLLAPSES_SOURCE_AND_TARGET_IDENTITY"].required_proof_refs)) != expected_denial_refs:
+        return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                      "ECOLOGICAL_R02_EVOLUTION_DENIAL_PROOF_COVERAGE_INVALID")
+
+    if set(expected_role_subjects) != set(proof_bindings):
+        return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                      "ECOLOGICAL_R02_PROOF_ROLE_REFERENCE_COVERAGE_INVALID",
+                      proof_context={
+                          "missing_role_refs": tuple(sorted(set(proof_bindings) - set(expected_role_subjects))),
+                          "unbound_role_refs": tuple(sorted(set(expected_role_subjects) - set(proof_bindings))),
+                      })
+    for proof_ref, (expected_role, expected_subject) in expected_role_subjects.items():
+        binding = proof_bindings[proof_ref]
+        if (
+            binding.semantic_role != expected_role
             or binding.subject_ref != expected_subject
         ):
             return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
                           "ECOLOGICAL_R02_SOURCE_PROOF_ROLE_SUBJECT_BINDING_MISSING",
                           extensions=tuple(successor_extensions),
                           proof_context={"proof_ref": proof_ref, "expected_role": expected_role, "expected_subject": expected_subject})
+
     for proof_ref, expected_digest in (
         (source_breakage_refs[0], frame.source_transition_result_digest),
         (source_alienation_refs[0], frame.source_transition_result_digest),
