@@ -7904,6 +7904,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             relation_ref=relation_ref,
             parent_proof_ref=core_proof_ref,
             binding=baseline_binding,
+            schema_version="lcse-ecological-proof-reference-attestation/4",
         )
         attestations = tuple(sorted(
             (baseline_attestation, core_attestation, category_attestation),
