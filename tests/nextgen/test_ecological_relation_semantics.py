@@ -1779,3 +1779,470 @@ def test_r02_semantic_dispatch_remains_fail_closed_without_schema9_artifact():
     )
     assert result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
     assert result.issues == ("ECOLOGICAL_R02_SCHEMA9_ARTIFACT_INCOMPLETE",)
+
+
+
+def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_id():
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalParticipantIdentityProofBinding,
+        EcologicalRelationObligationWitnessEntryV1,
+        EcologicalRelationObligationWitnessManifestV2,
+        EcologicalRelationSemanticBindingV1,
+    )
+    from lcse_nextgen.ecological_relation_semantics import verify_ecological_relation_semantics
+
+    (
+        relation_ref, parameter_ref, baseline_scope, expanded_scope,
+        evidence_snapshot, contracts, records,
+        baseline_value_digest, expanded_value_digest,
+    ) = _r02_temporal_identity_fixture()
+    participants = ("object:a", "object:b")
+    source_ref, successor_ref = participants
+    kind = EcologicalRelationKind.ENVIRONMENT_EVOLUTION
+    rule_digest = dict(expanded_scope.parameter_digests)["rule_snapshot"]
+
+    boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+        parameter_ref=parameter_ref,
+        baseline_value_digest=baseline_value_digest,
+        expanded_value_digest=expanded_value_digest,
+        baseline_scope_basis_digest=baseline_scope.relation_basis_digest,
+        expanded_scope_basis_digest=expanded_scope.relation_basis_digest,
+        baseline_object_domain_digest=baseline_scope.object_domain.snapshot_digest,
+        expanded_object_domain_digest=expanded_scope.object_domain.snapshot_digest,
+        baseline_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+        expanded_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+        baseline_rule_snapshot_digest=dict(baseline_scope.parameter_digests)["rule_snapshot"],
+        expanded_rule_snapshot_digest=rule_digest,
+        logic_layer_ref=expanded_scope.logic_layer_ref,
+        precision_ref=expanded_scope.semantic_domain.precision_ref,
+        limiting_standard_ref=expanded_scope.limiting_standard_ref,
+        application_range_ref=expanded_scope.application_range_ref,
+        time_window_ref=expanded_scope.time_window_ref,
+        rank_ref=expanded_scope.rank_ref,
+    )
+    refs = {
+        "identity_independence_a": "proof:r02:identity-independence:object-a",
+        "identity_independence_b": "proof:r02:identity-independence:object-b",
+        "element_establishment": "proof:r02:rsn:element-establishment",
+        "element_denial": "proof:r02:rsn:element-denial",
+        "participant_denial": "proof:r02:p-id-denial:object-a",
+        "element_non_substitution": "proof:r02:rsn:element-non-substitution",
+        "scope_binding": "proof:r02:scope-binding",
+        "parameter": "proof:r02:environment-parameter",
+        "source_breakage": "proof:r02:source-core-breakage",
+        "source_alienation": "proof:r02:source-categorical-alienation",
+        "transition_order": "proof:r02:transition-order",
+        "target_noninheritance": "proof:r02:target-noninheritance:object-b",
+        "transition_necessity": "proof:r02:transition-necessity:object-b",
+    }
+    source_proof_ref = records[source_ref].receipt.receipt_ref.replace(
+        "p-id-receipt-sha256:", "proof:p-id:",
+    )
+    successor_proof_ref = records[successor_ref].receipt.receipt_ref.replace(
+        "p-id-receipt-sha256:", "proof:p-id:",
+    )
+    identity_bindings = tuple(
+        EcologicalParticipantIdentityProofBinding(
+            participant_ref=participant,
+            proof_ref=record.receipt.receipt_ref.replace(
+                "p-id-receipt-sha256:", "proof:p-id:",
+            ),
+            receipt_ref=record.receipt.receipt_ref,
+            identity_contract_ref=contracts[participant].contract_ref,
+            identity_scope_digest=(
+                baseline_scope if participant == source_ref else expanded_scope
+            ).to_identity_local_scope(participant).scope_digest,
+            certificate_digest=record.receipt.certificate_digest,
+            checker_version=record.receipt.checker_version,
+            candidate_language_digest=record.receipt.candidate_language_digest,
+            candidate_language_complete="true",
+        )
+        for participant, record in (
+            (source_ref, records[source_ref]),
+            (successor_ref, records[successor_ref]),
+        )
+    )
+    frame = EcologicalEnvironmentEvolutionTransitionFrameV2(
+        source_ref=source_ref,
+        successor_refs=(successor_ref,),
+        environment_parameter_boundary=boundary,
+        source_identity_before_digest=records[source_ref].projection_digest,
+        source_transition_result_digest=digest({
+            "source_ref": source_ref,
+            "transition": "core-breakage-and-category-alienation",
+            "parameter_boundary_digest": boundary.boundary_digest,
+        }),
+        transition_order_digest=digest({
+            "source_ref": source_ref,
+            "successor_refs": (successor_ref,),
+            "order": "gamma0-before-gamma1",
+        }),
+        successor_identity_projection_digests=(
+            (successor_ref, records[successor_ref].projection_digest),
+        ),
+        transition_order_proof_ref=refs["transition_order"],
+        successor_proof_bindings=(
+            EcologicalEnvironmentEvolutionSuccessorProofBindingV1(
+                successor_ref=successor_ref,
+                identity_noninheritance_proof_ref=refs["target_noninheritance"],
+                transition_necessity_proof_ref=refs["transition_necessity"],
+            ),
+        ),
+    )
+    assert frame.validate(participants) == ()
+    semantic_binding = EcologicalRelationSemanticBindingV1(
+        relation_kind=kind,
+        variant_schema="lcse-r02-environment-evolution-frame/2",
+        environment_evolution_frame=frame,
+    )
+    assert semantic_binding.validate(participants) == ()
+
+    element = EcologicalRelationConstraintElementProofInputV2.create(
+        relation_ref=relation_ref,
+        constraint_ref="constraint:r02:element:alpha",
+        constraint_rule_ref="rule:lcse.r02.rsn.alpha",
+        constraint_rule_version="1.0.0",
+        constraint_rule_digest=digest({"rule": "r02-rsn-alpha"}),
+        participant_projection_digests=(
+            (source_ref, records[source_ref].projection_digest),
+            (successor_ref, records[successor_ref].projection_digest),
+        ),
+        source_boundary_bindings=(
+            (source_ref, "predicate:r02:source-boundary"),
+            (successor_ref, "predicate:r02:successor-boundary"),
+        ),
+        constraint_proof_ref=refs["element_establishment"],
+        minimality_proof_ref=refs["element_denial"],
+        non_substitution_proof_ref=refs["element_non_substitution"],
+        candidate_language_digest=records[successor_ref].receipt.candidate_language_digest,
+        counterfactual_scope_digest=digest({"counterfactual_scope": relation_ref}),
+        counterfactual_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+        counterfactual_object_domain_digest=expanded_scope.object_domain.snapshot_digest,
+        counterfactual_relation_constraint_basis_digest=digest({
+            "counterfactual_relation": relation_ref,
+        }),
+        remaining_element_refs=(),
+        ca_participant_refs=(source_ref,),
+        p_id_denial_proof_refs=(refs["participant_denial"],),
+        substitute_candidate_refs=(),
+        p_id_denial_subject_bindings=((refs["participant_denial"], source_ref),),
+    )
+    assert element.validate() == ()
+
+    obligation_kinds = ecological_relation_proof_obligation_kinds(kind)
+    local_refs = tuple(sorted(refs.values()))
+    basis_digest = ecological_relation_precondition_basis_digest(
+        relation_ref=relation_ref,
+        relation_kind=kind,
+        participant_refs=participants,
+        participant_p_id_proof_refs=tuple(sorted((
+            source_proof_ref, successor_proof_ref,
+        ))),
+        scope_basis_digest=expanded_scope.relation_basis_digest,
+        evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+        domain_rule_snapshot_digest=rule_digest,
+        parameter_boundary_digest=boundary.boundary_digest,
+        relation_constraint_element_bindings=(element,),
+    )
+    assignment_digest = ecological_relation_assignment_digest(
+        kind, basis_digest, obligation_kinds, local_refs, (element,),
+    )
+    constraint = EcologicalRelationConstraint(
+        constraint_ref="constraint:" + relation_ref,
+        relation_ref=relation_ref,
+        relation_kind=kind,
+        participant_refs=participants,
+        relation_constraint_basis_digest=basis_digest,
+        proof_target_assignment_digest=assignment_digest,
+        proof_target_contract_ref="proof-target-contract:" + relation_ref,
+        proof_obligation_kinds=obligation_kinds,
+        required_proof_refs=local_refs,
+        relation_constraint_element_bindings=(element,),
+        environment_parameter_ref=parameter_ref,
+        environment_parameter_proof_ref=refs["parameter"],
+        parameter_boundary_digest=boundary.boundary_digest,
+        environment_parameter_boundary=boundary,
+        environment_evolution_transition_frame=frame,
+    )
+
+    obligation_refs = {
+        "PARTICIPANT_P_ID_VALID": (),
+        "PARTICIPANT_IDENTITY_INDEPENDENCE": (
+            refs["identity_independence_a"], refs["identity_independence_b"],
+        ),
+        "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": (refs["element_establishment"],),
+        "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING": (refs["scope_binding"],),
+        "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": (refs["element_establishment"],),
+        "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": (
+            refs["element_denial"], refs["participant_denial"],
+        ),
+        "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": (
+            refs["element_non_substitution"],
+        ),
+        "ENVIRONMENT_PARAMETER_ANCHORED": (refs["parameter"],),
+        "SOURCE_CORE_BREAKAGE": (refs["source_breakage"],),
+        "SOURCE_CATEGORICAL_ALIENATION": (refs["source_alienation"],),
+        "TARGET_IDENTITY_NONINHERITANCE": (refs["target_noninheritance"],),
+        "TRANSITION_NECESSITY": (refs["transition_necessity"],),
+        "TRANSITION_ORDERED": (refs["transition_order"],),
+        "EVOLUTION_DENIAL_COLLAPSES_SOURCE_AND_TARGET_IDENTITY": (
+            refs["element_denial"], refs["participant_denial"],
+        ),
+    }
+    obligation_bindings = tuple(
+        SimpleNamespace(
+            obligation_kind=obligation_kind,
+            required_proof_refs=tuple(sorted(obligation_refs[obligation_kind])),
+            validate=lambda: (),
+        )
+        for obligation_kind in obligation_kinds
+    )
+
+    element_by_ref = {element.constraint_ref: element}
+    projection_by_ref = {
+        source_ref: records[source_ref].projection_digest,
+        successor_ref: records[successor_ref].projection_digest,
+    }
+    expected_subjects = {
+        "PARTICIPANT_P_ID_VALID": participants,
+        "PARTICIPANT_IDENTITY_INDEPENDENCE": participants,
+        "R_SN_DERIVED_FROM_PARTICIPANT_P_ID": (relation_ref,),
+        "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING": (relation_ref,),
+        "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED": (element.constraint_ref,),
+        "RELATION_CONSTRAINT_ELEMENTS_MINIMAL": (element.constraint_ref,),
+        "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE": (element.constraint_ref,),
+        "ENVIRONMENT_PARAMETER_ANCHORED": (parameter_ref,),
+        "SOURCE_CORE_BREAKAGE": (source_ref,),
+        "SOURCE_CATEGORICAL_ALIENATION": (source_ref,),
+        "TARGET_IDENTITY_NONINHERITANCE": (successor_ref,),
+        "TRANSITION_NECESSITY": (successor_ref,),
+        "TRANSITION_ORDERED": (relation_ref,),
+        "EVOLUTION_DENIAL_COLLAPSES_SOURCE_AND_TARGET_IDENTITY": (element.constraint_ref,),
+    }
+    entries = []
+    for obligation_kind, subjects in expected_subjects.items():
+        for subject_ref in subjects:
+            facts = {"frame_digest": frame.content_digest}
+            if obligation_kind in {"PARTICIPANT_P_ID_VALID", "PARTICIPANT_IDENTITY_INDEPENDENCE"}:
+                facts["identity_projection_digest"] = projection_by_ref[subject_ref]
+            elif obligation_kind == "R_SN_DERIVED_FROM_PARTICIPANT_P_ID":
+                facts.update({
+                    "relation_constraint_basis_digest": basis_digest,
+                    "proof_target_assignment_digest": assignment_digest,
+                    "participant_projection_digests_digest": digest(tuple(
+                        (ref, projection_by_ref[ref]) for ref in participants
+                    )),
+                })
+            elif obligation_kind == "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING":
+                facts.update({
+                    "baseline_scope_basis_digest": boundary.baseline_scope_basis_digest,
+                    "expanded_scope_basis_digest": boundary.expanded_scope_basis_digest,
+                    "baseline_evidence_snapshot_digest": boundary.baseline_evidence_snapshot_digest,
+                    "expanded_evidence_snapshot_digest": boundary.expanded_evidence_snapshot_digest,
+                    "baseline_rule_snapshot_digest": boundary.baseline_rule_snapshot_digest,
+                    "expanded_rule_snapshot_digest": boundary.expanded_rule_snapshot_digest,
+                    "parameter_boundary_digest": boundary.boundary_digest,
+                })
+            elif obligation_kind == "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED":
+                facts.update({
+                    "element_binding_digest": digest(element.body()),
+                    "source_boundary_digest": element.source_boundary_digest,
+                    "inter_structure_boundary_digest": element.inter_structure_boundary_digest,
+                })
+            elif obligation_kind == "RELATION_CONSTRAINT_ELEMENTS_MINIMAL":
+                facts.update({
+                    "element_binding_digest": digest(element.body()),
+                    "denial_witness_digest": element.denial_witness_digest,
+                    "counterfactual_relation_basis_digest": element.counterfactual_relation_basis_digest,
+                })
+            elif obligation_kind == "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE":
+                facts.update({
+                    "element_binding_digest": digest(element.body()),
+                    "candidate_coverage_digest": element.candidate_coverage_digest,
+                    "non_substitution_witness_digest": element.non_substitution_witness_digest,
+                })
+            elif obligation_kind == "ENVIRONMENT_PARAMETER_ANCHORED":
+                facts.update({
+                    "parameter_boundary_digest": boundary.boundary_digest,
+                    "parameter_proof_ref": refs["parameter"],
+                })
+            elif obligation_kind in {"SOURCE_CORE_BREAKAGE", "SOURCE_CATEGORICAL_ALIENATION"}:
+                facts.update({
+                    "source_identity_before_digest": records[source_ref].projection_digest,
+                    "source_transition_result_digest": frame.source_transition_result_digest,
+                    "parameter_boundary_digest": boundary.boundary_digest,
+                    "transition_order_digest": frame.transition_order_digest,
+                })
+            elif obligation_kind == "TARGET_IDENTITY_NONINHERITANCE":
+                facts.update({
+                    "source_identity_before_digest": records[source_ref].projection_digest,
+                    "successor_identity_projection_digest": records[successor_ref].projection_digest,
+                    "noninheritance_proof_ref": refs["target_noninheritance"],
+                })
+            elif obligation_kind == "TRANSITION_NECESSITY":
+                facts.update({
+                    "successor_identity_projection_digest": records[successor_ref].projection_digest,
+                    "transition_order_digest": frame.transition_order_digest,
+                    "necessity_proof_ref": refs["transition_necessity"],
+                })
+            elif obligation_kind == "TRANSITION_ORDERED":
+                facts.update({
+                    "transition_order_digest": frame.transition_order_digest,
+                    "transition_order_proof_ref": refs["transition_order"],
+                    "baseline_scope_basis_digest": boundary.baseline_scope_basis_digest,
+                    "expanded_scope_basis_digest": boundary.expanded_scope_basis_digest,
+                })
+            elif obligation_kind == "EVOLUTION_DENIAL_COLLAPSES_SOURCE_AND_TARGET_IDENTITY":
+                facts.update({
+                    "element_binding_digest": digest(element.body()),
+                    "denial_witness_digest": element.denial_witness_digest,
+                    "counterfactual_relation_basis_digest": element.counterfactual_relation_basis_digest,
+                    "ca_participant_refs_digest": digest(element.ca_participant_refs),
+                    "p_id_denial_proof_refs_digest": digest(element.p_id_denial_proof_refs),
+                    "relation_collapse_digest": digest({
+                        "schema": "lcse-r02-element-relation-collapse/1",
+                        "relation_ref": relation_ref,
+                        "element_ref": element.constraint_ref,
+                        "counterfactual_relation_basis_digest": element.counterfactual_relation_basis_digest,
+                        "proof_target_assignment_digest": assignment_digest,
+                        "effect": "RELATION_COLLAPSED",
+                    }),
+                })
+            entries.append(EcologicalRelationObligationWitnessEntryV1(
+                obligation_kind=obligation_kind,
+                subject_ref=subject_ref,
+                facts=tuple(sorted(facts.items())),
+            ))
+    manifest = EcologicalRelationObligationWitnessManifestV2(
+        relation_ref=relation_ref,
+        relation_kind=kind,
+        scope_basis_digest=expanded_scope.relation_basis_digest,
+        evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+        rule_snapshot_digest=rule_digest,
+        relation_constraint_basis_digest=basis_digest,
+        parameter_boundary_digest=boundary.boundary_digest,
+        proof_target_assignment_digest=assignment_digest,
+        semantic_binding_digest=semantic_binding.content_digest,
+        participant_refs=participants,
+        element_refs=(element.constraint_ref,),
+        entries=tuple(sorted(entries, key=lambda item: (item.obligation_kind, item.subject_ref))),
+    )
+    assert manifest.validate() == ()
+
+    def proof_binding(proof_ref, semantic_role, subject_ref, semantic_fact_digest=""):
+        return SimpleNamespace(
+            proof_ref=proof_ref,
+            semantic_role=semantic_role,
+            subject_ref=subject_ref,
+            semantic_fact_digest=semantic_fact_digest or digest({
+                "proof_ref": proof_ref, "subject_ref": subject_ref,
+            }),
+        )
+
+    proof_bindings = [
+        proof_binding(source_proof_ref, "PARTICIPANT_P_ID_IDENTITY", source_ref,
+                      records[source_ref].projection_digest),
+        proof_binding(successor_proof_ref, "PARTICIPANT_P_ID_IDENTITY", successor_ref,
+                      records[successor_ref].projection_digest),
+        proof_binding(refs["identity_independence_a"], "R02_PARTICIPANT_IDENTITY_INDEPENDENCE", source_ref),
+        proof_binding(refs["identity_independence_b"], "R02_PARTICIPANT_IDENTITY_INDEPENDENCE", successor_ref),
+        proof_binding(refs["element_establishment"], "R02_RSN_ELEMENT_ESTABLISHMENT", element.constraint_ref),
+        proof_binding(refs["scope_binding"], "R02_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING", expanded_scope.scope_id),
+        proof_binding(refs["element_denial"], "R02_RSN_ELEMENT_DENIAL_COLLAPSE", element.constraint_ref),
+        proof_binding(refs["participant_denial"], "R02_PARTICIPANT_P_ID_DENIAL", source_ref),
+        proof_binding(refs["element_non_substitution"], "R02_RSN_ELEMENT_NON_SUBSTITUTION", element.constraint_ref),
+        proof_binding(refs["parameter"], "R02_ENVIRONMENT_PARAMETER_ANCHOR", parameter_ref,
+                      boundary.boundary_digest),
+        proof_binding(refs["source_breakage"], "R02_SOURCE_CORE_BREAKAGE", source_ref,
+                      frame.source_transition_result_digest),
+        proof_binding(refs["source_alienation"], "R02_SOURCE_CATEGORICAL_ALIENATION", source_ref,
+                      frame.source_transition_result_digest),
+        proof_binding(refs["transition_order"], "R02_TRANSITION_ORDER", relation_ref,
+                      frame.transition_order_digest),
+        proof_binding(refs["target_noninheritance"], "R02_TARGET_IDENTITY_NONINHERITANCE", successor_ref),
+        proof_binding(refs["transition_necessity"], "R02_TRANSITION_NECESSITY", successor_ref),
+    ]
+    proof_bindings = tuple(sorted(proof_bindings, key=lambda item: item.proof_ref))
+    artifact = SimpleNamespace(
+        schema_version="lcse-ecological-relation-proof/9",
+        relation_kind=kind,
+        relation_ref=relation_ref,
+        participant_refs=participants,
+        proof_obligation_kinds=obligation_kinds,
+        required_proof_refs=local_refs,
+        relation_constraint_basis_digest=basis_digest,
+        proof_target_assignment_digest=assignment_digest,
+        scope_basis_digest=expanded_scope.relation_basis_digest,
+        evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+        rule_snapshot_digest=rule_digest,
+        relation_constraint_element_bindings_digest=digest([element.body()]),
+        relation_semantic_binding=semantic_binding,
+        obligation_witness_manifest=manifest,
+        obligation_bindings=obligation_bindings,
+        participant_identity_bindings=identity_bindings,
+        participant_identity_bindings_digest=digest([
+            item.body() for item in identity_bindings
+        ]),
+        proof_reference_bindings=proof_bindings,
+        validate=lambda: (),
+    )
+    root_assignment = {
+        "relation_ref": relation_ref,
+        "relation_constraint_basis_digest": basis_digest,
+        "proof_target_assignment_digest": assignment_digest,
+        "scope_basis_digest": expanded_scope.relation_basis_digest,
+        "evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
+        "rule_snapshot_digest": rule_digest,
+        "participant_refs_digest": digest(list(participants)),
+        "participant_identity_bindings_digest": artifact.participant_identity_bindings_digest,
+        "relation_constraint_element_refs_digest": digest([element.constraint_ref]),
+        "relation_constraint_element_bindings_digest": artifact.relation_constraint_element_bindings_digest,
+        "relation_semantic_binding_digest": semantic_binding.content_digest,
+        "obligation_witness_manifest_digest": manifest.content_digest,
+    }
+    root_node = SimpleNamespace(
+        node_ref="certificate-node:r02-root",
+        output_structure={
+            "assignment": root_assignment,
+            "effect": "ECOLOGICAL_RELATION:ENVIRONMENT_EVOLUTION:PROVEN",
+        },
+    )
+    relation_certificate = SimpleNamespace(
+        root_node_ref=root_node.node_ref,
+        nodes=(root_node,),
+        validate=lambda: (),
+    )
+    baseline_attestation = SimpleNamespace(
+        relation_ref=relation_ref,
+        parent_proof_ref=refs["source_breakage"],
+        binding=SimpleNamespace(
+            source_kind="P_ID_RECEIPT",
+            participant_ref=source_ref,
+            semantic_role="PARTICIPANT_P_ID_IDENTITY",
+            subject_ref=source_ref,
+            proof_ref=source_proof_ref,
+        ),
+        source_scope_snapshot=baseline_scope,
+        source_evidence_snapshot=evidence_snapshot,
+        identity_contract=contracts[source_ref],
+        identity_record=records[source_ref],
+        validate=lambda: (),
+    )
+
+    result = verify_ecological_relation_semantics(
+        constraint=constraint,
+        scope_snapshot=expanded_scope,
+        evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+        participant_identity_evidence={
+            successor_ref: (contracts[successor_ref], records[successor_ref]),
+        },
+        artifact=artifact,
+        proof_reference_attestations=(baseline_attestation,),
+        verified_proof_refs=local_refs,
+        verified_p_id_receipt_refs=tuple(sorted((
+            source_proof_ref, successor_proof_ref,
+        ))),
+        relation_certificate=relation_certificate,
+        allow_unformalized_candidate=True,
+    )
+    assert result.status is EcologicalRelationSemanticStatus.PROVEN, result
