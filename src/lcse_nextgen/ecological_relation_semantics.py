@@ -3235,11 +3235,7 @@ def _environment_evolution_semantics(
         constraint.environment_parameter_proof_ref: ("ENVIRONMENT_PARAMETER_ANCHORED", boundary.parameter_ref),
         frame.transition_order_proof_ref: ("TRANSITION_ORDERED", constraint.relation_ref),
     }
-    role_ref_count = len(expected_role_subjects)
-
     def add_role_subject(proof_ref, role, subject):
-        nonlocal role_ref_count
-        role_ref_count += 1
         if proof_ref in expected_role_subjects:
             return False
         expected_role_subjects[proof_ref] = (role, subject)
