@@ -1933,17 +1933,14 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
     obligation_kinds = ecological_relation_proof_obligation_kinds(kind)
     local_refs = tuple(sorted(refs.values()))
     basis_digest = ecological_relation_precondition_basis_digest(
-        relation_ref=relation_ref,
-        relation_kind=kind,
         participant_refs=participants,
         participant_p_id_proof_refs=tuple(sorted((
             source_proof_ref, successor_proof_ref,
         ))),
-        scope_basis_digest=expanded_scope.relation_basis_digest,
+        scope_digest=expanded_scope.relation_basis_digest,
         evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
         domain_rule_snapshot_digest=rule_digest,
         parameter_boundary_digest=boundary.boundary_digest,
-        relation_constraint_element_bindings=(element,),
     )
     assignment_digest = ecological_relation_assignment_digest(
         kind, basis_digest, obligation_kinds, local_refs, (element,),
