@@ -17,6 +17,7 @@ from .proof_certificate_v2 import (
 from .rules import rule_record_digest, rule_ref_for_record
 from .relation_semantics import (
     EcologicalEnvironmentEvolutionTransitionFrameV2,
+    EcologicalEnvironmentEvolutionTransitionFrameV3,
     EcologicalEnvironmentParameterBoundaryV1,
     EcologicalRelationConstraint, EcologicalRelationConstraintElementProofInput,
     EcologicalRelationConstraintElementProofInputV2, EcologicalRelationKind,
@@ -1815,7 +1816,7 @@ class EcologicalRelationSemanticBindingV1:
 
     relation_kind: EcologicalRelationKind
     variant_schema: str
-    environment_evolution_frame: EcologicalEnvironmentEvolutionTransitionFrameV2
+    environment_evolution_frame: EcologicalEnvironmentEvolutionTransitionFrameV2 | EcologicalEnvironmentEvolutionTransitionFrameV3
     schema_version: str = "lcse-ecological-relation-semantic-binding/1"
 
     def variant_body(self) -> dict[str, Any]:
@@ -1844,10 +1845,17 @@ class EcologicalRelationSemanticBindingV1:
             issues.append("ECOLOGICAL_RELATION_SEMANTIC_BINDING_SCHEMA_UNSUPPORTED")
         if self.relation_kind is not EcologicalRelationKind.ENVIRONMENT_EVOLUTION:
             issues.append("ECOLOGICAL_RELATION_SEMANTIC_BINDING_KIND_UNSUPPORTED")
-        if self.variant_schema != "lcse-r02-environment-evolution-frame/2":
+        supported_variant = (
+            self.variant_schema == "lcse-r02-environment-evolution-frame/2"
+            and isinstance(self.environment_evolution_frame, EcologicalEnvironmentEvolutionTransitionFrameV2)
+        ) or (
+            self.variant_schema == "lcse-r02-environment-evolution-frame/3"
+            and isinstance(self.environment_evolution_frame, EcologicalEnvironmentEvolutionTransitionFrameV3)
+        )
+        if not supported_variant:
             issues.append("ECOLOGICAL_RELATION_SEMANTIC_BINDING_VARIANT_UNSUPPORTED")
         if (
-            not isinstance(self.environment_evolution_frame, EcologicalEnvironmentEvolutionTransitionFrameV2)
+            not supported_variant
             or self.environment_evolution_frame.schema_version != self.variant_schema
             or self.environment_evolution_frame.validate(participant_refs)
         ):
@@ -1860,14 +1868,18 @@ class EcologicalRelationSemanticBindingV1:
             raise ValueError("ECOLOGICAL_RELATION_SEMANTIC_BINDING_BODY_INVALID")
         relation_kind = EcologicalRelationKind(value.get("relation_kind"))
         variant_schema = value.get("variant_schema", "")
-        if (
-            relation_kind is not EcologicalRelationKind.ENVIRONMENT_EVOLUTION
-            or variant_schema != "lcse-r02-environment-evolution-frame/2"
-        ):
+        if relation_kind is not EcologicalRelationKind.ENVIRONMENT_EVOLUTION:
             raise ValueError("ECOLOGICAL_RELATION_SEMANTIC_BINDING_VARIANT_UNSUPPORTED")
-        frame = EcologicalEnvironmentEvolutionTransitionFrameV2.from_body(
-            value.get("variant_body", {}),
-        )
+        if variant_schema == "lcse-r02-environment-evolution-frame/2":
+            frame = EcologicalEnvironmentEvolutionTransitionFrameV2.from_body(
+                value.get("variant_body", {}),
+            )
+        elif variant_schema == "lcse-r02-environment-evolution-frame/3":
+            frame = EcologicalEnvironmentEvolutionTransitionFrameV3.from_body(
+                value.get("variant_body", {}),
+            )
+        else:
+            raise ValueError("ECOLOGICAL_RELATION_SEMANTIC_BINDING_VARIANT_UNSUPPORTED")
         binding = cls(
             relation_kind=relation_kind,
             variant_schema=variant_schema,
