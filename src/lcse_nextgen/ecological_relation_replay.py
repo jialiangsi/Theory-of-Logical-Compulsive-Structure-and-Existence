@@ -259,9 +259,11 @@ class EcologicalProofReferenceBinding:
             self.semantic_binding_digest,
             self.obligation_witness_manifest_digest,
         )
-        if any(common_relation_frame) or any(r01_environment_frame) or any(schema9_semantic_frame) or self.environment_parameter_boundary_digest:
+        if any(common_relation_frame) or any(r01_environment_frame) or self.semantic_binding_digest or self.environment_parameter_boundary_digest:
             r01_frame_present = any(r01_environment_frame)
-            schema9_frame_present = any(schema9_semantic_frame)
+            # Schema/8 R01 also carries a witness-manifest digest, but has no
+            # semantic-binding digest. Only the latter discriminates schema/9.
+            schema9_frame_present = bool(self.semantic_binding_digest)
             if (
                 not all(common_relation_frame)
                 or not (r01_frame_present or schema9_frame_present)
@@ -270,6 +272,7 @@ class EcologicalProofReferenceBinding:
                     not all(schema9_semantic_frame)
                     or not _sha(self.environment_parameter_boundary_digest)
                 ))
+                or (self.obligation_witness_manifest_digest and not (r01_frame_present or schema9_frame_present))
                 or (r01_frame_present and schema9_frame_present)
                 or not all(_sha(item) for item in (
                     self.relation_constraint_basis_digest,
