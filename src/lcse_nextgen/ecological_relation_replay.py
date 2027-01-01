@@ -2237,6 +2237,10 @@ class EcologicalRelationProofArtifact:
                                 "relation_rule_snapshot_digest": self.rule_snapshot_digest,
                                 "participant_refs_digest": digest(list(self.participant_refs)),
                                 "participant_identity_bindings_digest": self.participant_identity_bindings_digest,
+                                "environment_derivation_binding_digest": "",
+                                "environment_source_ref": "",
+                                "environment_target_refs_digest": "",
+                                "environment_parameter_boundary_digest": self.relation_semantic_binding.environment_evolution_frame.environment_parameter_boundary.boundary_digest,
                                 "relation_constraint_element_refs_digest": digest(list(self.obligation_witness_manifest.element_refs)),
                                 "relation_constraint_element_bindings_digest": self.relation_constraint_element_bindings_digest,
                                 "obligation_witness_manifest_digest": self.obligation_witness_manifest.content_digest,
@@ -2874,6 +2878,7 @@ class EcologicalRelationProofArtifact:
                 "lcse-ecological-relation-proof/6",
                 "lcse-ecological-relation-proof/7",
                 "lcse-ecological-relation-proof/8",
+                "lcse-ecological-relation-proof/9",
             }:
                 for proof_binding in self.proof_reference_bindings:
                     node = nodes.get(proof_binding.certificate_node_ref)
@@ -2912,10 +2917,30 @@ class EcologicalRelationProofArtifact:
                         })
                         if self.schema_version == "lcse-ecological-relation-proof/8" and self.obligation_witness_manifest is not None:
                             expected_assignment["obligation_witness_manifest_digest"] = self.obligation_witness_manifest.content_digest
+                    elif self.schema_version == "lcse-ecological-relation-proof/9":
+                        expected_assignment.update({
+                            "relation_ref": self.relation_ref,
+                            "relation_constraint_basis_digest": self.relation_constraint_basis_digest,
+                            "proof_target_assignment_digest": self.proof_target_assignment_digest,
+                            "participant_refs_digest": digest(list(self.participant_refs)),
+                            "participant_identity_bindings_digest": self.participant_identity_bindings_digest,
+                            "environment_derivation_binding_digest": "",
+                            "environment_source_ref": "",
+                            "environment_target_refs_digest": "",
+                            "environment_parameter_boundary_digest": self.relation_semantic_binding.environment_evolution_frame.environment_parameter_boundary.boundary_digest,
+                            "relation_constraint_element_refs_digest": digest(list(element_refs)),
+                            "relation_constraint_element_bindings_digest": self.relation_constraint_element_bindings_digest,
+                            "obligation_witness_manifest_digest": self.obligation_witness_manifest.content_digest,
+                            "semantic_binding_digest": self.relation_semantic_binding.content_digest,
+                        })
                     if proof_binding.semantic_role:
                         expected_assignment["semantic_role"] = proof_binding.semantic_role
                         expected_assignment["subject_ref"] = proof_binding.subject_ref
-                    if self.schema_version in {"lcse-ecological-relation-proof/7", "lcse-ecological-relation-proof/8"} and (
+                    if proof_binding.semantic_fact_digest:
+                        expected_assignment["semantic_fact_digest"] = proof_binding.semantic_fact_digest
+                    if proof_binding.source_root_output_digest:
+                        expected_assignment["source_root_output_digest"] = proof_binding.source_root_output_digest
+                    if self.schema_version in {"lcse-ecological-relation-proof/7", "lcse-ecological-relation-proof/8", "lcse-ecological-relation-proof/9"} and (
                         proof_binding.relation_scope_basis_digest != self.scope_basis_digest
                         or proof_binding.relation_evidence_snapshot_digest != self.evidence_snapshot_digest
                         or proof_binding.relation_rule_snapshot_digest != self.rule_snapshot_digest
