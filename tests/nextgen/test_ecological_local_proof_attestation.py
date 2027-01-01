@@ -7730,11 +7730,11 @@ def test_shared_v6_fixture_registers_r02_evolution_profile_without_parallel_engi
             state["profile"].ecological_rule_profiles["ENVIRONMENT_EVOLUTION"]
         )
         assert all(
-            state["published_expression_by_rule"][rule_ref].output_effect
+            state["published_expression_by_rule"][rule_ref].effect
             == "ECOLOGICAL_RELATION:ENVIRONMENT_EVOLUTION:" + kind + ":PROVEN"
             for kind, rule_ref in state["r02_obligation_rule_refs"].items()
         )
-        assert state["r02_root_expression"].output_effect == (
+        assert state["r02_root_expression"].effect == (
             "ECOLOGICAL_RELATION:ENVIRONMENT_EVOLUTION:PROVEN"
         )
         return True
