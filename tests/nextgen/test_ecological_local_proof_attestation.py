@@ -7713,3 +7713,35 @@ def test_r01_obligation_witness_manifest_has_exact_subject_coverage():
     )
     assert "ECOLOGICAL_RELATION_WITNESS_MANIFEST_ENTRIES_INVALID" in duplicate.validate()
 
+
+
+def test_shared_v6_fixture_registers_r02_evolution_profile_without_parallel_engine(tmp_path):
+    def inspect_r02_profile(state):
+        assert state["r02_relation_ref"] == "relation:environment-evolution:two-pid-artifact"
+        assert any(
+            binding.semantic_ref == state["r02_relation_ref"]
+            and binding.kind == "RELATION"
+            for binding in state["scope"].semantic_domain.bindings
+        )
+        published_refs = {rule_ref_for_record(rule) for rule in state["rule_snapshot"].rules}
+        assert set(state["r02_obligation_rule_refs"].values()).issubset(published_refs)
+        assert state["r02_root_rule_ref"] in published_refs
+        assert set(state["r02_obligation_kinds"]) == set(
+            state["profile"].ecological_rule_profiles["ENVIRONMENT_EVOLUTION"]
+        )
+        assert all(
+            state["published_expression_by_rule"][rule_ref].output_effect
+            == "ECOLOGICAL_RELATION:ENVIRONMENT_EVOLUTION:" + kind + ":PROVEN"
+            for kind, rule_ref in state["r02_obligation_rule_refs"].items()
+        )
+        assert state["r02_root_expression"].output_effect == (
+            "ECOLOGICAL_RELATION:ENVIRONMENT_EVOLUTION:PROVEN"
+        )
+        return True
+
+    assert _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
+        tmp_path,
+        integration_callback=inspect_r02_profile,
+        include_environment_parameter_binding=True,
+        include_r02_relation_profile=True,
+    ) is True
