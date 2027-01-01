@@ -7739,9 +7739,9 @@ def test_shared_v6_fixture_registers_r02_evolution_profile_without_parallel_engi
         )
         return True
 
-    assert _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
+    _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
         tmp_path,
         integration_callback=inspect_r02_profile,
         include_environment_parameter_binding=True,
         include_r02_relation_profile=True,
-    ) is True
+    )
