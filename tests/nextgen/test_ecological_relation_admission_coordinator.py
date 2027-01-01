@@ -366,8 +366,8 @@ def test_coordinator_requires_worker_verified_v6_bundle_store_for_environment_ev
 
     coordinator, replay, gate, scope = _coordinator()
     relation = SimpleNamespace(
-        relation_ref="relation:eco-evolution",
-        proof_target_contract_ref="proof-target-contract:eco-evolution",
+        relation_ref="relation:eco-replay",
+        proof_target_contract_ref="proof-target-contract:eco-replay",
         relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
     )
     scope = replace(scope, relation_constraints=(relation,))
