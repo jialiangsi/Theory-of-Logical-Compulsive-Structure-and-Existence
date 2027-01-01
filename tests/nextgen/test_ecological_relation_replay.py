@@ -1396,7 +1396,8 @@ def test_schema9_postgres_payload_hydrates_typed_binding_and_manifest_v2():
     )
     from lcse_nextgen.relation_semantics import (
         EcologicalEnvironmentEvolutionSuccessorProofBindingV1,
-        EcologicalEnvironmentEvolutionTransitionFrameV2,
+        EcologicalEnvironmentEvolutionTransitionFrameV3,
+        EcologicalEnvironmentEvolutionSourceTransitionResultV1,
         EcologicalEnvironmentParameterBoundaryV1,
     )
 
@@ -1420,14 +1421,27 @@ def test_schema9_postgres_payload_hydrates_typed_binding_and_manifest_v2():
         time_window_ref="time:r02",
         rank_ref="rank:same",
     )
-    frame = EcologicalEnvironmentEvolutionTransitionFrameV2(
+    transition = EcologicalEnvironmentEvolutionSourceTransitionResultV1(
+        source_ref="structure:A",
+        source_identity_before_digest="b" * 64,
+        source_core_before_digest="b" * 64,
+        source_core_after_digest="c" * 64,
+        source_category_before_ref="category:sync",
+        source_category_after_ref="category:async",
+        source_core_breakage_witness_digest="d" * 64,
+        source_category_transition_witness_digest="e" * 64,
+        logic_layer_ref=boundary.logic_layer_ref,
+        source_core_breakage_proof_ref="proof:source-core-breakage",
+        source_category_alienation_proof_ref="proof:source-category-alienation",
+    )
+    frame = EcologicalEnvironmentEvolutionTransitionFrameV3(
         source_ref="structure:A",
         successor_refs=("structure:B",),
         environment_parameter_boundary=boundary,
         source_identity_before_digest="b" * 64,
-        source_transition_result_digest="c" * 64,
-        transition_order_digest="d" * 64,
-        successor_identity_projection_digests=(("structure:B", "e" * 64),),
+        source_transition_result=transition,
+        transition_order_digest="f" * 64,
+        successor_identity_projection_digests=(("structure:B", "1" * 64),),
         transition_order_proof_ref="proof:transition-order",
         successor_proof_bindings=(
             EcologicalEnvironmentEvolutionSuccessorProofBindingV1(
@@ -1439,7 +1453,7 @@ def test_schema9_postgres_payload_hydrates_typed_binding_and_manifest_v2():
     )
     semantic_binding = EcologicalRelationSemanticBindingV1(
         relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
-        variant_schema="lcse-r02-environment-evolution-frame/2",
+        variant_schema="lcse-r02-environment-evolution-frame/3",
         environment_evolution_frame=frame,
     )
     manifest = EcologicalRelationObligationWitnessManifestV2(
