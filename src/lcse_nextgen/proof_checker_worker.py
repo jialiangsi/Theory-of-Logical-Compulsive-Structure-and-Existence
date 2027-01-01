@@ -951,6 +951,7 @@ class HMACReferenceTrustProfile:
                 "lcse-ecological-relation-proof/6",
                 "lcse-ecological-relation-proof/7",
                 "lcse-ecological-relation-proof/8",
+                "lcse-ecological-relation-proof/9",
             }:
                 return False
             validate_artifact = getattr(artifact, "validate", None)
@@ -1027,7 +1028,7 @@ class HMACReferenceTrustProfile:
             # required to carry this additive binding.
             root_certificate = getattr(bundle, "certificate", None)
             if (
-                artifact.schema_version == "lcse-ecological-relation-proof/8"
+                artifact.schema_version in {"lcse-ecological-relation-proof/8", "lcse-ecological-relation-proof/9"}
                 and root_certificate is not None
             ):
                 root_certificate_nodes = {
