@@ -166,7 +166,7 @@ def _r02_temporal_identity_fixture():
     assert expanded_scope.validate() == ()
 
     store = MemoryIdentityStore()
-    service, _receipt_verifier = make_service(
+    service, receipt_verifier = make_service(
         projector=SnapshotPSReductionProjector(resolver), store=store,
     )
     contracts, records = {}, {}
