@@ -266,7 +266,10 @@ class EcologicalProofReferenceBinding:
                 not all(common_relation_frame)
                 or not (r01_frame_present or schema9_frame_present)
                 or (r01_frame_present and not all(r01_environment_frame))
-                or (schema9_frame_present and not all(schema9_semantic_frame))
+                or (schema9_frame_present and (
+                    not all(schema9_semantic_frame)
+                    or not _sha(self.environment_parameter_boundary_digest)
+                ))
                 or (r01_frame_present and schema9_frame_present)
                 or not all(_sha(item) for item in (
                     self.relation_constraint_basis_digest,
