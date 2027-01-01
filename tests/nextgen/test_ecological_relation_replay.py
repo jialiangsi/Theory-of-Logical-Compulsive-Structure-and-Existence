@@ -1100,6 +1100,52 @@ def test_schema9_generic_witness_manifest_v2_rejects_noncanonical_entry_order_on
         raise AssertionError("noncanonical witness order was normalized and accepted")
 
 
+
+
+def test_r02_source_proof_binding_accepts_schema9_frame_and_requires_semantic_fact():
+    from lcse_nextgen.ecological_relation_replay import EcologicalProofReferenceBinding
+
+    values = dict(
+        proof_ref="proof:r02:source-core-breakage",
+        source_kind="LOCAL_PROOF_CERTIFICATE",
+        participant_ref="",
+        source_scope_digest="1" * 64,
+        source_certificate_digest="2" * 64,
+        source_contract_ref="proof-target-contract:" + "3" * 64,
+        source_receipt_ref="",
+        certificate_node_ref="proof-node:r02-source-core",
+        rule_ref="rule:lcse.r02.source-core-breakage",
+        rule_version="1.0.0",
+        rule_digest="4" * 64,
+        expected_output_digest="5" * 64,
+        semantic_role="R02_SOURCE_CORE_BREAKAGE",
+        subject_ref="object:a",
+        relation_scope_basis_digest="6" * 64,
+        relation_evidence_snapshot_digest="7" * 64,
+        relation_rule_snapshot_digest="8" * 64,
+        relation_ref="relation:r02:source-transition",
+        relation_constraint_basis_digest="9" * 64,
+        proof_target_assignment_digest="a" * 64,
+        participant_refs_digest="b" * 64,
+        participant_identity_bindings_digest="c" * 64,
+        environment_parameter_boundary_digest="d" * 64,
+        relation_constraint_element_refs_digest="e" * 64,
+        relation_constraint_element_bindings_digest="f" * 64,
+        semantic_binding_digest="1" * 64,
+        obligation_witness_manifest_digest="2" * 64,
+        semantic_fact_digest="3" * 64,
+    )
+    binding = EcologicalProofReferenceBinding(**values)
+    assert binding.validate() == ()
+    missing_fact = EcologicalProofReferenceBinding(
+        **{**values, "semantic_fact_digest": ""},
+    )
+    assert "ECOLOGICAL_PROOF_REFERENCE_R02_SEMANTIC_FACT_DIGEST_REQUIRED" in missing_fact.validate()
+    unknown_role = EcologicalProofReferenceBinding(
+        **{**values, "semantic_role": "R02_UNREGISTERED_ROLE"},
+    )
+    assert "ECOLOGICAL_PROOF_REFERENCE_ROLE_SUBJECT_INVALID" in unknown_role.validate()
+
 def test_r02_semantic_binding_envelope_roundtrips_typed_transition_frame():
     from lcse_nextgen.ecological_relation_replay import EcologicalRelationSemanticBindingV1
     from lcse_nextgen.relation_semantics import (
