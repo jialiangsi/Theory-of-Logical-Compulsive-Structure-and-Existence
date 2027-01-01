@@ -593,3 +593,62 @@ def test_admission_binds_revalidated_record_to_immutable_historical_certificate(
     assert not EcologicalRelationAdmissionGate._revalidated_certificate_matches_historical_proof(
         historical, wrong_ref_proof, certificate,
     )
+
+
+
+def test_r02_admission_requires_nested_gamma0_source_identity_attestation():
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
+    from lcse_nextgen.relation_semantics import EcologicalRelationKind
+
+    dependency = _Dependency()
+    gate = EcologicalRelationAdmissionGate(
+        target_contract_store=dependency,
+        target_contract_verifier=dependency,
+        artifact_store=dependency,
+        certificate_store=dependency,
+        revalidation_store=dependency,
+        receipt_verifier=dependency,
+        local_scope_store=dependency,
+        evidence_store=dependency,
+        rule_store=dependency,
+        identity_record_store=dependency,
+        identity_receipt_verifier=dependency,
+        identity_contract_store=dependency,
+        identity_contract_verifier=dependency,
+    )
+    participants = ("object:a", "object:b")
+    frame = SimpleNamespace(
+        source_ref="object:a",
+        validate=lambda _participants: (),
+    )
+    artifact = SimpleNamespace(
+        schema_version="lcse-ecological-relation-proof/9",
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        participant_refs=participants,
+        participant_identity_bindings=tuple(
+            SimpleNamespace(participant_ref=ref) for ref in participants
+        ),
+        relation_semantic_binding=SimpleNamespace(environment_evolution_frame=frame),
+        obligation_bindings=(
+            SimpleNamespace(
+                obligation_kind="SOURCE_CORE_BREAKAGE",
+                required_proof_refs=("proof:r02:source-breakage",),
+            ),
+        ),
+    )
+    scope = SimpleNamespace(
+        identity_lock_required=True,
+        identity_target_refs=participants,
+        scope_id="scope:r02",
+    )
+    try:
+        gate._verify_participant_identity_bindings(
+            artifact, scope, "tenant:r02", datetime.now(timezone.utc),
+            proof_reference_attestations=(),
+        )
+    except ValueError as exc:
+        assert "ECOLOGICAL_ADMISSION_R02_GAMMA0_BASELINE_ATTESTATION_MISSING_OR_AMBIGUOUS" in str(exc)
+    else:
+        raise AssertionError("R02 admission accepted source A without a nested Γ0 P_id attestation")
