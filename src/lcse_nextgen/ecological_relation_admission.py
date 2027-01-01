@@ -515,6 +515,7 @@ class EcologicalRelationAdmissionGate:
                     "lcse-ecological-relation-proof/6",
                     "lcse-ecological-relation-proof/7",
                     "lcse-ecological-relation-proof/8",
+                    "lcse-ecological-relation-proof/9",
                 }
                 or artifact.content_digest != artifact_digest
                 or artifact.validate()
@@ -568,12 +569,16 @@ class EcologicalRelationAdmissionGate:
                 raise ValueError("ECOLOGICAL_ADMISSION_ARTIFACT_BINDING_INVALID")
             verified_refs, participant_identity_evidence = self._verify_participant_identity_bindings(
                 artifact, scope_snapshot, tenant, now,
+                proof_reference_attestations=(
+                    proof_replay_bundle.ecological_proof_reference_attestations
+                    if isinstance(proof_replay_bundle, ProofReplayInputBundle) else ()
+                ),
             )
             semantic_availability = ecological_relation_availability(constraint.relation_kind)
             semantic_attestations = ()
             semantic_verified_proofs = ()
             semantic_verified_p_id_receipts = ()
-            if constraint.relation_kind.value == "ENVIRONMENT_DERIVATION":
+            if constraint.relation_kind.value in {"ENVIRONMENT_DERIVATION", "ENVIRONMENT_EVOLUTION"}:
                 if not isinstance(proof_replay_bundle, ProofReplayInputBundle):
                     if not preflight_only:
                         if (
