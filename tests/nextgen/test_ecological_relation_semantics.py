@@ -2246,3 +2246,182 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
         allow_unformalized_candidate=True,
     )
     assert result.status is EcologicalRelationSemanticStatus.PROVEN, result
+
+
+
+def test_r02_admission_reads_source_p_id_at_gamma0_and_successor_at_gamma1():
+    from lcse_nextgen.ecological_relation_admission import EcologicalRelationAdmissionGate
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalParticipantIdentityProofBinding,
+        EcologicalRelationSemanticBindingV1,
+    )
+
+    (
+        relation_ref, parameter_ref, baseline_scope, expanded_scope,
+        evidence_snapshot, contracts, records, baseline_value_digest, expanded_value_digest,
+        resolver, identity_store, contract_verifier, receipt_verifier,
+    ) = _r02_temporal_identity_fixture()
+    participants = ("object:a", "object:b")
+    source_ref, successor_ref = participants
+    source_breakage_ref = "proof:r02:source-core-breakage"
+    transition_order_ref = "proof:r02:transition-order"
+    noninheritance_ref = "proof:r02:target-noninheritance:object-b"
+    necessity_ref = "proof:r02:transition-necessity:object-b"
+    boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+        parameter_ref=parameter_ref,
+        baseline_value_digest=baseline_value_digest,
+        expanded_value_digest=expanded_value_digest,
+        baseline_scope_basis_digest=baseline_scope.relation_basis_digest,
+        expanded_scope_basis_digest=expanded_scope.relation_basis_digest,
+        baseline_object_domain_digest=baseline_scope.object_domain.snapshot_digest,
+        expanded_object_domain_digest=expanded_scope.object_domain.snapshot_digest,
+        baseline_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+        expanded_evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
+        baseline_rule_snapshot_digest=dict(baseline_scope.parameter_digests)["rule_snapshot"],
+        expanded_rule_snapshot_digest=dict(expanded_scope.parameter_digests)["rule_snapshot"],
+        logic_layer_ref=expanded_scope.logic_layer_ref,
+        precision_ref=expanded_scope.semantic_domain.precision_ref,
+        limiting_standard_ref=expanded_scope.limiting_standard_ref,
+        application_range_ref=expanded_scope.application_range_ref,
+        time_window_ref=expanded_scope.time_window_ref,
+        rank_ref=expanded_scope.rank_ref,
+    )
+    frame = EcologicalEnvironmentEvolutionTransitionFrameV2(
+        source_ref=source_ref,
+        successor_refs=(successor_ref,),
+        environment_parameter_boundary=boundary,
+        source_identity_before_digest=records[source_ref].projection_digest,
+        source_transition_result_digest=digest({
+            "source_ref": source_ref,
+            "transition": "core-breakage-and-category-alienation",
+            "parameter_boundary_digest": boundary.boundary_digest,
+        }),
+        transition_order_digest=digest({
+            "source_ref": source_ref,
+            "successor_refs": (successor_ref,),
+            "order": "gamma0-before-gamma1",
+        }),
+        successor_identity_projection_digests=(
+            (successor_ref, records[successor_ref].projection_digest),
+        ),
+        transition_order_proof_ref=transition_order_ref,
+        successor_proof_bindings=(
+            EcologicalEnvironmentEvolutionSuccessorProofBindingV1(
+                successor_ref=successor_ref,
+                identity_noninheritance_proof_ref=noninheritance_ref,
+                transition_necessity_proof_ref=necessity_ref,
+            ),
+        ),
+    )
+    assert frame.validate(participants) == ()
+    semantic_binding = EcologicalRelationSemanticBindingV1(
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        variant_schema="lcse-r02-environment-evolution-frame/2",
+        environment_evolution_frame=frame,
+    )
+    assert semantic_binding.validate(participants) == ()
+
+    identity_bindings = tuple(
+        EcologicalParticipantIdentityProofBinding(
+            participant_ref=participant,
+            proof_ref=record.receipt.receipt_ref.replace(
+                "p-id-receipt-sha256:", "proof:p-id:",
+            ),
+            receipt_ref=record.receipt.receipt_ref,
+            identity_contract_ref=contracts[participant].contract_ref,
+            identity_scope_digest=(
+                baseline_scope if participant == source_ref else expanded_scope
+            ).to_identity_local_scope(participant).scope_digest,
+            certificate_digest=record.receipt.certificate_digest,
+            checker_version=record.receipt.checker_version,
+            candidate_language_digest=record.receipt.candidate_language_digest,
+            candidate_language_complete="true",
+        )
+        for participant, record in (
+            (source_ref, records[source_ref]),
+            (successor_ref, records[successor_ref]),
+        )
+    )
+    source_binding = identity_bindings[0]
+    baseline_attestation = SimpleNamespace(
+        relation_ref=relation_ref,
+        parent_proof_ref=source_breakage_ref,
+        binding=SimpleNamespace(
+            source_kind="P_ID_RECEIPT",
+            participant_ref=source_ref,
+            semantic_role="PARTICIPANT_P_ID_IDENTITY",
+            subject_ref=source_ref,
+            proof_ref=source_binding.proof_ref,
+            source_scope_digest=source_binding.identity_scope_digest,
+        ),
+        source_scope_snapshot=baseline_scope,
+        source_evidence_snapshot=evidence_snapshot,
+        identity_contract=contracts[source_ref],
+        identity_record=records[source_ref],
+        validate=lambda: (),
+    )
+    artifact = SimpleNamespace(
+        schema_version="lcse-ecological-relation-proof/9",
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        relation_ref=relation_ref,
+        participant_refs=participants,
+        participant_identity_bindings=identity_bindings,
+        relation_semantic_binding=semantic_binding,
+        obligation_bindings=(
+            SimpleNamespace(
+                obligation_kind="SOURCE_CORE_BREAKAGE",
+                required_proof_refs=(source_breakage_ref,),
+            ),
+        ),
+    )
+
+    def _noop(*_args, **_kwargs):
+        return None
+
+    dummy = SimpleNamespace(
+        get=_noop,
+        get_by_digest=_noop,
+        get_plan=_noop,
+        get_task_record=_noop,
+        get_receipt=_noop,
+        get_proof=_noop,
+        get_scope=_noop,
+        snapshot=_noop,
+        verify=_noop,
+        verify_integrity=lambda *_args, **_kwargs: True,
+    )
+    identity_record_store = SimpleNamespace(
+        get=identity_store.get,
+        verify_integrity=lambda *_args, **_kwargs: True,
+    )
+    identity_contract_store = SimpleNamespace(
+        get=resolver.contract_store.get,
+        verify_integrity=lambda *_args, **_kwargs: True,
+    )
+    gate = EcologicalRelationAdmissionGate(
+        target_contract_store=dummy,
+        target_contract_verifier=dummy,
+        artifact_store=dummy,
+        certificate_store=dummy,
+        revalidation_store=dummy,
+        receipt_verifier=dummy,
+        local_scope_store=dummy,
+        evidence_store=dummy,
+        rule_store=dummy,
+        identity_record_store=identity_record_store,
+        identity_receipt_verifier=receipt_verifier,
+        identity_contract_store=identity_contract_store,
+        identity_contract_verifier=contract_verifier,
+        allow_unformalized_candidate=True,
+    )
+    verified, identity_evidence = gate._verify_participant_identity_bindings(
+        artifact,
+        expanded_scope,
+        expanded_scope.tenant_ref,
+        NOW,
+        proof_reference_attestations=(baseline_attestation,),
+    )
+    expected_refs = tuple(sorted(item.proof_ref for item in identity_bindings))
+    assert verified == expected_refs
+    assert identity_evidence[source_ref] == (contracts[source_ref], records[source_ref])
+    assert identity_evidence[successor_ref] == (contracts[successor_ref], records[successor_ref])
