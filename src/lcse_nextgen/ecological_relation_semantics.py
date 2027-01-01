@@ -3261,11 +3261,16 @@ def _environment_evolution_semantics(
                     "effect": "RELATION_COLLAPSED",
                 }),
             })
-        if any(facts.get(key) != value for key, value in expected_facts.items()):
+        expected_facts["frame_digest"] = frame.content_digest
+        if facts != expected_facts:
             return result(EcologicalRelationSemanticStatus.REJECTED,
                           "ECOLOGICAL_R02_WITNESS_FACT_RECOMPUTATION_MISMATCH",
                           extensions=tuple(successor_extensions),
-                          proof_context={"witness": (kind, subject), "expected_facts": expected_facts})
+                          proof_context={
+                              "witness": (kind, subject),
+                              "expected_facts": expected_facts,
+                              "actual_facts": facts,
+                          })
 
     proof_bindings = {item.proof_ref: item for item in artifact.proof_reference_bindings}
     expected_role_subjects = {}
