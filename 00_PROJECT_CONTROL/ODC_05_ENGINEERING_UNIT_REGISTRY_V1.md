@@ -492,3 +492,28 @@ After this positive fixture: same-artifact PostgreSQL put/get and digest parity 
 **R02-POSITIVE-S9-FIXTURE** — adapt the existing V6/P_ID/attestation fixture owners. Use the real nested Γ0 source receipt/scope/evidence, independent Γ1 successor receipts, separate typed source-core/category proofs, exact role/subject/fact bindings, R(S_n) V2 elements, manifest V2 and root certificate. The same artifact must return semantic PROVEN and pass temporal AdmissionGate candidate mode. Do not clone the R01 harness or use synthetic proof-ref substitution.
 
 After this fixture: same-artifact PostgreSQL put/get and digest parity → isolated V6 PASS → Coordinator → AdmissionGate → authorized SIR → R02 adversarial/invalidation matrix → ACCEPTED/FROZEN. R03–R11 remain sequentially blocked. #5/#6 remain reused; #14 remains excluded.
+
+
+## 18. R02 all-role fact-binding and schema/9 multi-subject root checkpoint — 2027-01-01
+
+- Verified code/test HEAD: `562518e971cbe2d03e9e16c2cba3b80336beb8e8afc491b5ead7a3b7fd09cc64`; branch `research/r01-current-recovery-2026-12-29`; repository API `pushed_at=2027-01-01T06:19:55Z`.
+- CI [53099768221](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53099768221) SUCCESS 5/5. Python 3.11/3.12/3.13 each: 1055 passed, 7 skipped, 1 warning. PostgreSQL 16 and Alpha Compose/API acceptance jobs both succeeded.
+- R02-S9-ART1 now propagates `semantic_binding_digest` through the shared proof-reference leaf and schema/9 obligation expression. Root composer V4 permits multiple subject-bearing witness nodes for one obligation kind while preserving exact expected-kind coverage and bounded fan-in.
+- R02-SEM-EVAL now independently recomputes `semantic_fact_digest` for every participant P_ID identity and every R02 local-proof role: identity independence, R(S_n) establishment, scope/evidence/rule/parameter binding, denial collapse, participant P_ID denial, non-substitution, environment parameter anchor, source core breakage, categorical alienation, target identity noninheritance, transition necessity and transition order. A tampered non-substitution fact digest is explicitly rejected as INCONCLUSIVE.
+- The evaluator also requires the actual verified P_ID receipt-ref set to cover the Γ0 source receipt and every Γ1 successor receipt; artifact declarations are not treated as proof of verification.
+- The existing signed Γ0/Γ1 identity-mechanics regression inside the shared R01 fixture is only a reuse regression for the identity/attestation mechanism. It is not an R02 source-core-breakage proof and is not counted as the R02 positive artifact.
+
+### Child-unit status
+
+| Child unit | State | Boundary |
+|---|---|---|
+| R02-S9-WM2 | COMPONENT IMPLEMENTED / CI VERIFIED | Shared witness manifest V2; exact `(obligation_kind, subject_ref)` coverage |
+| R02-S9-ART1 | COMPONENT IMPLEMENTED / CI VERIFIED | Schema/9 semantic-binding propagation; multi-subject root V4; shared PostgreSQL payload parser and V6 hydration |
+| R02-SEM-EVAL | CANDIDATE IMPLEMENTED / CI VERIFIED | Γ0/Γ1 receipt coverage; independent role/subject/fact recomputation for all R02 proof roles |
+| R02-ADM-TEMPORAL | CANDIDATE IMPLEMENTED / CI VERIFIED | Existing stores; nested Γ0 source identity; independent Γ1 successor identities |
+| R02-V6-INT | CANDIDATE IMPLEMENTED / CI VERIFIED | Shared V6 trust profile and Coordinator transitive source closure; candidate switch remains default false |
+| R02-POSITIVE-S9-FIXTURE | OPEN | One real source-grounded artifact through semantic PROVEN and temporal AdmissionGate candidate path |
+
+**R02 aggregate state: ACTIVE / NOT ACCEPTED.** The positive artifact is still the next unit. It must use the existing V6/P_ID/attestation fixture owner, a real nested Γ0 baseline receipt/scope/evidence, independent Γ1 successor receipts, all exact role/subject/fact-bound local proof refs, typed R(S_n) V2 elements, manifest V2 and root certificate. Keep relation-level rule snapshot commitment distinct from each local source replay bundle/receipt to avoid circular fact-digest commitments.
+
+After the positive fixture: same-artifact PostgreSQL put/get and digest parity → isolated V6 PASS → Coordinator PROVEN → AdmissionGate SATISFIED → authorized SIR handoff → adversarial/invalidation matrix → R02 ACCEPTED/FROZEN. R03–R11 remain blocked and sequential. R01 remains frozen. #5/#6 remain reused. #14 remains outside the thirteen same-rank relations.

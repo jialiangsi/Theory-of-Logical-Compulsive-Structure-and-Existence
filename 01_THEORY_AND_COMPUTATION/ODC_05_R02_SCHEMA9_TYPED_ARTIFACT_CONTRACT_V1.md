@@ -158,3 +158,43 @@ This section supersedes the earlier component-level V2 frame description for R02
 Verified code/test checkpoint before this documentation commit: branch research/r01-current-recovery-2026-12-29, HEAD c6a0e29b0f764177eff6764eb9e13e130057e13b9f4a1ff6d58fb7cba61c5357, repository API pushed_at=2027-01-01T04:12:59Z. CI [53086897071](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53086897071) SUCCESS 5/5: Python 3.11/3.12/3.13 each 1054 passed, 7 skipped, 1 warning; PostgreSQL 16 tenant/RLS/store integration 86 passed; Alpha Compose/API acceptance 86 passed.
 
 **Acceptance boundary:** this is a component implementation and regression checkpoint only. It does not establish a positive source-grounded Schema/9 R02 artifact, R02 ACCEPTED/FROZEN, or ODC-05 closure. The next single task remains the positive source-grounded fixture using the existing V6/P_ID/attestation fixture owners. R01 Schema/8 remains immutable; R03–R11 remain sequentially blocked.
+
+
+## 12. Canonical R02 source-proof fact commitments and multi-subject root composition — 2027-01-01
+
+### 12.1 Every R02 source-proof role has an independently recomputed semantic fact
+
+A non-empty `semantic_fact_digest` is not sufficient. The relation semantic evaluator recomputes the expected digest for every participant identity and every R02 local-proof role, then compares it with the attested `EcologicalProofReferenceBinding.semantic_fact_digest`. Any mismatch is `INCONCLUSIVE`; no role may pass merely because its role name, subject, or V6 receipt exists.
+
+| Proof role | Required `semantic_fact_digest` |
+|---|---|
+| `PARTICIPANT_P_ID_IDENTITY` | Exact participant projection digest from the corresponding Γ0 source receipt or Γ1 successor receipt |
+| `R02_PARTICIPANT_IDENTITY_INDEPENDENCE` | `digest({"schema":"lcse-r02-participant-identity-independence-fact/1","participant_ref":subject,"participant_projection_digest":own_projection,"other_participant_projection_digests":sorted_peer_projection_pairs,"relation_constraint_basis_digest":basis_digest})` |
+| `R02_RSN_ELEMENT_ESTABLISHMENT` | Exact typed element `constraint_body_digest` |
+| `R02_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING` | `digest({"schema":"lcse-r02-scope-evidence-rule-parameter-binding-fact/1","scope_id":scope_id,"scope_basis_digest":scope_basis_digest,"evidence_snapshot_digest":evidence_digest,"rule_snapshot_digest":rule_snapshot_digest,"parameter_boundary_digest":boundary_digest})` |
+| `R02_RSN_ELEMENT_DENIAL_COLLAPSE` | Exact typed element `denial_witness_digest` |
+| `R02_PARTICIPANT_P_ID_DENIAL` | `digest({"schema":"lcse-r02-participant-p-id-denial-fact/1","relation_ref":relation_ref,"element_ref":element_ref,"participant_ref":subject,"denial_witness_digest":denial_digest,"counterfactual_scope_digest":scope_digest,"counterfactual_evidence_snapshot_digest":evidence_digest,"counterfactual_object_domain_digest":object_domain_digest,"counterfactual_relation_basis_digest":relation_basis_digest,"effect":"PARTICIPANT_IDENTITY_COLLAPSED"})` |
+| `R02_RSN_ELEMENT_NON_SUBSTITUTION` | Exact typed element `non_substitution_witness_digest` |
+| `R02_ENVIRONMENT_PARAMETER_ANCHOR` | Exact `EcologicalEnvironmentParameterBoundaryV1.boundary_digest` |
+| `R02_SOURCE_CORE_BREAKAGE` | Exact `source_transition_result.core_breakage_fact_digest` |
+| `R02_SOURCE_CATEGORICAL_ALIENATION` | Exact `source_transition_result.category_alienation_fact_digest` |
+| `R02_TARGET_IDENTITY_NONINHERITANCE` | `digest({"schema":"lcse-r02-target-identity-noninheritance-fact/1","source_identity_before_digest":source_identity_digest,"successor_ref":subject,"successor_identity_projection_digest":successor_projection_digest,"noninheritance_proof_ref":proof_ref})` |
+| `R02_TRANSITION_NECESSITY` | `digest({"schema":"lcse-r02-transition-necessity-fact/1","successor_ref":subject,"successor_identity_projection_digest":successor_projection_digest,"transition_order_digest":transition_order_digest,"necessity_proof_ref":proof_ref})` |
+| `R02_TRANSITION_ORDER` | Exact `frame.transition_order_digest` |
+
+All `digest(...)` expressions use the repository's canonical `eag_ps.digest` encoding. The exact keys and values above are part of the schema/9 contract. The source certificate root assignment must carry the same digest; the local source attestation and signed V6 source-revalidation receipt must authenticate that source certificate. The relation evaluator then independently recomputes the expected value from the typed relation frame, scope, evidence, element and participant projections.
+
+### 12.2 Relation rule snapshot and source replay bundle are distinct commitments
+
+`relation_rule_snapshot_digest` in the R02 frame and relation artifact refers to the published relation-level rule snapshot used for the R02 obligation expressions and relation root. Each local source proof is independently authenticated by its `EcologicalProofReferenceAttestation`, `source_replay_bundle_digest`, and signed `source_revalidation_receipt.input_bundle_digest`; these bind the source task's own frozen scope/evidence/rule inputs.
+
+Do not create a digest cycle by embedding a boundary-dependent `semantic_fact_digest` as a constant in a finite-rule expression whose own digest is included in that same relation-level rule snapshot. The positive fixture must freeze the relation-level frame inputs and use the existing source-attestation/V6 closure contract to authenticate local source proofs. Where source proof replay uses a distinct source snapshot, keep that snapshot bound by its source replay bundle and receipt; never substitute it for `relation_rule_snapshot_digest`. This is a separation of commitments within the shared V6/proof infrastructure, not a second proof engine.
+
+### 12.3 Schema/9 obligation/root composition
+
+- The shared proof-reference output now carries `semantic_binding_digest`; the schema/9 obligation expression copies it from the proof-reference leaf into `relation_semantic_binding_digest`.
+- Root composer V4 accepts multiple witness-bearing obligation nodes for one `obligation_kind`, with at least one node for every expected kind and the existing bounded input budget. This is required when the manifest contains several `subject_ref` values for a single obligation kind.
+- Exact `(obligation_kind, subject_ref)` manifest coverage remains independently recomputed by the semantic evaluator. Root composition alone is not acceptance.
+- These are refinements of the shared Schema/9 artifact, proof-reference and root-composition path; no per-relation engine or proof store is introduced.
+
+**Acceptance remains unchanged:** R02 is ACTIVE / NOT ACCEPTED until one real source-grounded Schema/9 artifact passes semantic evaluation, temporal AdmissionGate, same-artifact PostgreSQL roundtrip, V6, Coordinator, authorized SIR and the adversarial matrix.

@@ -375,3 +375,10 @@ The generic graph RelationKind vocabulary and the thirteen LCSE ecological relat
 ## Witness evidence boundary
 
 Witness payloads are candidate evidence attached to the relation artifact/proof graph, not source-proof attestations. The source proof DAG must still be independently resolved and attested. The relation semantic verifier independently recomputes each witness from the frozen P(S)/P_id projections, relation element bindings, environment binding, scope and evidence. A witness manifest digest in ProofCertificateV2 binds the exact witness set but does not itself prove semantic truth.
+
+
+## R02 A10-3 participant-impact path resolution — 2027-01-01
+
+The R02 implementation uses the participant identity-collapse (CA) branch of the A10-3 impact requirement. The shared typed element input's schema/3 extension carries `p_id_denial_subject_bindings`; validation requires an exact subject mapping to `ca_participant_refs). For each retained R(S_n) element, the R02 semantic evaluator independently recomputes the denial witness and participant-specific P_ID-denial semantic fact digest, including the counterfactual scope, evidence, object-domain and relation-basis commitments. The corresponding local proof must be V6-attested and bound to that exact fact.
+
+The source's categorical alienation is separately proved by `R02_SOURCE_CATEGORICAL_ALIENATION`; it does not substitute for the per-element A10-3 participant-impact proof. For R02, the typed CA path is therefore the selected and sufficient impact branch. A separate category-boundary-misalignment branch is not added to R02 merely as a duplicate alternative. If another relation later requires that alternative, extend the shared element/boundary schema once and reuse it across relations rather than introducing a relation-specific proof subsystem.

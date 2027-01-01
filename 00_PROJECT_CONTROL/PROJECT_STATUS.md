@@ -976,3 +976,14 @@ These are component candidate gates only. A positive source-grounded Schema/9 ar
 **Next single task:** R02-POSITIVE-S9-FIXTURE. Adapt the existing V6/P_ID/attestation fixture owners (do not clone the R01 harness) to produce one artifact containing the nested Γ0 source receipt and baseline scope/evidence, independent Γ1 successor receipts, distinct typed source-core/category proofs, exact role/subject/fact-bound local proofs, typed R(S_n) elements, witness manifest V2 and root certificate. Prove semantic PROVEN and temporal admission against that same artifact; then continue it through PostgreSQL → V6 → Coordinator → AdmissionGate → SIR before adversarial closure and R02 freeze.
 
 ODC-05 remains OPEN. SCO remains blocked until ODC-05 closes. R03–R11 remain blocked until their predecessors are accepted and frozen.
+
+
+## 2027-01-01 verified R02 all-role semantic fact checkpoint
+
+- Verified code/test HEAD: `562518e971cbe2d03e9e16c2cba3b80336beb8e8afc491b5ead7a3b7fd09cc64` on `research/r01-current-recovery-2026-12-29`; repository API `pushed_at=2027-01-01T06:19:55Z`.
+- CI [53099768221](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53099768221) SUCCESS 5/5. Python 3.11/3.12/3.13 each report 1055 passed, 7 skipped, 1 warning; PostgreSQL 16 and Alpha Compose/API acceptance succeeded.
+- Shared Schema/9 proof-reference output now includes `semantic_binding_digest`, and the obligation expression copies it into the root-consistent relation semantic frame. Root composer V4 permits multiple subject witness nodes per obligation kind while preserving exact expected-kind coverage.
+- R02 semantic evaluation now independently recomputes role-specific semantic fact digests for every participant P_ID proof and every local proof role. Tampering a local proof fact digest is rejected as INCONCLUSIVE. It also requires the verified P_ID receipt set to cover Γ0 source identity and all Γ1 successors.
+- The existing temporal identity regression in the shared R01 fixture validates only the reusable signed identity/attestation mechanism; it is not an R02 source-core-breakage proof or a positive R02 artifact.
+
+**Current project status remains PRE-ALPHA / RESEARCH KERNEL, not Production GA. R02 remains ACTIVE / NOT ACCEPTED.** The next open unit is R02-POSITIVE-S9-FIXTURE: one real source-grounded Schema/9 artifact through semantic PROVEN and temporal AdmissionGate candidate-path acceptance. Same-artifact PostgreSQL, V6, Coordinator, AdmissionGate, SIR, adversarial/invalidation and R02 freeze remain open. R03–R11 remain blocked. R01 remains frozen. #14 remains excluded from the thirteen same-rank relations.

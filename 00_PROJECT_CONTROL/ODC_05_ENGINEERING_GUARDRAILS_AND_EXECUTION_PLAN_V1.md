@@ -692,3 +692,14 @@ Verified code/test HEAD before this documentation synchronization: c6a0e29b0f764
 - Do not start R03 until R02 is positive-source-fixture verified, durably persisted/replayed through the shared path, adversarially closed and formally frozen.
 
 The current component tests do not close R02. The immediate next unit remains R02-POSITIVE-S9-FIXTURE using existing fixture owners, followed by same-artifact PostgreSQL → V6 → Coordinator → AdmissionGate → SIR acceptance and the R02 adversarial matrix.
+
+
+## 18. R02 fact-digest and snapshot-cycle guardrails — 2027-01-01
+
+1. Every R02 source-proof binding must carry the exact role-specific `semantic_fact_digest` defined by the R02 typed artifact contract. The semantic evaluator independently recomputes all role facts from the relation frame, participant projections, scope/evidence/rule anchors and typed R(S_n) element witnesses. A non-empty digest, role label, subject label or V6 PASS alone is insufficient.
+2. The Γ0 source P_ID receipt and every Γ1 successor P_ID receipt must appear in the actual verified receipt set. Do not derive a verified set from the artifact's own declarations.
+3. Schema/9 obligation roots may contain multiple witness-bearing nodes for one obligation kind when the manifest has multiple subjects. Every expected kind must still be represented; exact `(obligation_kind, subject_ref)` coverage is checked by the shared semantic evaluator.
+4. Keep the relation-level rule snapshot commitment separate from each local source proof's source replay bundle/receipt commitment. Do not put a boundary-dependent fact digest constant into a finite-rule expression whose digest contributes to the same boundary's relation rule snapshot. The local source attestation and signed V6 source-revalidation receipt remain the authority for the source task; the relation binding separately commits to the relation-level rule snapshot.
+5. All work remains inside the existing shared V6, ProofCertificateV2, source-attestation, PostgreSQL, AdmissionGate, Coordinator and SIR paths. No relation-specific proof engine, parallel source-closure system or duplicate integration harness may be created.
+
+R02 remains ACTIVE / NOT ACCEPTED. The next unit is the existing R02-POSITIVE-S9-FIXTURE, adapting the existing V6/P_ID/attestation fixture owner. Do not reopen R01 or begin R03.
