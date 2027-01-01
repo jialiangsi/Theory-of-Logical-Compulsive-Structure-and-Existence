@@ -121,6 +121,107 @@ def _relation_fixture(kind, *, target_extensions=None):
     return scope, evidence_snapshot, constraint, identity_evidence
 
 
+
+
+def _r02_temporal_identity_fixture():
+    baseline_scope, evidence_snapshot, resolver, base_contract, _, contract_signer = _evidence_backed_fixture()
+    relation_ref = "relation:r02:gamma0-gamma1-fixture"
+    parameter_ref = "parameter:r02:environment-state"
+    baseline_value_digest = digest({"environment_parameter": "gamma0"})
+    expanded_value_digest = digest({"environment_parameter": "gamma1"})
+    baseline_domain = replace(
+        baseline_scope.semantic_domain,
+        bindings=tuple(sorted((
+            *baseline_scope.semantic_domain.bindings,
+            SemanticBinding(parameter_ref, "CONSTRAINT", "v1", baseline_value_digest),
+        ), key=lambda item: item.semantic_ref)),
+    )
+    expanded_domain = replace(
+        baseline_scope.semantic_domain,
+        bindings=tuple(sorted((
+            *baseline_scope.semantic_domain.bindings,
+            SemanticBinding(parameter_ref, "CONSTRAINT", "v1", expanded_value_digest),
+            SemanticBinding(
+                relation_ref, "RELATION", "v1",
+                digest({"relation_ref": relation_ref, "kind": "ENVIRONMENT_EVOLUTION"}),
+            ),
+        ), key=lambda item: item.semantic_ref)),
+    )
+    baseline_scope = replace(
+        baseline_scope,
+        identity_lock_required=True,
+        identity_target_refs=("object:a",),
+        semantic_domain=baseline_domain,
+    )
+    expanded_scope = replace(
+        baseline_scope,
+        identity_target_refs=("object:a", "object:b"),
+        semantic_domain=expanded_domain,
+    )
+    assert baseline_scope.validate() == ()
+    assert expanded_scope.validate() == ()
+
+    store = MemoryIdentityStore()
+    service, _receipt_verifier = make_service(
+        projector=SnapshotPSReductionProjector(resolver), store=store,
+    )
+    contracts, records = {}, {}
+    for participant, participant_scope in (
+        ("object:a", baseline_scope),
+        ("object:b", expanded_scope),
+    ):
+        body = {
+            key: value for key, value in base_contract.body().items()
+            if key not in {"issuer_ref", "verifier_id"}
+        }
+        body.update({
+            "scope_digest": participant_scope.to_identity_local_scope(participant).scope_digest,
+            "target_structure_ref": participant,
+            "target_extension": (participant,),
+        })
+        contract = contract_signer.sign(body)
+        assert resolver.contract_store.put(contract) is True
+        result = service.reduce(
+            participant_scope, evidence_snapshot,
+            target_structure_ref=participant, now=NOW,
+        )
+        assert result.locked is True, result.issues
+        record = store.get(result.receipt_ref)
+        assert record is not None and record.validate() == ()
+        contracts[participant], records[participant] = contract, record
+    return (
+        relation_ref, parameter_ref, baseline_scope, expanded_scope,
+        evidence_snapshot, contracts, records,
+        baseline_value_digest, expanded_value_digest,
+    )
+
+
+def test_r02_source_identity_is_reconstructed_at_gamma0_and_successor_at_gamma1():
+    (
+        _relation_ref, _parameter_ref, baseline_scope, expanded_scope,
+        evidence_snapshot, contracts, records, _baseline_value, _expanded_value,
+    ) = _r02_temporal_identity_fixture()
+    from lcse_nextgen.ecological_relation_semantics import _participant_projection
+
+    source = _participant_projection(
+        "object:a", contracts["object:a"], records["object:a"],
+        baseline_scope,
+        tuple(sorted(entry.object_ref for entry in baseline_scope.object_domain.entries)),
+        evidence_snapshot.snapshot_digest,
+    )
+    successor = _participant_projection(
+        "object:b", contracts["object:b"], records["object:b"],
+        expanded_scope,
+        tuple(sorted(entry.object_ref for entry in expanded_scope.object_domain.entries)),
+        evidence_snapshot.snapshot_digest,
+    )
+    assert source is not None
+    assert successor is not None
+    assert source.extension == ("object:a",)
+    assert successor.extension == ("object:b",)
+    assert source.universe == successor.universe
+    assert records["object:a"].projection_digest != records["object:b"].projection_digest
+
 def test_rsn_element_proof_v2_binds_boundaries_counterfactual_denial_and_non_substitution():
     relation_ref = "relation:r01:element-contract-test"
     participants = ("object:a", "object:b")
