@@ -7781,7 +7781,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             )),
         )
         baseline_reference_node = ProofCertificateNodeV2(
-            node_ref="proof-node:two-pid-r02:gamma0-source-identity",
+            node_ref=baseline_binding.certificate_node_ref,
             rule_ref=baseline_binding.rule_ref,
             rule_version=baseline_binding.rule_version,
             rule_digest=baseline_binding.rule_digest,
