@@ -24,6 +24,7 @@ from .ps_identity import PSIdentityRecord
 from .ps_identity_sources import PSIdentityTargetContractV1
 from .relation_semantics import (
     EcologicalRelationConstraint, EcologicalRelationKind,
+    EcologicalEnvironmentEvolutionTransitionFrameV3,
     ecological_relation_availability,
 )
 from .ecological_relation_semantics import (
@@ -210,15 +211,33 @@ class EcologicalRelationAdmissionGate:
         if r02:
             binding = artifact.relation_semantic_binding
             frame = getattr(binding, "environment_evolution_frame", None)
-            if frame is None or frame.validate(artifact.participant_refs):
+            if (
+                not isinstance(frame, EcologicalEnvironmentEvolutionTransitionFrameV3)
+                or frame.validate(artifact.participant_refs)
+            ):
                 raise ValueError("ECOLOGICAL_ADMISSION_R02_TRANSITION_FRAME_INVALID")
             source_ref = frame.source_ref
             breakage_bindings = tuple(
                 item for item in artifact.obligation_bindings
                 if item.obligation_kind == "SOURCE_CORE_BREAKAGE"
             )
-            if len(breakage_bindings) != 1 or len(breakage_bindings[0].required_proof_refs) != 1:
-                raise ValueError("ECOLOGICAL_ADMISSION_R02_SOURCE_CORE_PROOF_BINDING_INVALID")
+            alienation_bindings = tuple(
+                item for item in artifact.obligation_bindings
+                if item.obligation_kind == "SOURCE_CATEGORICAL_ALIENATION"
+            )
+            if (
+                len(breakage_bindings) != 1
+                or len(breakage_bindings[0].required_proof_refs) != 1
+                or len(alienation_bindings) != 1
+                or len(alienation_bindings[0].required_proof_refs) != 1
+                or breakage_bindings[0].required_proof_refs[0]
+                    != frame.source_transition_result.source_core_breakage_proof_ref
+                or alienation_bindings[0].required_proof_refs[0]
+                    != frame.source_transition_result.source_category_alienation_proof_ref
+                or breakage_bindings[0].required_proof_refs[0]
+                    == alienation_bindings[0].required_proof_refs[0]
+            ):
+                raise ValueError("ECOLOGICAL_ADMISSION_R02_SOURCE_TRANSITION_PROOF_BINDING_INVALID")
             source_core_proof_ref = breakage_bindings[0].required_proof_refs[0]
             baseline_candidates = tuple(
                 item for item in proof_reference_attestations
