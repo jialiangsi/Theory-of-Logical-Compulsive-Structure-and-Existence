@@ -179,6 +179,7 @@ class EcologicalRelationAdmissionGate:
     def _verify_participant_identity_bindings(
         self, artifact: EcologicalRelationProofArtifact,
         scope_snapshot: OpenDomainScopeSnapshot, tenant: str, now: datetime,
+        proof_reference_attestations: tuple[Any, ...] = (),
     ) -> tuple[tuple[str, ...], dict[str, tuple[PSIdentityTargetContractV1, PSIdentityRecord]]]:
         participants = tuple(
             item.participant_ref for item in artifact.participant_identity_bindings
@@ -191,18 +192,99 @@ class EcologicalRelationAdmissionGate:
             or expected_participants != artifact.participant_refs
             or participants != artifact.participant_refs):
             raise ValueError("ECOLOGICAL_ADMISSION_P_ID_PARTICIPANT_COVERAGE_MISMATCH")
+
+        # R02 temporal identity split: A is proven only at Γ0 using its
+        # nested baseline receipt; each B_i is independently proven at Γ1.
+        # Do not silently reinterpret A's baseline identity as a Γ1 update.
+        r02 = (
+            artifact.schema_version == "lcse-ecological-relation-proof/9"
+            and artifact.relation_kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION
+        )
+        source_ref = ""
+        baseline_attestation = None
+        baseline_scope = None
+        if r02:
+            binding = artifact.relation_semantic_binding
+            frame = getattr(binding, "environment_evolution_frame", None)
+            if frame is None or frame.validate(artifact.participant_refs):
+                raise ValueError("ECOLOGICAL_ADMISSION_R02_TRANSITION_FRAME_INVALID")
+            source_ref = frame.source_ref
+            breakage_bindings = tuple(
+                item for item in artifact.obligation_bindings
+                if item.obligation_kind == "SOURCE_CORE_BREAKAGE"
+            )
+            if len(breakage_bindings) != 1 or len(breakage_bindings[0].required_proof_refs) != 1:
+                raise ValueError("ECOLOGICAL_ADMISSION_R02_SOURCE_CORE_PROOF_BINDING_INVALID")
+            source_core_proof_ref = breakage_bindings[0].required_proof_refs[0]
+            baseline_candidates = tuple(
+                item for item in proof_reference_attestations
+                if getattr(item, "relation_ref", None) == artifact.relation_ref
+                and getattr(item, "parent_proof_ref", "") == source_core_proof_ref
+                and getattr(getattr(item, "binding", None), "source_kind", None) == "P_ID_RECEIPT"
+                and getattr(item.binding, "participant_ref", None) == source_ref
+                and getattr(item.binding, "semantic_role", None) == "PARTICIPANT_P_ID_IDENTITY"
+                and getattr(item.binding, "subject_ref", None) == source_ref
+                and getattr(item, "source_scope_snapshot", None) is not None
+                and getattr(item, "source_evidence_snapshot", None) is not None
+            )
+            if len(baseline_candidates) != 1:
+                raise ValueError("ECOLOGICAL_ADMISSION_R02_GAMMA0_BASELINE_ATTESTATION_MISSING_OR_AMBIGUOUS")
+            baseline_attestation = baseline_candidates[0]
+            if tuple(baseline_attestation.validate()):
+                raise ValueError("ECOLOGICAL_ADMISSION_R02_GAMMA0_BASELINE_ATTESTATION_INVALID")
+            baseline_scope = baseline_attestation.source_scope_snapshot
+            baseline_evidence = baseline_attestation.source_evidence_snapshot
+            boundary = frame.environment_parameter_boundary
+            if (
+                baseline_scope.validate()
+                or baseline_evidence.validate()
+                or baseline_scope.tenant_ref != tenant
+                or baseline_scope.scope_id != scope_snapshot.scope_id
+                or baseline_scope.relation_basis_digest != boundary.baseline_scope_basis_digest
+                or baseline_scope.object_domain.snapshot_digest != boundary.baseline_object_domain_digest
+                or baseline_evidence.snapshot_digest != boundary.baseline_evidence_snapshot_digest
+                or dict(baseline_scope.parameter_digests).get("rule_snapshot")
+                    != boundary.baseline_rule_snapshot_digest
+                or baseline_attestation.identity_record.projection_digest
+                    != frame.source_identity_before_digest
+            ):
+                raise ValueError("ECOLOGICAL_ADMISSION_R02_GAMMA0_BASELINE_ANCHOR_MISMATCH")
+
         verified: list[str] = []
         identity_evidence: dict[str, tuple[PSIdentityTargetContractV1, PSIdentityRecord]] = {}
         for binding in artifact.participant_identity_bindings:
-            identity_scope = scope_snapshot.to_identity_local_scope(binding.participant_ref)
+            is_baseline_source = r02 and binding.participant_ref == source_ref
+            validation_scope = baseline_scope if is_baseline_source else scope_snapshot
+            identity_scope = validation_scope.to_identity_local_scope(binding.participant_ref)
             if binding.identity_scope_digest != identity_scope.scope_digest:
-                raise ValueError("ECOLOGICAL_ADMISSION_P_ID_SCOPE_BINDING_MISMATCH")
+                raise ValueError(
+                    "ECOLOGICAL_ADMISSION_R02_GAMMA0_P_ID_SCOPE_MISMATCH"
+                    if is_baseline_source else "ECOLOGICAL_ADMISSION_P_ID_SCOPE_BINDING_MISMATCH"
+                )
             record = self.identity_record_store.get(binding.receipt_ref)
             if not isinstance(record, PSIdentityRecord) or record.validate():
                 raise ValueError("ECOLOGICAL_ADMISSION_P_ID_RECORD_INVALID")
+            if is_baseline_source:
+                attested_record = baseline_attestation.identity_record
+                attested_contract = baseline_attestation.identity_contract
+                if (
+                    not isinstance(attested_record, PSIdentityRecord)
+                    or attested_record.validate()
+                    or not isinstance(attested_contract, PSIdentityTargetContractV1)
+                    or attested_contract.validate()
+                    or record.tenant_ref != attested_record.tenant_ref
+                    or record.receipt.receipt_ref != attested_record.receipt.receipt_ref
+                    or record.receipt.signature != attested_record.receipt.signature
+                    or record.projection_digest != attested_record.projection_digest
+                    or digest(record.certificate_payload) != digest(attested_record.certificate_payload)
+                    or attested_record.projection_digest != binding_identity_digest(
+                        artifact.relation_semantic_binding.environment_evolution_frame
+                    )
+                ):
+                    raise ValueError("ECOLOGICAL_ADMISSION_R02_GAMMA0_P_ID_READBACK_MISMATCH")
             receipt = record.receipt
             identity_contract = self.identity_contract_store.get(
-                tenant, scope_snapshot.scope_id, binding.participant_ref,
+                tenant, validation_scope.scope_id, binding.participant_ref,
                 binding.identity_scope_digest,
                 contract_ref=binding.identity_contract_ref,
                 now=now,
@@ -213,30 +295,36 @@ class EcologicalRelationAdmissionGate:
                 or identity_contract.contract_ref != binding.identity_contract_ref
             ):
                 raise ValueError("ECOLOGICAL_ADMISSION_P_ID_CONTRACT_INVALID")
-            parameter_digests = dict(scope_snapshot.parameter_digests)
+            if is_baseline_source and (
+                identity_contract.contract_ref != baseline_attestation.identity_contract.contract_ref
+                or identity_contract.signature != baseline_attestation.identity_contract.signature
+                or identity_contract.scope_digest != baseline_attestation.identity_contract.scope_digest
+            ):
+                raise ValueError("ECOLOGICAL_ADMISSION_R02_GAMMA0_CONTRACT_READBACK_MISMATCH")
+            parameter_digests = dict(validation_scope.parameter_digests)
             expected_contract = {
                 "tenant_ref": tenant,
-                "scope_id": scope_snapshot.scope_id,
+                "scope_id": validation_scope.scope_id,
                 "scope_digest": identity_scope.scope_digest,
                 "target_structure_ref": binding.participant_ref,
-                "object_domain_digest": scope_snapshot.object_domain.snapshot_digest,
-                "semantic_version": scope_snapshot.semantic_domain.semantic_version,
-                "precision_ref": scope_snapshot.semantic_domain.precision_ref,
-                "logic_layer_ref": scope_snapshot.logic_layer_ref,
-                "limiting_standard_ref": scope_snapshot.limiting_standard_ref,
-                "application_range_ref": scope_snapshot.application_range_ref,
-                "time_window_ref": scope_snapshot.time_window_ref,
-                "rank_ref": scope_snapshot.rank_ref,
+                "object_domain_digest": validation_scope.object_domain.snapshot_digest,
+                "semantic_version": validation_scope.semantic_domain.semantic_version,
+                "precision_ref": validation_scope.semantic_domain.precision_ref,
+                "logic_layer_ref": validation_scope.logic_layer_ref,
+                "limiting_standard_ref": validation_scope.limiting_standard_ref,
+                "application_range_ref": validation_scope.application_range_ref,
+                "time_window_ref": validation_scope.time_window_ref,
+                "rank_ref": validation_scope.rank_ref,
                 "source_evidence_snapshot_digest": receipt.source_evidence_snapshot_digest,
-                "scope_evidence_snapshot_digest": scope_snapshot.evidence_domain.snapshot_digest,
-                "rule_snapshot_ref": scope_snapshot.rule_snapshot_ref,
-                "rule_version": scope_snapshot.rule_version,
+                "scope_evidence_snapshot_digest": validation_scope.evidence_domain.snapshot_digest,
+                "rule_snapshot_ref": validation_scope.rule_snapshot_ref,
+                "rule_version": validation_scope.rule_version,
                 "rule_snapshot_digest": parameter_digests.get("rule_snapshot"),
                 "candidate_language_ref": receipt.candidate_language_ref,
                 "candidate_language_version": receipt.candidate_language_version,
             }
             object_refs = {
-                item.object_ref for item in scope_snapshot.object_domain.entries
+                item.object_ref for item in validation_scope.object_domain.entries
             }
             if (
                 not set(identity_contract.target_extension).issubset(object_refs)
@@ -254,20 +342,20 @@ class EcologicalRelationAdmissionGate:
                 raise ValueError("ECOLOGICAL_ADMISSION_P_ID_CONTRACT_BINDING_INVALID")
             expected = {
                 "tenant_ref": tenant,
-                "scope_id": scope_snapshot.scope_id,
+                "scope_id": validation_scope.scope_id,
                 "scope_digest": identity_scope.scope_digest,
                 "anchor_ref": identity_scope.anchor_ref,
-                "semantic_version": scope_snapshot.semantic_domain.semantic_version,
-                "logic_layer_ref": scope_snapshot.logic_layer_ref,
-                "precision_ref": scope_snapshot.semantic_domain.precision_ref,
-                "limiting_standard_ref": scope_snapshot.limiting_standard_ref,
-                "application_range_ref": scope_snapshot.application_range_ref,
-                "time_window_ref": scope_snapshot.time_window_ref,
-                "rank_ref": scope_snapshot.rank_ref,
-                "scope_evidence_snapshot_digest": scope_snapshot.evidence_domain.snapshot_digest,
-                "rule_snapshot_ref": scope_snapshot.rule_snapshot_ref,
-                "rule_version": scope_snapshot.rule_version,
-                "rule_snapshot_digest": dict(scope_snapshot.parameter_digests).get("rule_snapshot"),
+                "semantic_version": validation_scope.semantic_domain.semantic_version,
+                "logic_layer_ref": validation_scope.logic_layer_ref,
+                "precision_ref": validation_scope.semantic_domain.precision_ref,
+                "limiting_standard_ref": validation_scope.limiting_standard_ref,
+                "application_range_ref": validation_scope.application_range_ref,
+                "time_window_ref": validation_scope.time_window_ref,
+                "rank_ref": validation_scope.rank_ref,
+                "scope_evidence_snapshot_digest": validation_scope.evidence_domain.snapshot_digest,
+                "rule_snapshot_ref": validation_scope.rule_snapshot_ref,
+                "rule_version": validation_scope.rule_version,
+                "rule_snapshot_digest": dict(validation_scope.parameter_digests).get("rule_snapshot"),
                 "target_structure_ref": binding.participant_ref,
                 "identity_contract_ref": binding.identity_contract_ref,
                 "certificate_digest": binding.certificate_digest,
