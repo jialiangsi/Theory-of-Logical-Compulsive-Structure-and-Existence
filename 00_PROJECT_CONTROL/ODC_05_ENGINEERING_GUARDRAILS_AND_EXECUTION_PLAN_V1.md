@@ -651,3 +651,28 @@ Non-negotiable remaining R02 acceptance:
 5. nearest-neighbor R01 and same-identity-update exclusions, tampering/revocation/scope-time drift/conflict/incomplete evidence/resource exhaustion, with UNKNOWN/INCONCLUSIVE fail-closed behavior.
 
 R01 remains ACCEPTED/FROZEN and schema/8 immutable. R02 alone remains ACTIVE; R03–R11 remain sequentially blocked. Do not create a parallel relation engine, identity system, proof worker, store, admission path or test harness. #5/#6 are reused; #14 is an independent-rank exclusion, not a closure condition.
+
+
+
+## 16. R02 semantic evaluator and temporal AdmissionGate — 2027-01-01
+
+Verified code/test checkpoint before this documentation update: branch \`research/r01-current-recovery-2026-12-29\`, HEAD \`d66eb70ff7d9832995bd31ac4620e5776686ee4bd18ea89bcb8c629036ba6fec\`, repository API \`pushed_at=2027-01-01T02:20:06Z\`; CI [53075031457](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53075031457) SUCCESS 5/5. Python 3.11/3.12/3.13 each 1047 passed, 7 skipped, 1 warning; PostgreSQL 16 86 passed; Alpha Compose/API acceptance passed.
+
+### Current R02 child gates
+
+1. **R02-S9-WM2:** shared generic manifest V2 — component implemented/CI verified.
+2. **R02-S9-ART1:** shared schema/9 envelope, R02 typed binding, root composer, PostgreSQL parser and V6 hydration — component implemented/CI verified.
+3. **R02-SEM-EVAL:** candidate semantic evaluator — implemented/CI verified; positive source-grounded schema/9 artifact proof remains open.
+4. **R02-ADM-TEMPORAL:** candidate temporal admission — implemented/CI verified; A is read back and validated against nested Γ0 baseline scope/evidence; B_i are validated independently at Γ1.
+5. **R02-V6-INT:** schema/9 V6 trust recognition and shared Coordinator V6 bundle/source closure — implemented/CI verified. Relation-specific trust-profile rules still must be supplied and pass on the positive R02 artifact.
+
+The candidate admission mode is **default false** and applies only to R02. It cannot bypass the required worker-verified V6 bundle/source closure. Do not advertise R02 as FORMALIZED or accepted based on component tests.
+
+### Non-negotiable remaining sequence
+
+- First build a positive source-grounded schema/9 artifact using the existing V6/P_ID/attestation fixture owners, not a copied R01 harness. Include the nested Γ0 source P_ID attestation and baseline snapshots, independent Γ1 successor receipts, all exact role/subject proof bindings, V2 R(S_n) elements, exact manifest V2 and root certificate. The same artifact must return semantic PROVEN and pass the temporal AdmissionGate candidate path.
+- Then exercise the same artifact through isolated V6 PASS, real PostgreSQL put/get-by-digest/body/certificate parity, Coordinator PROVEN, AdmissionGate SATISFIED and authorized SIR handoff.
+- Then execute the frozen R02 adversarial matrix: R01 nearest-neighbor exclusion; ordinary same-identity update exclusion; Γ0/Γ1 scope/time drift; source-core/category proof tampering; P_ID conflict/revocation; successor non-inheritance/necessity failure; transition-order drift; R(S_n) witness omission, aliasing and substitution; evidence/rule/parameter drift; incomplete proof closure; UNKNOWN/INCONCLUSIVE; budget exhaustion and store-integrity failure.
+- Only after all gates pass: freeze R02 contract/checker/fixtures/digests/acceptance evidence and activate R03.
+
+R01 is ACCEPTED/FROZEN and must not be reopened. M1 is COMPLETE. R03–R11 remain sequentially blocked. The thirteen relation semantics continue to share one kernel/proof graph/V6/PG/Coordinator/Admission/SIR path. #14 remains outside the thirteen same-rank relation operations. ODC-05 remains OPEN; SCO remains blocked.
