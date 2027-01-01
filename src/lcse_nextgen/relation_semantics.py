@@ -1213,6 +1213,8 @@ class EcologicalEnvironmentEvolutionTransitionFrameV3:
         return frame
 
     def validate(self, participant_refs: tuple[str, ...]) -> tuple[str, ...]:
+        if not isinstance(self.source_transition_result, EcologicalEnvironmentEvolutionSourceTransitionResultV1):
+            return ("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_REQUIRED",)
         base = EcologicalEnvironmentEvolutionTransitionFrameV2(
             source_ref=self.source_ref,
             successor_refs=self.successor_refs,
@@ -1478,11 +1480,12 @@ class EcologicalRelationConstraint:
                         or frame.environment_parameter_boundary.body() != self.environment_parameter_boundary.body()
                     ):
                         issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_BOUNDARY_MISMATCH")
-                    frame_proof_refs = {
-                        frame.transition_order_proof_ref,
-                        frame.source_transition_result.source_core_breakage_proof_ref,
-                        frame.source_transition_result.source_category_alienation_proof_ref,
-                    }
+                    frame_proof_refs = {frame.transition_order_proof_ref}
+                    if isinstance(frame.source_transition_result, EcologicalEnvironmentEvolutionSourceTransitionResultV1):
+                        frame_proof_refs.update((
+                            frame.source_transition_result.source_core_breakage_proof_ref,
+                            frame.source_transition_result.source_category_alienation_proof_ref,
+                        ))
                     for item in frame.successor_proof_bindings:
                         if isinstance(item, EcologicalEnvironmentEvolutionSuccessorProofBindingV1):
                             frame_proof_refs.update((item.identity_noninheritance_proof_ref, item.transition_necessity_proof_ref))
@@ -1845,6 +1848,7 @@ def resolve_ecological_relation_preconditions(
             )
         if (
             not isinstance(frame, EcologicalEnvironmentEvolutionTransitionFrameV3)
+            or not isinstance(frame.source_transition_result, EcologicalEnvironmentEvolutionSourceTransitionResultV1)
             or frame.source_transition_result.source_core_breakage_proof_ref != inputs.source_core_breakage_proof_ref
             or frame.source_transition_result.source_category_alienation_proof_ref != inputs.source_categorical_alienation_proof_ref
             or len({ref for ref in r02_core_refs if isinstance(ref, str) and ref.startswith("proof:")}) != 3
