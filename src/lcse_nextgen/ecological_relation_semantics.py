@@ -2864,6 +2864,14 @@ def _environment_evolution_semantics(
         or tuple(getattr(artifact, "proof_obligation_kinds", ())) != tuple(constraint.proof_obligation_kinds)
         or tuple(constraint.proof_obligation_kinds) != expected_kinds
         or tuple(getattr(artifact, "required_proof_refs", ())) != tuple(constraint.required_proof_refs)
+        or getattr(artifact, "relation_constraint_basis_digest", None) != constraint.relation_constraint_basis_digest
+        or getattr(artifact, "proof_target_assignment_digest", None) != constraint.proof_target_assignment_digest
+        or getattr(artifact, "scope_basis_digest", None) != getattr(scope_snapshot, "relation_basis_digest", None)
+        or getattr(artifact, "evidence_snapshot_digest", None) != evidence_snapshot_digest
+        or getattr(artifact, "rule_snapshot_digest", None) != dict(getattr(scope_snapshot, "parameter_digests", ())).get("rule_snapshot")
+        or getattr(artifact, "relation_constraint_element_bindings_digest", None) != digest([
+            item.body() for item in constraint.relation_constraint_element_bindings
+        ])
         or getattr(artifact, "relation_semantic_binding", None) is None
         or getattr(artifact, "obligation_witness_manifest", None) is None
         or tuple(artifact.validate())
