@@ -21,6 +21,7 @@ from .relation_semantics import (
     EcologicalRelationAvailability,
     EcologicalRelationKind,
     EcologicalRelationConstraint,
+    EcologicalRelationConstraintElementProofInputV2,
     ecological_relation_availability,
     ecological_relation_proof_obligation_kinds,
 )
@@ -3100,7 +3101,8 @@ def _environment_evolution_semantics(
 
     elements = tuple(constraint.relation_constraint_element_bindings)
     if not elements or any(
-        getattr(item, "relation_ref", None) != constraint.relation_ref
+        not isinstance(item, EcologicalRelationConstraintElementProofInputV2)
+        or getattr(item, "relation_ref", None) != constraint.relation_ref
         or tuple(item.validate())
         or not getattr(item, "ca_participant_refs", ())
         for item in elements
