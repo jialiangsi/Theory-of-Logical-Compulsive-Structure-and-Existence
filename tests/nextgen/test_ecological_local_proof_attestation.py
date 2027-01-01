@@ -7723,7 +7723,7 @@ def test_shared_v6_fixture_registers_r02_evolution_profile_without_parallel_engi
             and binding.kind == "RELATION"
             for binding in state["scope"].semantic_domain.bindings
         )
-        published_refs = {rule_ref_for_record(rule) for rule in state["rule_snapshot"].rules}
+        published_refs = {"rule:" + rule.rule_id for rule in state["rule_snapshot"].rules}
         assert set(state["r02_obligation_rule_refs"].values()).issubset(published_refs)
         assert state["r02_root_rule_ref"] in published_refs
         assert set(state["r02_obligation_kinds"]) == set(
