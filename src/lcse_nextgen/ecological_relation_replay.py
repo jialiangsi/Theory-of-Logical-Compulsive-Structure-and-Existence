@@ -241,34 +241,55 @@ class EcologicalProofReferenceBinding:
             issues.append("ECOLOGICAL_PROOF_REFERENCE_WITNESS_MANIFEST_DIGEST_INVALID")
         if self.semantic_binding_digest and not _sha(self.semantic_binding_digest):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_SEMANTIC_BINDING_DIGEST_INVALID")
-        relation_frame = (
+        common_relation_frame = (
             self.relation_ref,
             self.relation_constraint_basis_digest,
             self.proof_target_assignment_digest,
             self.participant_refs_digest,
             self.participant_identity_bindings_digest,
-            self.environment_derivation_binding_digest,
-            self.environment_source_ref,
-            self.environment_target_refs_digest,
-            self.environment_parameter_boundary_digest,
             self.relation_constraint_element_refs_digest,
             self.relation_constraint_element_bindings_digest,
         )
-        if any(relation_frame):
-            if not all(relation_frame) or not all(_sha(item) for item in (
-                self.relation_constraint_basis_digest,
-                self.proof_target_assignment_digest,
-                self.participant_refs_digest,
-                self.participant_identity_bindings_digest,
-                self.environment_derivation_binding_digest,
-                self.environment_target_refs_digest,
-                self.environment_parameter_boundary_digest,
-                self.relation_constraint_element_refs_digest,
-                self.relation_constraint_element_bindings_digest,
-            )) or (
-                not _ref(self.relation_ref) or not self.relation_ref.startswith("relation:")
-                or not _ref(self.environment_source_ref)
-                or not all(_sha(item) for item in relation_digests)
+        r01_environment_frame = (
+            self.environment_derivation_binding_digest,
+            self.environment_source_ref,
+            self.environment_target_refs_digest,
+        )
+        schema9_semantic_frame = (
+            self.semantic_binding_digest,
+            self.obligation_witness_manifest_digest,
+        )
+        if any(common_relation_frame) or any(r01_environment_frame) or any(schema9_semantic_frame) or self.environment_parameter_boundary_digest:
+            r01_frame_present = any(r01_environment_frame)
+            schema9_frame_present = any(schema9_semantic_frame)
+            if (
+                not all(common_relation_frame)
+                or not (r01_frame_present or schema9_frame_present)
+                or (r01_frame_present and not all(r01_environment_frame))
+                or (schema9_frame_present and not all(schema9_semantic_frame))
+                or (r01_frame_present and schema9_frame_present)
+                or not all(_sha(item) for item in (
+                    self.relation_constraint_basis_digest,
+                    self.proof_target_assignment_digest,
+                    self.participant_refs_digest,
+                    self.participant_identity_bindings_digest,
+                    self.relation_constraint_element_refs_digest,
+                    self.relation_constraint_element_bindings_digest,
+                ))
+                or (
+                    self.environment_parameter_boundary_digest
+                    and not _sha(self.environment_parameter_boundary_digest)
+                )
+                or (
+                    r01_frame_present and (
+                        not _sha(self.environment_derivation_binding_digest)
+                        or not _sha(self.environment_target_refs_digest)
+                        or not _ref(self.environment_source_ref)
+                    )
+                )
+                or any(not _sha(item) for item in relation_digests)
+                or not _ref(self.relation_ref)
+                or not self.relation_ref.startswith("relation:")
             ):
                 issues.append("ECOLOGICAL_PROOF_REFERENCE_RELATION_FRAME_BINDING_INVALID")
         allowed_roles = {
@@ -288,6 +309,18 @@ class EcologicalProofReferenceBinding:
             "R01_RELATION_CONSTRAINT_BASIS",
             "R01_RELATION_PROOF_OBLIGATION",
             "R01_GENERIC_REQUIRED_PROOF",
+            "R02_PARTICIPANT_IDENTITY_INDEPENDENCE",
+            "R02_RSN_ELEMENT_ESTABLISHMENT",
+            "R02_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING",
+            "R02_RSN_ELEMENT_DENIAL_COLLAPSE",
+            "R02_PARTICIPANT_P_ID_DENIAL",
+            "R02_RSN_ELEMENT_NON_SUBSTITUTION",
+            "R02_ENVIRONMENT_PARAMETER_ANCHOR",
+            "R02_SOURCE_CORE_BREAKAGE",
+            "R02_SOURCE_CATEGORICAL_ALIENATION",
+            "R02_TARGET_IDENTITY_NONINHERITANCE",
+            "R02_TRANSITION_NECESSITY",
+            "R02_TRANSITION_ORDER",
         }
         if not isinstance(self.semantic_role, str) or not isinstance(self.subject_ref, str):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_ROLE_SUBJECT_INVALID")
