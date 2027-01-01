@@ -7739,7 +7739,7 @@ def test_shared_v6_fixture_registers_r02_evolution_profile_without_parallel_engi
         )
         assert any(
             item.binding.source_kind == "P_ID_RECEIPT"
-            and item.binding.receipt_ref == baseline.receipt.receipt_ref
+            and item.binding.source_receipt_ref == baseline.receipt.receipt_ref
             for item in state["root_attestations"]
         )
         assert state["r02_relation_ref"] == "relation:environment-evolution:two-pid-artifact"
