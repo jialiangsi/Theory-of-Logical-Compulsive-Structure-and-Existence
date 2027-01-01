@@ -2029,13 +2029,9 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
             if obligation_kind in {"PARTICIPANT_P_ID_VALID", "PARTICIPANT_IDENTITY_INDEPENDENCE"}:
                 facts["identity_projection_digest"] = projection_by_ref[subject_ref]
             elif obligation_kind == "R_SN_DERIVED_FROM_PARTICIPANT_P_ID":
-                facts.update({
-                    "relation_constraint_basis_digest": basis_digest,
-                    "proof_target_assignment_digest": assignment_digest,
-                    "participant_projection_digests_digest": digest(tuple(
-                        (ref, projection_by_ref[ref]) for ref in participants
-                    )),
-                })
+                facts["participant_projection_digests_digest"] = digest(tuple(
+                    (ref, projection_by_ref[ref]) for ref in participants
+                ))
             elif obligation_kind == "SCOPE_EVIDENCE_DOMAIN_RULE_PARAMETER_SNAPSHOT_BINDING":
                 facts.update({
                     "baseline_scope_basis_digest": boundary.baseline_scope_basis_digest,
@@ -2044,7 +2040,6 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
                     "expanded_evidence_snapshot_digest": boundary.expanded_evidence_snapshot_digest,
                     "baseline_rule_snapshot_digest": boundary.baseline_rule_snapshot_digest,
                     "expanded_rule_snapshot_digest": boundary.expanded_rule_snapshot_digest,
-                    "parameter_boundary_digest": boundary.boundary_digest,
                 })
             elif obligation_kind == "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED":
                 facts.update({
@@ -2065,15 +2060,11 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
                     "non_substitution_witness_digest": element.non_substitution_witness_digest,
                 })
             elif obligation_kind == "ENVIRONMENT_PARAMETER_ANCHORED":
-                facts.update({
-                    "parameter_boundary_digest": boundary.boundary_digest,
-                    "parameter_proof_ref": refs["parameter"],
-                })
+                facts["parameter_proof_ref"] = refs["parameter"]
             elif obligation_kind in {"SOURCE_CORE_BREAKAGE", "SOURCE_CATEGORICAL_ALIENATION"}:
                 facts.update({
                     "source_identity_before_digest": records[source_ref].projection_digest,
                     "source_transition_result_digest": frame.source_transition_result_digest,
-                    "parameter_boundary_digest": boundary.boundary_digest,
                     "transition_order_digest": frame.transition_order_digest,
                 })
             elif obligation_kind == "TARGET_IDENTITY_NONINHERITANCE":
