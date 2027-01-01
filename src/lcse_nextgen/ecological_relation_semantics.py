@@ -3110,6 +3110,21 @@ def _environment_evolution_semantics(
         return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
                       "ECOLOGICAL_R02_RSN_ELEMENTS_OR_A10_3_IMPACT_INCOMPLETE")
 
+    actual_participant_projection_digests = tuple(sorted(
+        (ref, (
+            source_identity_digest if ref == source_ref
+            else successor_projection_digests[ref]
+        ))
+        for ref in participants
+    ))
+    if any(
+        item.participant_projection_digests != actual_participant_projection_digests
+        for item in elements
+    ):
+        return result(EcologicalRelationSemanticStatus.REJECTED,
+                      "ECOLOGICAL_R02_RSN_ELEMENT_PARTICIPANT_PROJECTION_MISMATCH",
+                      extensions=tuple(successor_extensions))
+
     expected_subjects = {
         "PARTICIPANT_P_ID_VALID": participants,
         "PARTICIPANT_IDENTITY_INDEPENDENCE": participants,
