@@ -201,8 +201,8 @@ class EcologicalRelationAdmissionGate:
         # nested baseline receipt; each B_i is independently proven at Γ1.
         # Do not silently reinterpret A's baseline identity as a Γ1 update.
         r02 = (
-            artifact.schema_version == "lcse-ecological-relation-proof/9"
-            and artifact.relation_kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION
+            getattr(artifact, "schema_version", "") == "lcse-ecological-relation-proof/9"
+            and getattr(artifact, "relation_kind", None) is EcologicalRelationKind.ENVIRONMENT_EVOLUTION
         )
         source_ref = ""
         baseline_attestation = None
