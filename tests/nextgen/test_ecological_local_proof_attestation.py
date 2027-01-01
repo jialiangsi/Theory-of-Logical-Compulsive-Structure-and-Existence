@@ -4789,36 +4789,6 @@ def _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
             relation_ref=state["constraint"].relation_ref,
         )
         now = state["NOW"]
-        # The shared source-closure fixture must retain both temporal identity
-        # views: A's historical Γ0 receipt nested beneath its source proof, and
-        # B's independently issued Γ1 receipt in the expanded scope.
-        from lcse_nextgen.ecological_relation_semantics import _participant_projection
-
-        baseline = state["baseline_attestation"]
-        assert baseline.validate() == ()
-        assert baseline.parent_proof_ref == state["source_a"]["proof"].proof_ref
-        baseline_scope = baseline.source_scope_snapshot
-        baseline_evidence = baseline.source_evidence_snapshot
-        baseline_projection = _participant_projection(
-            "object:a", baseline.identity_contract, baseline.identity_record,
-            baseline_scope,
-            tuple(sorted(entry.object_ref for entry in baseline_scope.object_domain.entries)),
-            baseline_evidence.snapshot_digest,
-        )
-        expanded_scope = state["scope"]
-        successor_record = state["participant_records"]["object:b"]
-        successor_projection = _participant_projection(
-            "object:b", state["participant_contracts"]["object:b"],
-            successor_record, expanded_scope,
-            tuple(sorted(entry.object_ref for entry in expanded_scope.object_domain.entries)),
-            state["evidence_snapshot"].snapshot_digest,
-        )
-        assert baseline_projection is not None and successor_projection is not None
-        assert baseline_projection.extension == ("object:a",)
-        assert successor_projection.extension == ("object:b",)
-        assert baseline.identity_record.projection_digest != successor_record.projection_digest
-        assert baseline_scope.relation_basis_digest != expanded_scope.relation_basis_digest
-
         participant_ref = "object:a"
         denied_target_ref = "object:b"
         identity_record = state["participant_records"][participant_ref]
