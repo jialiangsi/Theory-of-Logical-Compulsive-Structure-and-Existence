@@ -873,6 +873,127 @@ class EcologicalEnvironmentEvolutionSuccessorProofBindingV1:
 
 
 @dataclass(frozen=True)
+class EcologicalEnvironmentEvolutionSourceTransitionResultV1:
+    """Typed, independently attested before/after source identity transition.
+
+    The two proof roles are deliberately distinct: breaking the former P(S)
+    core and proving category alienation are separate facts under A10-3.
+    """
+
+    source_ref: str
+    source_identity_before_digest: str
+    source_core_before_digest: str
+    source_core_after_digest: str
+    source_category_before_ref: str
+    source_category_after_ref: str
+    source_core_breakage_witness_digest: str
+    source_category_transition_witness_digest: str
+    logic_layer_ref: str
+    source_core_breakage_proof_ref: str
+    source_category_alienation_proof_ref: str
+    schema_version: str = "lcse-r02-source-transition-result/1"
+
+    def body(self) -> dict[str, str]:
+        return {
+            "schema_version": self.schema_version,
+            "source_ref": self.source_ref,
+            "source_identity_before_digest": self.source_identity_before_digest,
+            "source_core_before_digest": self.source_core_before_digest,
+            "source_core_after_digest": self.source_core_after_digest,
+            "source_category_before_ref": self.source_category_before_ref,
+            "source_category_after_ref": self.source_category_after_ref,
+            "source_core_breakage_witness_digest": self.source_core_breakage_witness_digest,
+            "source_category_transition_witness_digest": self.source_category_transition_witness_digest,
+            "logic_layer_ref": self.logic_layer_ref,
+            "source_core_breakage_proof_ref": self.source_core_breakage_proof_ref,
+            "source_category_alienation_proof_ref": self.source_category_alienation_proof_ref,
+        }
+
+    @property
+    def content_digest(self) -> str:
+        return digest(self.body())
+
+    @property
+    def core_breakage_fact_digest(self) -> str:
+        return digest({
+            "schema": "lcse-r02-source-core-breakage-fact/1",
+            "source_transition_result_digest": self.content_digest,
+            "source_identity_before_digest": self.source_identity_before_digest,
+            "source_core_before_digest": self.source_core_before_digest,
+            "source_core_after_digest": self.source_core_after_digest,
+            "witness_digest": self.source_core_breakage_witness_digest,
+            "proof_ref": self.source_core_breakage_proof_ref,
+        })
+
+    @property
+    def category_alienation_fact_digest(self) -> str:
+        return digest({
+            "schema": "lcse-r02-source-category-alienation-fact/1",
+            "source_transition_result_digest": self.content_digest,
+            "source_category_before_ref": self.source_category_before_ref,
+            "source_category_after_ref": self.source_category_after_ref,
+            "witness_digest": self.source_category_transition_witness_digest,
+            "proof_ref": self.source_category_alienation_proof_ref,
+        })
+
+    @classmethod
+    def from_body(cls, value: Mapping[str, Any]):
+        if not isinstance(value, Mapping) or value.get("schema_version") != "lcse-r02-source-transition-result/1":
+            raise ValueError("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_BODY_INVALID")
+        fields = (
+            "source_ref", "source_identity_before_digest", "source_core_before_digest",
+            "source_core_after_digest", "source_category_before_ref",
+            "source_category_after_ref", "source_core_breakage_witness_digest",
+            "source_category_transition_witness_digest", "logic_layer_ref",
+            "source_core_breakage_proof_ref", "source_category_alienation_proof_ref",
+        )
+        result = cls(**{name: value.get(name, "") for name in fields},
+                     schema_version=value.get("schema_version", ""))
+        if result.validate():
+            raise ValueError("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_INVALID")
+        return result
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if self.schema_version != "lcse-r02-source-transition-result/1":
+            issues.append("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_SCHEMA_UNSUPPORTED")
+        if not isinstance(self.source_ref, str) or not self.source_ref.strip():
+            issues.append("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_SOURCE_INVALID")
+        for name, value in (
+            ("IDENTITY_BEFORE", self.source_identity_before_digest),
+            ("CORE_BEFORE", self.source_core_before_digest),
+            ("CORE_AFTER", self.source_core_after_digest),
+            ("CORE_BREAKAGE_WITNESS", self.source_core_breakage_witness_digest),
+            ("CATEGORY_TRANSITION_WITNESS", self.source_category_transition_witness_digest),
+        ):
+            if not isinstance(value, str) or len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
+                issues.append("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_" + name + "_DIGEST_INVALID")
+        if self.source_core_before_digest != self.source_identity_before_digest:
+            issues.append("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_BEFORE_CORE_IDENTITY_MISMATCH")
+        if self.source_core_before_digest == self.source_core_after_digest:
+            issues.append("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_CORE_NOT_BROKEN")
+        if (
+            not isinstance(self.source_category_before_ref, str)
+            or not self.source_category_before_ref.strip()
+            or not isinstance(self.source_category_after_ref, str)
+            or not self.source_category_after_ref.strip()
+            or self.source_category_before_ref == self.source_category_after_ref
+        ):
+            issues.append("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_CATEGORY_NOT_ALIENATED")
+        if not isinstance(self.logic_layer_ref, str) or not self.logic_layer_ref.strip():
+            issues.append("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_LOGIC_LAYER_INVALID")
+        for name, value in (
+            ("CORE_BREAKAGE", self.source_core_breakage_proof_ref),
+            ("CATEGORY_ALIENATION", self.source_category_alienation_proof_ref),
+        ):
+            if not isinstance(value, str) or not value.startswith("proof:") or not value.strip():
+                issues.append("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_" + name + "_PROOF_REQUIRED")
+        if self.source_core_breakage_proof_ref == self.source_category_alienation_proof_ref:
+            issues.append("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_PROOF_ROLE_COLLISION")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
 class EcologicalEnvironmentEvolutionTransitionFrameV2:
     """Typed Γ0→Γ1 identity-transition frame for R02, not an R01 derivation."""
 
@@ -1017,6 +1138,119 @@ class EcologicalEnvironmentEvolutionTransitionFrameV2:
             )
         ):
             issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_SUCCESSOR_IDENTITY_COVERAGE_INVALID")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
+class EcologicalEnvironmentEvolutionTransitionFrameV3:
+    """R02 frame with explicit source P(S)-breakage and category-alienation facts."""
+
+    source_ref: str
+    successor_refs: tuple[str, ...]
+    environment_parameter_boundary: EcologicalEnvironmentParameterBoundaryV1
+    source_identity_before_digest: str
+    source_transition_result: EcologicalEnvironmentEvolutionSourceTransitionResultV1
+    transition_order_digest: str
+    successor_identity_projection_digests: tuple[tuple[str, str], ...]
+    transition_order_proof_ref: str = ""
+    successor_proof_bindings: tuple[EcologicalEnvironmentEvolutionSuccessorProofBindingV1, ...] = ()
+    schema_version: str = "lcse-r02-environment-evolution-frame/3"
+
+    @property
+    def source_transition_result_digest(self) -> str:
+        return self.source_transition_result.content_digest
+
+    def body(self) -> dict:
+        return {
+            "schema_version": self.schema_version,
+            "source_ref": self.source_ref,
+            "successor_refs": list(self.successor_refs),
+            "environment_parameter_boundary": self.environment_parameter_boundary.body(),
+            "environment_parameter_boundary_digest": self.environment_parameter_boundary.boundary_digest,
+            "source_identity_before_digest": self.source_identity_before_digest,
+            "source_transition_result": self.source_transition_result.body(),
+            "source_transition_result_digest": self.source_transition_result_digest,
+            "transition_order_digest": self.transition_order_digest,
+            "transition_order_proof_ref": self.transition_order_proof_ref,
+            "successor_proof_bindings": [item.body() for item in self.successor_proof_bindings],
+            "successor_identity_projection_digests": [
+                {"successor_ref": ref, "identity_projection_digest": value}
+                for ref, value in self.successor_identity_projection_digests
+            ],
+        }
+
+    @property
+    def content_digest(self) -> str:
+        return digest(self.body())
+
+    @classmethod
+    def from_body(cls, value: Mapping[str, Any]):
+        if not isinstance(value, Mapping) or value.get("schema_version") != "lcse-r02-environment-evolution-frame/3":
+            raise ValueError("ECOLOGICAL_R02_TRANSITION_FRAME_BODY_INVALID")
+        transition = EcologicalEnvironmentEvolutionSourceTransitionResultV1.from_body(
+            value.get("source_transition_result", {}),
+        )
+        if value.get("source_transition_result_digest") != transition.content_digest:
+            raise ValueError("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_DIGEST_MISMATCH")
+        base_body = dict(value)
+        base_body["schema_version"] = "lcse-r02-environment-evolution-frame/2"
+        base_body["source_transition_result_digest"] = transition.content_digest
+        base = EcologicalEnvironmentEvolutionTransitionFrameV2.from_body(base_body)
+        frame = cls(
+            source_ref=base.source_ref,
+            successor_refs=base.successor_refs,
+            environment_parameter_boundary=base.environment_parameter_boundary,
+            source_identity_before_digest=base.source_identity_before_digest,
+            source_transition_result=transition,
+            transition_order_digest=base.transition_order_digest,
+            successor_identity_projection_digests=base.successor_identity_projection_digests,
+            transition_order_proof_ref=base.transition_order_proof_ref,
+            successor_proof_bindings=base.successor_proof_bindings,
+            schema_version=value.get("schema_version", ""),
+        )
+        if frame.validate(tuple(sorted((frame.source_ref, *frame.successor_refs)))):
+            raise ValueError("ECOLOGICAL_R02_TRANSITION_FRAME_INVALID")
+        return frame
+
+    def validate(self, participant_refs: tuple[str, ...]) -> tuple[str, ...]:
+        base = EcologicalEnvironmentEvolutionTransitionFrameV2(
+            source_ref=self.source_ref,
+            successor_refs=self.successor_refs,
+            environment_parameter_boundary=self.environment_parameter_boundary,
+            source_identity_before_digest=self.source_identity_before_digest,
+            source_transition_result_digest=self.source_transition_result_digest,
+            transition_order_digest=self.transition_order_digest,
+            successor_identity_projection_digests=self.successor_identity_projection_digests,
+            transition_order_proof_ref=self.transition_order_proof_ref,
+            successor_proof_bindings=self.successor_proof_bindings,
+            schema_version="lcse-r02-environment-evolution-frame/2",
+        )
+        issues = list(base.validate(participant_refs))
+        transition = self.source_transition_result
+        if self.schema_version != "lcse-r02-environment-evolution-frame/3":
+            issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_SCHEMA_UNSUPPORTED")
+        if not isinstance(transition, EcologicalEnvironmentEvolutionSourceTransitionResultV1):
+            issues.append("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_REQUIRED")
+        else:
+            issues.extend(transition.validate())
+            if (
+                transition.source_ref != self.source_ref
+                or transition.source_identity_before_digest != self.source_identity_before_digest
+                or transition.logic_layer_ref != self.environment_parameter_boundary.logic_layer_ref
+                or transition.content_digest != self.source_transition_result_digest
+            ):
+                issues.append("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_FRAME_MISMATCH")
+            proof_refs = (
+                transition.source_core_breakage_proof_ref,
+                transition.source_category_alienation_proof_ref,
+                self.transition_order_proof_ref,
+                *(
+                    ref for item in self.successor_proof_bindings
+                    for ref in (item.identity_noninheritance_proof_ref, item.transition_necessity_proof_ref)
+                ),
+            )
+            if len(set(proof_refs)) != len(proof_refs):
+                issues.append("ECOLOGICAL_R02_TRANSITION_FRAME_PROOF_REF_COLLISION")
         return tuple(sorted(set(issues)))
 
 
