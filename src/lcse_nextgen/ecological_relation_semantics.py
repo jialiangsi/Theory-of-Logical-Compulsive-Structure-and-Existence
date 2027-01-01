@@ -1,10 +1,10 @@
 """Bounded finite semantic verifiers for selected ecological relation kinds.
 
 Boundary exclusion and binary opposition are publicly formalized within their
-closed, frozen OpenDomain object universe. R01 has a candidate semantic verifier
-for engineering acceptance; public availability and admission remain separately
-fail-closed until its full work-unit acceptance is complete. Other relation
-kinds remain explicitly inconclusive.
+closed, frozen OpenDomain object universe. R01 is accepted/frozen and R02 has a
+candidate evaluator under engineering acceptance; public availability and
+admission remain fail-closed until each relation work unit is accepted. Other
+relation kinds remain explicitly inconclusive.
 """
 from __future__ import annotations
 
@@ -3227,6 +3227,38 @@ def _environment_evolution_semantics(
                           proof_context={"witness": (kind, subject), "expected_facts": expected_facts})
 
     proof_bindings = {item.proof_ref: item for item in artifact.proof_reference_bindings}
+    expected_role_subjects = {
+        source_breakage_refs[0]: ("SOURCE_CORE_BREAKAGE", source_ref),
+        source_alienation_refs[0]: ("SOURCE_CATEGORICAL_ALIENATION", source_ref),
+        constraint.environment_parameter_proof_ref: ("ENVIRONMENT_PARAMETER_ANCHORED", boundary.parameter_ref),
+        frame.transition_order_proof_ref: ("TRANSITION_ORDERED", constraint.relation_ref),
+    }
+    for successor_ref in successors:
+        successor_binding = next(item for item in frame.successor_proof_bindings if item.successor_ref == successor_ref)
+        expected_role_subjects.update({
+            successor_binding.identity_noninheritance_proof_ref: ("TARGET_IDENTITY_NONINHERITANCE", successor_ref),
+            successor_binding.transition_necessity_proof_ref: ("TRANSITION_NECESSITY", successor_ref),
+        })
+    for element in elements:
+        expected_role_subjects.update({
+            element.constraint_proof_ref: ("RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED", element.constraint_ref),
+            element.minimality_proof_ref: ("RELATION_CONSTRAINT_ELEMENTS_MINIMAL", element.constraint_ref),
+            element.non_substitution_proof_ref: ("RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE", element.constraint_ref),
+        })
+        for denial_proof_ref, participant_ref in element.p_id_denial_subject_bindings:
+            expected_role_subjects[denial_proof_ref] = ("P_ID_COUNTERFACTUAL_DENIAL", participant_ref)
+
+    for proof_ref, (expected_role, expected_subject) in expected_role_subjects.items():
+        binding = proof_bindings.get(proof_ref)
+        if (
+            binding is None
+            or binding.semantic_role != expected_role
+            or binding.subject_ref != expected_subject
+        ):
+            return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                          "ECOLOGICAL_R02_SOURCE_PROOF_ROLE_SUBJECT_BINDING_MISSING",
+                          extensions=tuple(successor_extensions),
+                          proof_context={"proof_ref": proof_ref, "expected_role": expected_role, "expected_subject": expected_subject})
     for proof_ref, expected_digest in (
         (source_breakage_refs[0], frame.source_transition_result_digest),
         (source_alienation_refs[0], frame.source_transition_result_digest),
