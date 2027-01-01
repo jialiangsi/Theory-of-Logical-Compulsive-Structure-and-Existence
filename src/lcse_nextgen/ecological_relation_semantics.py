@@ -3133,6 +3133,24 @@ def _environment_evolution_semantics(
                       "ECOLOGICAL_R02_RSN_ELEMENT_PARTICIPANT_PROJECTION_MISMATCH",
                       extensions=tuple(successor_extensions))
 
+    if (
+        manifest.relation_ref != constraint.relation_ref
+        or manifest.relation_kind is not constraint.relation_kind
+        or manifest.scope_basis_digest != scope_snapshot.relation_basis_digest
+        or manifest.evidence_snapshot_digest != evidence_snapshot_digest
+        or manifest.rule_snapshot_digest != dict(scope_snapshot.parameter_digests).get("rule_snapshot")
+        or manifest.relation_constraint_basis_digest != constraint.relation_constraint_basis_digest
+        or manifest.parameter_boundary_digest != boundary.boundary_digest
+        or manifest.proof_target_assignment_digest != constraint.proof_target_assignment_digest
+        or manifest.semantic_binding_digest != semantic_binding.content_digest
+        or manifest.participant_refs != participants
+        or manifest.element_refs != tuple(sorted(
+            item.constraint_ref for item in constraint.relation_constraint_element_bindings
+        ))
+    ):
+        return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                      "ECOLOGICAL_R02_WITNESS_MANIFEST_HEADER_BINDING_MISMATCH")
+
     expected_subjects = {
         "PARTICIPANT_P_ID_VALID": participants,
         "PARTICIPANT_IDENTITY_INDEPENDENCE": participants,
