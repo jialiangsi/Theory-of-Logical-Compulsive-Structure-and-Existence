@@ -72,7 +72,7 @@ def _relation_fixture(kind, *, target_extensions=None):
         contracts[participant] = contract
 
     store = MemoryIdentityStore()
-    service, _receipt_verifier = make_service(
+    service, receipt_verifier = make_service(
         projector=SnapshotPSReductionProjector(resolver), store=store,
     )
     records = {}
@@ -125,7 +125,7 @@ def _relation_fixture(kind, *, target_extensions=None):
 
 
 def _r02_temporal_identity_fixture():
-    baseline_scope, evidence_snapshot, resolver, base_contract, _, contract_signer = _evidence_backed_fixture()
+    baseline_scope, evidence_snapshot, resolver, base_contract, contract_verifier, contract_signer = _evidence_backed_fixture()
     # The lightweight evidence fixture is a snapshot-shaped test double; give it
     # the same explicit validation surface as the persisted evidence snapshot.
     evidence_snapshot.validate = lambda: ()
@@ -197,6 +197,7 @@ def _r02_temporal_identity_fixture():
         relation_ref, parameter_ref, baseline_scope, expanded_scope,
         evidence_snapshot, contracts, records,
         baseline_value_digest, expanded_value_digest,
+        resolver, store, contract_verifier, receipt_verifier,
     )
 
 
@@ -204,6 +205,7 @@ def test_r02_source_identity_is_reconstructed_at_gamma0_and_successor_at_gamma1(
     (
         _relation_ref, _parameter_ref, baseline_scope, expanded_scope,
         evidence_snapshot, contracts, records, _baseline_value, _expanded_value,
+        _resolver, _store, _contract_verifier, _receipt_verifier,
     ) = _r02_temporal_identity_fixture()
     from lcse_nextgen.ecological_relation_semantics import _participant_projection
 
@@ -1799,6 +1801,7 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
         relation_ref, parameter_ref, baseline_scope, expanded_scope,
         evidence_snapshot, contracts, records,
         baseline_value_digest, expanded_value_digest,
+        _resolver, _store, _contract_verifier, _receipt_verifier,
     ) = _r02_temporal_identity_fixture()
     participants = ("object:a", "object:b")
     source_ref, successor_ref = participants
