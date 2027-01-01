@@ -285,16 +285,17 @@ class EcologicalRelationAdmissionCoordinator:
                 raise ValueError("ECOLOGICAL_COORDINATOR_ROOT_CERTIFICATE_INVALID")
             root_ref = certificate.proof_ref
             relation_kind = getattr(constraint, "relation_kind", "")
-            is_environment_derivation = (
-                getattr(relation_kind, "value", relation_kind) == "ENVIRONMENT_DERIVATION"
-            )
-            if is_environment_derivation and self.proof_replay_bundle_store is None:
+            relation_kind_value = getattr(relation_kind, "value", relation_kind)
+            requires_v6_bundle = relation_kind_value in {
+                "ENVIRONMENT_DERIVATION", "ENVIRONMENT_EVOLUTION",
+            }
+            if requires_v6_bundle and self.proof_replay_bundle_store is None:
                 raise ValueError("ECOLOGICAL_COORDINATOR_V6_BUNDLE_STORE_REQUIRED")
             transitive_local_refs = (
                 self._local_proof_source_closure(
                     local_refs, tenant_ref=scope_snapshot.tenant_ref,
                 )
-                if is_environment_derivation else local_refs
+                if requires_v6_bundle else local_refs
             )
             required_refs = tuple(sorted({root_ref, *transitive_local_refs}))
             if len(required_refs) != 1 + len(transitive_local_refs):
@@ -324,7 +325,7 @@ class EcologicalRelationAdmissionCoordinator:
                 "now": now,
                 "plan_created_at": plan_created_at,
             }
-            if is_environment_derivation:
+            if requires_v6_bundle:
                 replay_kwargs["task_dependencies"] = task_dependencies
             replay_result = self.replay_service.replay(
                 delta, historical, **replay_kwargs,
@@ -336,7 +337,7 @@ class EcologicalRelationAdmissionCoordinator:
             replay_issues = tuple(getattr(replay_result, "issues", ()))
             plan_id = getattr(replay_result, "plan_id", "")
             proof_replay_bundle = None
-            if is_environment_derivation:
+            if requires_v6_bundle:
                 bundle_store = self.proof_replay_bundle_store
                 if (
                     bundle_store is None
