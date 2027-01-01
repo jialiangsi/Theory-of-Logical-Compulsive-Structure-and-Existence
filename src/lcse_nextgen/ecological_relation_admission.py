@@ -64,6 +64,7 @@ class EcologicalRelationAdmissionGate:
         rule_store: Any, identity_record_store: Any, identity_receipt_verifier: Any,
         identity_contract_store: Any, identity_contract_verifier: Any,
         proof_reference_trust_profile: Any = None,
+        allow_unformalized_candidate: bool = False,
         max_dependency_depth: int = 32, max_dependency_count: int = 256,
     ):
         required = (
@@ -103,7 +104,10 @@ class EcologicalRelationAdmissionGate:
         self.identity_receipt_verifier = identity_receipt_verifier
         self.identity_contract_store = identity_contract_store
         self.identity_contract_verifier = identity_contract_verifier
+        if type(allow_unformalized_candidate) is not bool:
+            raise ValueError("ECOLOGICAL_ADMISSION_CANDIDATE_MODE_INVALID")
         self.proof_reference_trust_profile = proof_reference_trust_profile
+        self.allow_unformalized_candidate = allow_unformalized_candidate
         self.last_failure_detail = ""
         self.max_dependency_depth = max_dependency_depth
         self.max_dependency_count = max_dependency_count
@@ -695,7 +699,13 @@ class EcologicalRelationAdmissionGate:
                                     "BASELINE_P_ID_READBACK_MISMATCH:" + str(receipt_ref)
                                 )[:1024]
                                 raise ValueError("ECOLOGICAL_ADMISSION_BASELINE_P_ID_READBACK_MISMATCH")
-            if getattr(semantic_availability, "value", semantic_availability) != "FORMALIZED":
+            if (
+                getattr(semantic_availability, "value", semantic_availability) != "FORMALIZED"
+                and not (
+                    self.allow_unformalized_candidate
+                    and constraint.relation_kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION
+                )
+            ):
                 raise ValueError("ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_FORMALIZED")
             if preflight_only and proof_replay_bundle is None:
                 # This is a readiness check, not a semantic verdict. Source
@@ -718,6 +728,7 @@ class EcologicalRelationAdmissionGate:
                         proof_replay_bundle.ecological_counterfactual_frames
                         if proof_replay_bundle is not None else ()
                     ),
+                    allow_unformalized_candidate=self.allow_unformalized_candidate,
                 )
                 semantic_proof_digest = semantic_result.proof_digest
                 if semantic_result.status is not EcologicalRelationSemanticStatus.PROVEN:
