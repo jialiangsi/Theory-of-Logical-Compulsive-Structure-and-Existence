@@ -2097,6 +2097,11 @@ class EcologicalRelationProofArtifact:
                 issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCHEMA9_SEMANTIC_BINDING_REQUIRED")
             else:
                 issues.extend(self.relation_semantic_binding.validate(self.participant_refs))
+                if not isinstance(
+                    self.relation_semantic_binding.environment_evolution_frame,
+                    EcologicalEnvironmentEvolutionTransitionFrameV3,
+                ):
+                    issues.append("ECOLOGICAL_PROOF_ARTIFACT_SCHEMA9_R02_SOURCE_TRANSITION_V3_REQUIRED")
                 if (
                     self.relation_semantic_binding.relation_kind is not self.relation_kind
                     or tuple(sorted((self.relation_semantic_binding.environment_evolution_frame.source_ref,
