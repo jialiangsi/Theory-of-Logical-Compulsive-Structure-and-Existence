@@ -371,3 +371,22 @@ The existing canonical artifact/replay owners now contain one shared schema/9 re
 This closes only a schema/9 component subgate. It does not claim positive schema/9 durable PostgreSQL roundtrip, semantic recomputation, V6 source closure, temporal AdmissionGate validation or SIR authorization. R01 schema/8 and its accepted digests remain frozen. R02 remains ACTIVE / NOT ACCEPTED; R03–R11 remain blocked.
 
 **Next single engineering predicate:** implement the finite R02 semantic evaluator in `ecological_relation_semantics.py`, reusing the existing P_ID projection and attestation helpers. It must bind A's pre-transition identity to the nested Γ0 source scope/evidence, independently bind each B_i at Γ1, distinguish R01 core preservation and same-identity updates, and return UNKNOWN/INCONCLUSIVE for incomplete evidence or exhausted bounds. Then extend the existing AdmissionGate to use the nested baseline only for A and expanded/current scope for B_i, followed by one same-artifact V6→PostgreSQL→Coordinator→AdmissionGate→SIR acceptance path.
+
+
+
+## 16. Live R02 checkpoint — 2027-01-01
+
+The latest verified code/test checkpoint before this blueprint update is \`d66eb70ff7d9832995bd31ac4620e5776686ee4bd18ea89bcb8c629036ba6fec\` on \`research/r01-current-recovery-2026-12-29\`; repository API \`pushed_at=2027-01-01T02:20:06Z\`. CI [53075031457](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53075031457) SUCCESS 5/5: Python 3.11/3.12/3.13 each 1047 passed, 7 skipped, 1 warning; PostgreSQL 16 86 passed; Alpha Compose/API acceptance passed.
+
+R01 remains ACCEPTED/FROZEN; M1 remains COMPLETE; R02 is the sole ACTIVE relation and NOT ACCEPTED; R03–R11 remain blocked. #5/#6 are reused; #14 is excluded from the thirteen same-rank relation operations.
+
+R02 candidate implementation now spans the existing canonical owners:
+- semantic evaluator: Γ0 nested source P_ID and baseline snapshots, Γ1 independent successor P_ID projections, typed R(S_n) participant projection binding, exact V2 manifest coverage/fact recomputation, relation-root and role/subject proof checks;
+- AdmissionGate: schema/9 and temporal Γ0/Γ1 identity validation using existing stores and nested attestation;
+- V6: schema/9 trust-profile recognition;
+- Coordinator: R02 uses the same V6 bundle store and transitive local source closure as R01;
+- candidate mode: explicit, R02-only and default false.
+
+CI verifies components, not R02 acceptance. No positive source-grounded schema/9 artifact has yet been proven through the semantic evaluator and temporal AdmissionGate. Real schema/9 PostgreSQL put/get, same-artifact V6 PASS, Coordinator PROVEN, AdmissionGate SATISFIED, authorized SIR handoff and adversarial matrix remain open.
+
+**Immediate next task:** create one positive R02 schema/9 artifact fixture by adapting existing V6/P_ID/attestation fixture owners rather than cloning the R01 harness. It must include source A's nested Γ0 receipt and snapshots, each B_i's independent Γ1 receipt, exact role/subject-bound local proofs, typed V2 R(S_n) elements, generic witness manifest V2 and root certificate. Exercise semantic PROVEN and temporal admission against that same artifact. Then continue the same artifact through PostgreSQL → V6 → Coordinator → AdmissionGate → SIR, followed by adversarial closure and R02 freeze. Do not activate R03 before R02 is accepted and frozen.
