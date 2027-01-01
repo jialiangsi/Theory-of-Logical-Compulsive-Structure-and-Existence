@@ -459,7 +459,7 @@ def test_admission_gate_keeps_r02_blocked_until_formalized(monkeypatch):
     monkeypatch.setattr(ProofCertificateV2, "validate", lambda self: ())
     monkeypatch.setattr(
         gate, "_verify_participant_identity_bindings",
-        lambda *_args: (
+        lambda *_args, **_kwargs: (
             tuple(item.proof_ref for item in identity_bindings),
             {},
         ),
@@ -522,10 +522,10 @@ def test_admission_gate_keeps_r02_blocked_until_formalized(monkeypatch):
         scope, SimpleNamespace(plan_id="proof-revalidation-plan:pending"), now=now,
     )
     assert missing_v6_decision.status == "INCONCLUSIVE"
-    # R02 has no R01-specific V6 source-closure requirement yet; without
-    # a PROVEN semantic result, it remains non-admissible under the shared gate.
+    # R02 uses the same worker-verified V6 source-closure path as R01.
+    # A candidate semantic verdict cannot bypass the complete replay bundle.
     assert missing_v6_decision.issues == (
-        "ECOLOGICAL_ADMISSION_RELATION_SEMANTICS_NOT_PROVEN",
+        "ECOLOGICAL_ADMISSION_V6_PROOF_REPLAY_BUNDLE_REQUIRED",
     )
 
 
