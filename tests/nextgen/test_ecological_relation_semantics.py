@@ -2398,6 +2398,21 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
     result = verify_ecological_relation_semantics(**verification_inputs)
     assert result.status is EcologicalRelationSemanticStatus.PROVEN, result
 
+    tampered_artifact = type(artifact)(**vars(artifact))
+    tampered_artifact.proof_reference_bindings = tuple(
+        type(item)(**{
+            **vars(item),
+            **({"semantic_fact_digest": "f" * 64}
+               if item.proof_ref == refs["element_non_substitution"] else {}),
+        })
+        for item in artifact.proof_reference_bindings
+    )
+    tampered_fact_result = verify_ecological_relation_semantics(
+        **{**verification_inputs, "artifact": tampered_artifact},
+    )
+    assert tampered_fact_result.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+    assert "ECOLOGICAL_R02_SOURCE_PROOF_FACT_BINDING_MISSING" in tampered_fact_result.issues
+
     missing_source_receipt = verify_ecological_relation_semantics(
         **{
             **verification_inputs,
