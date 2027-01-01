@@ -7911,7 +7911,10 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
             ),
         ))
-        assert all(item.validate() == () for item in attestations)
+        for item in attestations:
+            assert item.validate() == (), (
+                item.binding.proof_ref, item.validate(),
+            )
         assert core_proof_ref != state["source_a"]["proof"].proof_ref
         assert baseline_attestation.parent_proof_ref == core_proof_ref
         assert baseline_attestation.parent_proof_ref != state["source_a"]["proof"].proof_ref
