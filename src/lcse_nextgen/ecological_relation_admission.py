@@ -277,9 +277,11 @@ class EcologicalRelationAdmissionGate:
                     or record.receipt.signature != attested_record.receipt.signature
                     or record.projection_digest != attested_record.projection_digest
                     or digest(record.certificate_payload) != digest(attested_record.certificate_payload)
-                    or attested_record.projection_digest != binding_identity_digest(
-                        artifact.relation_semantic_binding.environment_evolution_frame
-                    )
+                    or attested_record.projection_digest
+                        != artifact.relation_semantic_binding.environment_evolution_frame.source_identity_before_digest
+                    or binding.proof_ref != baseline_attestation.binding.proof_ref
+                    or binding.receipt_ref != attested_record.receipt.receipt_ref
+                    or binding.identity_scope_digest != baseline_attestation.binding.source_scope_digest
                 ):
                     raise ValueError("ECOLOGICAL_ADMISSION_R02_GAMMA0_P_ID_READBACK_MISMATCH")
             receipt = record.receipt
