@@ -314,8 +314,8 @@ def ecological_inputs(kind, **changes):
         ),
         environment_parameter_boundary=boundary,
         environment_evolution_transition_frame=transition_frame,
-        source_core_breakage_proof_ref=changes.get("source_core_breakage_proof_ref", "proof:source-core-breakage"),
-        source_categorical_alienation_proof_ref=changes.get("source_categorical_alienation_proof_ref", "proof:source-category-alienation"),
+        source_core_breakage_proof_ref=(changes.get("source_core_breakage_proof_ref", "proof:source-core-breakage") if kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION else ""),
+        source_categorical_alienation_proof_ref=(changes.get("source_categorical_alienation_proof_ref", "proof:source-category-alienation") if kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION else ""),
         participant_independence_proof_refs=("proof:independent-A","proof:independent-B"),
         target_independence_proof_refs=(
             ("proof:target-independent-A","proof:target-independent-B")
