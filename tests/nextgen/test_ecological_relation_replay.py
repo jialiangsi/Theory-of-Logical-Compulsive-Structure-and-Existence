@@ -1155,6 +1155,77 @@ def test_r02_semantic_binding_envelope_roundtrips_typed_transition_frame():
     assert restored.content_digest == binding.content_digest
 
 
+
+
+def test_r02_typed_source_transition_frame_v3_roundtrips_with_distinct_proof_facts():
+    from lcse_nextgen.ecological_relation_replay import EcologicalRelationSemanticBindingV1
+    from lcse_nextgen.relation_semantics import (
+        EcologicalEnvironmentEvolutionSourceTransitionResultV1,
+        EcologicalEnvironmentEvolutionSuccessorProofBindingV1,
+        EcologicalEnvironmentEvolutionTransitionFrameV3,
+        EcologicalEnvironmentParameterBoundaryV1,
+    )
+
+    boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+        parameter_ref="parameter:r02:source-transition",
+        baseline_value_digest="1" * 64,
+        expanded_value_digest="2" * 64,
+        baseline_scope_basis_digest="3" * 64,
+        expanded_scope_basis_digest="4" * 64,
+        baseline_object_domain_digest="5" * 64,
+        expanded_object_domain_digest="6" * 64,
+        baseline_evidence_snapshot_digest="7" * 64,
+        expanded_evidence_snapshot_digest="8" * 64,
+        baseline_rule_snapshot_digest="9" * 64,
+        expanded_rule_snapshot_digest="a" * 64,
+        logic_layer_ref="logic-layer:r02",
+        precision_ref="precision:exact",
+        limiting_standard_ref="limit:finite",
+        application_range_ref="range:cluster",
+        time_window_ref="time:transition",
+        rank_ref="rank:same",
+    )
+    source_digest = "b" * 64
+    transition = EcologicalEnvironmentEvolutionSourceTransitionResultV1(
+        source_ref="structure:A",
+        source_identity_before_digest=source_digest,
+        source_core_before_digest=source_digest,
+        source_core_after_digest="c" * 64,
+        source_category_before_ref="category:sync",
+        source_category_after_ref="category:async",
+        source_core_breakage_witness_digest="d" * 64,
+        source_category_transition_witness_digest="e" * 64,
+        logic_layer_ref=boundary.logic_layer_ref,
+        source_core_breakage_proof_ref="proof:source-core-breakage",
+        source_category_alienation_proof_ref="proof:source-category-alienation",
+    )
+    frame = EcologicalEnvironmentEvolutionTransitionFrameV3(
+        source_ref="structure:A",
+        successor_refs=("structure:B",),
+        environment_parameter_boundary=boundary,
+        source_identity_before_digest=source_digest,
+        source_transition_result=transition,
+        transition_order_digest="f" * 64,
+        successor_identity_projection_digests=(("structure:B", "1" * 64),),
+        transition_order_proof_ref="proof:transition-order",
+        successor_proof_bindings=(
+            EcologicalEnvironmentEvolutionSuccessorProofBindingV1(
+                "structure:B", "proof:no-inheritance", "proof:necessity",
+            ),
+        ),
+    )
+    assert frame.validate(("structure:A", "structure:B")) == ()
+    binding = EcologicalRelationSemanticBindingV1(
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        variant_schema="lcse-r02-environment-evolution-frame/3",
+        environment_evolution_frame=frame,
+    )
+    assert binding.validate(("structure:A", "structure:B")) == ()
+    restored = EcologicalRelationSemanticBindingV1.from_body(binding.body())
+    assert restored.body() == binding.body()
+    assert restored.environment_evolution_frame.source_transition_result.core_breakage_fact_digest == transition.core_breakage_fact_digest
+    assert restored.environment_evolution_frame.source_transition_result.category_alienation_fact_digest == transition.category_alienation_fact_digest
+
 def test_r02_semantic_binding_envelope_rejects_variant_or_digest_mismatch():
     from lcse_nextgen.ecological_relation_replay import EcologicalRelationSemanticBindingV1
     from lcse_nextgen.relation_semantics import (
