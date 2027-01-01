@@ -464,3 +464,31 @@ Latest verified branch HEAD `a8982903818a99d17342909e82b9e688822304f218c50c3ad30
 **R02-POSITIVE-S9-FIXTURE:** create one positive source-grounded R02 schema/9 artifact fixture by adapting existing V6/P_ID/attestation fixture owners. It must include A's nested Γ0 baseline receipt and scope/evidence snapshots, each B_i's independent Γ1 P_ID receipt, all exact role/subject-bound local proof refs, typed R(S_n) V2 elements, manifest V2 and root certificate. Prove semantic PROVEN and temporal admission candidate-path acceptance on the same artifact. Do not copy the R01 harness or synthetic proof refs.
 
 After this positive fixture: same-artifact PostgreSQL put/get and digest parity → isolated V6 PASS → Coordinator → AdmissionGate → authorized SIR → R02 adversarial/invalidation matrix → ACCEPTED/FROZEN. R03–R11 remain blocked. #5/#6 remain reused; #14 remains excluded.
+
+
+## 17. R02-S9-ART1 V3 refinement and current exact continuation — 2027-01-01
+
+- Parent unit: R02. Existing child unit R02-S9-ART1 is refined; no new engine or parallel unit is created.
+- Verified code/test HEAD: c6a0e29b0f764177eff6764eb9e13e130057e13b9f4a1ff6d58fb7cba61c5357; branch research/r01-current-recovery-2026-12-29; repository API pushed_at=2027-01-01T04:12:59Z.
+- CI [53086897071](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53086897071) SUCCESS 5/5: Python 3.11/3.12/3.13 each 1054 passed, 7 skipped, 1 warning; PostgreSQL 16 86 passed; Alpha Compose/API acceptance 86 passed.
+- R02-S9-ART1 now includes typed source-transition frame V3 / semantic-binding variant /3; separate source-core-breakage and category-alienation facts; R02 role/subject allowlist; semantic-fact anchoring to local ProofCertificateV2 root assignments; P_ID projection-digest anchoring; exact Schema/9 proof-reference frame validation. Schema/8 R01 compatibility remains unchanged.
+- R02-SEM-EVAL candidate now additionally enforces P_ID proof-fact equality with the independently recomputed source/successor projection.
+- Tests extend existing replay, relation-semantics, admission and local-proof-attestation suites. No duplicate test harness or infrastructure.
+
+### Child-unit status
+
+| Child unit | State | Boundary |
+|---|---|---|
+| R02-S9-WM2 | COMPONENT IMPLEMENTED / CI VERIFIED | Generic witness manifest V2 and exact (obligation_kind, subject_ref) coverage |
+| R02-S9-ART1 | COMPONENT IMPLEMENTED / CI VERIFIED | Shared Schema/9 envelope, typed frame V3, proof-reference/root commitments, PostgreSQL payload parser, V6 hydration |
+| R02-SEM-EVAL | CANDIDATE IMPLEMENTED / CI VERIFIED | Γ0/Γ1 semantics, exact witness coverage/facts, source transition and P_ID projection-fact binding |
+| R02-ADM-TEMPORAL | CANDIDATE IMPLEMENTED / CI VERIFIED | Existing store and nested Γ0 source identity plus independent Γ1 successors |
+| R02-V6-INT | CANDIDATE IMPLEMENTED / CI VERIFIED | Shared V6 trust recognition and Coordinator bundle/source closure; candidate switch remains default false |
+
+**R02 aggregate state: ACTIVE / NOT ACCEPTED.** A positive source-grounded Schema/9 artifact, same-artifact PostgreSQL put/get, isolated V6 PASS, Coordinator PROVEN, AdmissionGate SATISFIED, authorized SIR handoff and adversarial matrix remain open.
+
+### Exact next unit
+
+**R02-POSITIVE-S9-FIXTURE** — adapt the existing V6/P_ID/attestation fixture owners. Use the real nested Γ0 source receipt/scope/evidence, independent Γ1 successor receipts, separate typed source-core/category proofs, exact role/subject/fact bindings, R(S_n) V2 elements, manifest V2 and root certificate. The same artifact must return semantic PROVEN and pass temporal AdmissionGate candidate mode. Do not clone the R01 harness or use synthetic proof-ref substitution.
+
+After this fixture: same-artifact PostgreSQL put/get and digest parity → isolated V6 PASS → Coordinator → AdmissionGate → authorized SIR → R02 adversarial/invalidation matrix → ACCEPTED/FROZEN. R03–R11 remain sequentially blocked. #5/#6 remain reused; #14 remains excluded.

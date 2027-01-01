@@ -141,3 +141,20 @@ This checkpoint verifies implementation components and the complete existing CI 
 R01 remains ACCEPTED/FROZEN; schema/8 remains unchanged. R02 remains the sole ACTIVE relation. R03–R11 remain sequentially blocked. #14 \`LOGICAL_ABSOLUTE_DOMAIN\` remains excluded from the thirteen same-rank relations and is not an ODC-05 close condition.
 
 **Next single engineering task:** build the positive R02 same-artifact fixture by adapting the existing V6/P_ID/attestation fixture owners (do not fork the R01 harness), then exercise the new evaluator and Γ0/Γ1 AdmissionGate against that exact artifact. Only after that positive semantic proof should the same artifact proceed to PostgreSQL/V6/Coordinator/SIR acceptance.
+
+
+## 11. R02 source-transition V3 and proof-fact anchoring — 2027-01-01
+
+This section supersedes the earlier component-level V2 frame description for R02 semantic acceptance. The shared Schema/9 envelope remains the single relation artifact envelope; this is a typed R02 semantic-binding refinement, not a second artifact or proof system.
+
+- The accepted Schema/9 R02 semantic-binding variant is now lcse-r02-environment-evolution-frame/3, backed by EcologicalEnvironmentEvolutionTransitionFrameV3 and EcologicalEnvironmentEvolutionSourceTransitionResultV1.
+- The typed source-transition result separately binds the source identity/core before digest, source core after digest, source category before/after refs, distinct core-breakage and category-transition witness digests, logic-layer ref, and distinct local proof refs. The source-core and category-alienation facts therefore cannot be collapsed into one generic transition digest.
+- Schema/9 artifact validation and the R02 semantic evaluator require frame V3. Frame V2 remains available only for historical/component parsing; it is not admissible for Schema/9 R02 semantic acceptance.
+- R02 source proof roles are admitted by the existing EcologicalProofReferenceBinding. Every R02_* local source role must carry a semantic-fact digest. The local EcologicalProofReferenceAttestation checks that digest against the actual ProofCertificateV2 source-root assignment, which is itself bound by the signed target contract and V6 source closure.
+- Schema/9 P_ID identity proof references must carry the exact P_ID projection digest as their semantic-fact digest. The P_ID receipt attestation independently checks the digest against the signed identity record; the semantic evaluator compares each digest to the independently recovered source/successor projection.
+- Schema/9 proof-reference nodes are validated against the exact shared relation frame, environment-parameter boundary digest, semantic-binding digest, witness-manifest digest, role, subject and semantic fact. The Schema/8 R01 manifest path remains distinguishable and unchanged.
+- Existing tests now cover V3 typed-frame validation/round-trip, PostgreSQL payload hydration, R02 role and semantic-fact binding, P_ID projection binding, local source-root fact anchoring, temporal AdmissionGate frame handling and witness-role collision rejection.
+
+Verified code/test checkpoint before this documentation commit: branch research/r01-current-recovery-2026-12-29, HEAD c6a0e29b0f764177eff6764eb9e13e130057e13b9f4a1ff6d58fb7cba61c5357, repository API pushed_at=2027-01-01T04:12:59Z. CI [53086897071](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53086897071) SUCCESS 5/5: Python 3.11/3.12/3.13 each 1054 passed, 7 skipped, 1 warning; PostgreSQL 16 tenant/RLS/store integration 86 passed; Alpha Compose/API acceptance 86 passed.
+
+**Acceptance boundary:** this is a component implementation and regression checkpoint only. It does not establish a positive source-grounded Schema/9 R02 artifact, R02 ACCEPTED/FROZEN, or ODC-05 closure. The next single task remains the positive source-grounded fixture using the existing V6/P_ID/attestation fixture owners. R01 Schema/8 remains immutable; R03–R11 remain sequentially blocked.

@@ -957,3 +957,22 @@ These are candidate implementation subgates only. No positive source-grounded sc
 **Next single task:** construct a positive R02 same-artifact schema/9 fixture by adapting existing V6/P_ID/attestation fixture owners (no parallel harness), with A's nested Γ0 receipt, B_i's independent Γ1 receipts, exact role/subject-bound proofs, typed R(S_n) elements, manifest V2 and root certificate. Exercise semantic and temporal admission against that artifact before moving to the durable PostgreSQL/V6/Coordinator/SIR chain.
 
 R03–R11 remain sequentially blocked. ODC-05 remains OPEN. SCO has not started. #14 \`LOGICAL_ABSOLUTE_DOMAIN\` remains an independent-rank exclusion, not a fourteenth same-rank relation or an ODC-05 close condition.
+
+
+## 2027-01-01 verified R02 source-transition V3 / proof-fact checkpoint
+
+- Authorized repository only: jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence.
+- Active branch: research/r01-current-recovery-2026-12-29.
+- Verified code/test HEAD before this status synchronization: c6a0e29b0f764177eff6764eb9e13e130057e13b9f4a1ff6d58fb7cba61c5357.
+- Repository API pushed_at: 2027-01-01T04:12:59Z.
+- CI [53086897071](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53086897071) SUCCESS 5/5: Python 3.11/3.12/3.13 each 1054 passed, 7 skipped, 1 warning; PostgreSQL 16 86 passed; Alpha Compose/API acceptance 86 passed.
+
+R01 remains ACCEPTED/FROZEN; M1 remains COMPLETE; R02 remains the sole ACTIVE relation and is **not accepted**. R03–R11 remain sequentially blocked. #5/#6 are reused. #14 remains excluded from the thirteen same-rank relation operations and is not an ODC-05 closure condition.
+
+R02's existing shared Schema/9 artifact/replay unit now uses typed source-transition frame V3 and semantic-binding variant /3. The source-transition result separates source-core breakage and category alienation with distinct witness/proof facts. The shared proof-reference contract recognizes the canonical R02 role set, requires role-specific semantic-fact digests, anchors local R02 facts to actual ProofCertificateV2 source-root assignments, and anchors P_ID facts to the exact identity projection digest. Schema/9 proof-reference nodes validate the exact shared relation frame, parameter boundary, semantic-binding digest and witness-manifest digest. The semantic evaluator independently checks P_ID proof-fact equality against source/successor projections. Schema/8 R01 behavior remains unchanged.
+
+These are component candidate gates only. A positive source-grounded Schema/9 artifact has not yet passed semantic PROVEN and temporal AdmissionGate on the same artifact. Real Schema/9 PostgreSQL put/get, same-artifact V6 PASS, Coordinator PROVEN, AdmissionGate SATISFIED, authorized SIR handoff and the R02 adversarial matrix remain open.
+
+**Next single task:** R02-POSITIVE-S9-FIXTURE. Adapt the existing V6/P_ID/attestation fixture owners (do not clone the R01 harness) to produce one artifact containing the nested Γ0 source receipt and baseline scope/evidence, independent Γ1 successor receipts, distinct typed source-core/category proofs, exact role/subject/fact-bound local proofs, typed R(S_n) elements, witness manifest V2 and root certificate. Prove semantic PROVEN and temporal admission against that same artifact; then continue it through PostgreSQL → V6 → Coordinator → AdmissionGate → SIR before adversarial closure and R02 freeze.
+
+ODC-05 remains OPEN. SCO remains blocked until ODC-05 closes. R03–R11 remain blocked until their predecessors are accepted and frozen.

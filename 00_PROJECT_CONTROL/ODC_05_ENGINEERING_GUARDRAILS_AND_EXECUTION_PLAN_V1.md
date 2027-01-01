@@ -676,3 +676,19 @@ The candidate admission mode is **default false** and applies only to R02. It ca
 - Only after all gates pass: freeze R02 contract/checker/fixtures/digests/acceptance evidence and activate R03.
 
 R01 is ACCEPTED/FROZEN and must not be reopened. M1 is COMPLETE. R03–R11 remain sequentially blocked. The thirteen relation semantics continue to share one kernel/proof graph/V6/PG/Coordinator/Admission/SIR path. #14 remains outside the thirteen same-rank relation operations. ODC-05 remains OPEN; SCO remains blocked.
+
+
+## 17. R02 source-transition V3 proof-binding guardrails — 2027-01-01
+
+Verified code/test HEAD before this documentation synchronization: c6a0e29b0f764177eff6764eb9e13e130057e13b9f4a1ff6d58fb7cba61c5357; repository API pushed_at=2027-01-01T04:12:59Z; CI [53086897071](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53086897071) SUCCESS 5/5 (Python 3.11/3.12/3.13 each 1054 passed, 7 skipped, 1 warning; PostgreSQL 16 86 passed; Alpha Compose/API acceptance 86 passed).
+
+- R02 Schema/9 semantic acceptance requires EcologicalEnvironmentEvolutionTransitionFrameV3 and semantic-binding variant /3. V2 is not an admissible fallback for R02 acceptance.
+- Source core breakage and source category alienation are distinct typed facts, distinct witness digests and distinct proof roles/refs. A generic transition label or one reused proof ref cannot satisfy both.
+- Every R02 local proof role must bind its semantic-fact digest into the source ProofCertificateV2 root assignment; the signed target contract and V6 source closure must authenticate that exact assignment.
+- Every Schema/9 P_ID identity proof reference must bind the exact identity projection digest. The P_ID attestation and semantic evaluator independently check the same digest.
+- Schema/9 proof-reference nodes must bind the exact common relation frame, Γ0/Γ1 parameter boundary, semantic-binding digest, manifest digest, role, subject and fact. Do not let Schema/8 R01 witness-manifest commitments be misclassified as Schema/9.
+- Preserve the single V6 / ProofCertificateV2 / PostgreSQL / Coordinator / AdmissionGate / SIR path. No R02-only proof engine, identity store, artifact store, worker or integration harness.
+- Keep R01 ACCEPTED/FROZEN and Schema/8 byte-compatible. Do not reopen R01.
+- Do not start R03 until R02 is positive-source-fixture verified, durably persisted/replayed through the shared path, adversarially closed and formally frozen.
+
+The current component tests do not close R02. The immediate next unit remains R02-POSITIVE-S9-FIXTURE using existing fixture owners, followed by same-artifact PostgreSQL → V6 → Coordinator → AdmissionGate → SIR acceptance and the R02 adversarial matrix.
