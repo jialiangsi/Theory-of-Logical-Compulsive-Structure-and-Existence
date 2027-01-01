@@ -1745,7 +1745,7 @@ def test_isolated_worker_parses_pinned_hmac_and_ed25519_source_replay_authoritie
 
 def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
     tmp_path, integration_callback=None, *, include_claim_predicate_binding=False,
-    include_environment_parameter_binding=False,
+    include_environment_parameter_binding=False, include_r02_relation_profile=False,
 ):
     from lcse_nextgen.open_domain_scope import SemanticBinding
     from test_ps_identity import (
@@ -1756,6 +1756,12 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         InMemoryPSIdentityTargetContractStore,
     )
 
+    if include_r02_relation_profile and not include_environment_parameter_binding:
+        raise ValueError("R02 relation profile requires the typed environment-parameter fixture")
+    r02_relation_ref = (
+        "relation:environment-evolution:two-pid-artifact"
+        if include_r02_relation_profile else ""
+    )
     isolated_tenant_ref = "tenant:two-pid-v6-" + digest(str(tmp_path))[:12]
     scope, evidence_snapshot, source_resolver, identity_contract, _contract_verifier, contract_signer = (
         _evidence_backed_fixture(tenant_ref=isolated_tenant_ref)
@@ -1846,6 +1852,13 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             SemanticBinding(
                 relation_ref, "RELATION", "v1", digest({"relation": relation_ref}),
             ),
+            *(
+                (SemanticBinding(
+                    r02_relation_ref, "RELATION", "v1",
+                    digest({"relation": r02_relation_ref}),
+                ),)
+                if include_r02_relation_profile else ()
+            ),
         ), key=lambda item: item.semantic_ref))
         baseline_scope = replace(
             scope,
@@ -1891,6 +1904,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     from lcse_nextgen.ecological_relation_replay import (
         build_ecological_relation_obligation_expression_v3,
         build_ecological_relation_root_expression_v3,
+        build_ecological_relation_root_expression_v4,
     )
     from lcse_nextgen.rules import (
         HMACRuleAuthorityVerifier, RuleConflictPolicy, RuleLevel, RuleRecord,
@@ -1942,9 +1956,25 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         for kind in r01_obligation_kinds
     }
     r01_schema8_root_rule_ref = "rule:lcse.ecological.environment_derivation.r01.schema8.root"
+    r02_obligation_kinds = (
+        tuple(sorted(ecological_relation_proof_obligation_kinds(
+            EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+        )))
+        if include_r02_relation_profile else ()
+    )
+    r02_obligation_rule_refs = {
+        kind: "rule:lcse.ecological.environment_evolution.r02.obligation." + kind.lower()
+        for kind in r02_obligation_kinds
+    }
+    r02_root_rule_ref = (
+        "rule:lcse.ecological.environment_evolution.r02.root"
+        if include_r02_relation_profile else ""
+    )
     rule_refs = tuple(sorted(set((
         *rule_refs, *r01_obligation_rule_refs.values(), r01_root_rule_ref,
         *r01_schema8_obligation_rule_refs.values(), r01_schema8_root_rule_ref,
+        *r02_obligation_rule_refs.values(),
+        *((r02_root_rule_ref,) if r02_root_rule_ref else ()),
     ))))
     source_root_specs = {
         "A": {
@@ -2234,12 +2264,32 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     r01_schema8_root_expression = build_ecological_relation_root_expression_v3(
         include_witness_manifest=True,
     )
+    r02_obligation_expressions = {
+        rule_ref: build_ecological_relation_obligation_expression_v3(
+            obligation_kind=kind,
+            witness_assignment={},
+            frame_from_first_input=True,
+            include_witness_manifest=True,
+            witness_subject_from_first_input=True,
+            include_semantic_binding_digest=True,
+        )
+        for kind, rule_ref in r02_obligation_rule_refs.items()
+    }
+    r02_root_expression = (
+        build_ecological_relation_root_expression_v4(
+            relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+            expected_obligation_kinds=r02_obligation_kinds,
+        )
+        if include_r02_relation_profile else None
+    )
     published_expression_by_rule = {
         **source_root_expressions,
         **r01_obligation_expressions,
         **r01_schema8_obligation_expressions,
+        **r02_obligation_expressions,
         r01_root_rule_ref: r01_root_expression,
         r01_schema8_root_rule_ref: r01_schema8_root_expression,
+        **({r02_root_rule_ref: r02_root_expression} if r02_root_rule_ref else {}),
     }
     replay_expression = FiniteRuleExpressionV2(
         "finite-rule/2",
@@ -3948,6 +3998,23 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             },
         },
     }
+    if include_r02_relation_profile:
+        profile.ecological_rule_profiles["ENVIRONMENT_EVOLUTION"] = {
+            kind: {
+                (rule_ref, "1.0.0", rule_digests[rule_ref]),
+            }
+            for kind, rule_ref in r02_obligation_rule_refs.items()
+        }
+        profile.ecological_proof_reference_rules["ENVIRONMENT_EVOLUTION"] = {
+            "P_ID_RECEIPT": {
+                (item.rule_ref, item.rule_version, item.rule_digest)
+                for item in p_id_artifact.proof_reference_bindings
+                if item.source_kind == "P_ID_RECEIPT"
+            },
+            "LOCAL_PROOF_CERTIFICATE": {
+                (binding_a.rule_ref, binding_a.rule_version, binding_a.rule_digest),
+            },
+        }
     first_receipt = participant_records[participants[0]].receipt
     first_contract = participant_contracts[participants[0]]
     profile.ps_identity_authorities = {
