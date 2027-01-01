@@ -1944,6 +1944,11 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
     )
     assignment_digest = ecological_relation_assignment_digest(
         kind, basis_digest, obligation_kinds, local_refs, (element,),
+        environment_parameter_ref=parameter_ref,
+        environment_parameter_proof_ref=refs["parameter"],
+        parameter_boundary_digest=boundary.boundary_digest,
+        environment_parameter_boundary=boundary,
+        environment_evolution_transition_frame=frame,
     )
     constraint = EcologicalRelationConstraint(
         constraint_ref="constraint:" + relation_ref,
