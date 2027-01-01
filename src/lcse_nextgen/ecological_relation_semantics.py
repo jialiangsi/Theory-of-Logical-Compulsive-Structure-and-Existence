@@ -3235,20 +3235,33 @@ def _environment_evolution_semantics(
         constraint.environment_parameter_proof_ref: ("ENVIRONMENT_PARAMETER_ANCHORED", boundary.parameter_ref),
         frame.transition_order_proof_ref: ("TRANSITION_ORDERED", constraint.relation_ref),
     }
+    role_ref_count = len(expected_role_subjects)
+
+    def add_role_subject(proof_ref, role, subject):
+        nonlocal role_ref_count
+        role_ref_count += 1
+        if proof_ref in expected_role_subjects:
+            return False
+        expected_role_subjects[proof_ref] = (role, subject)
+        return True
+
     for successor_ref in successors:
         successor_binding = next(item for item in frame.successor_proof_bindings if item.successor_ref == successor_ref)
-        expected_role_subjects.update({
-            successor_binding.identity_noninheritance_proof_ref: ("TARGET_IDENTITY_NONINHERITANCE", successor_ref),
-            successor_binding.transition_necessity_proof_ref: ("TRANSITION_NECESSITY", successor_ref),
-        })
+        if not add_role_subject(successor_binding.identity_noninheritance_proof_ref, "TARGET_IDENTITY_NONINHERITANCE", successor_ref):
+            return result(EcologicalRelationSemanticStatus.INCONCLUSIVE, "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
+        if not add_role_subject(successor_binding.transition_necessity_proof_ref, "TRANSITION_NECESSITY", successor_ref):
+            return result(EcologicalRelationSemanticStatus.INCONCLUSIVE, "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
     for element in elements:
-        expected_role_subjects.update({
-            element.constraint_proof_ref: ("RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED", element.constraint_ref),
-            element.minimality_proof_ref: ("RELATION_CONSTRAINT_ELEMENTS_MINIMAL", element.constraint_ref),
-            element.non_substitution_proof_ref: ("RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE", element.constraint_ref),
-        })
+        for proof_ref, role in (
+            (element.constraint_proof_ref, "RELATION_CONSTRAINT_ELEMENTS_ESTABLISHED"),
+            (element.minimality_proof_ref, "RELATION_CONSTRAINT_ELEMENTS_MINIMAL"),
+            (element.non_substitution_proof_ref, "RELATION_CONSTRAINT_ELEMENTS_NON_SUBSTITUTABLE"),
+        ):
+            if not add_role_subject(proof_ref, role, element.constraint_ref):
+                return result(EcologicalRelationSemanticStatus.INCONCLUSIVE, "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
         for denial_proof_ref, participant_ref in element.p_id_denial_subject_bindings:
-            expected_role_subjects[denial_proof_ref] = ("P_ID_COUNTERFACTUAL_DENIAL", participant_ref)
+            if not add_role_subject(denial_proof_ref, "P_ID_COUNTERFACTUAL_DENIAL", participant_ref):
+                return result(EcologicalRelationSemanticStatus.INCONCLUSIVE, "ECOLOGICAL_R02_PROOF_ROLE_COLLISION")
 
     for proof_ref, (expected_role, expected_subject) in expected_role_subjects.items():
         binding = proof_bindings.get(proof_ref)
