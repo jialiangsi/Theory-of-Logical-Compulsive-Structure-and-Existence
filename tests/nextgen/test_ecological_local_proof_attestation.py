@@ -7717,6 +7717,31 @@ def test_r01_obligation_witness_manifest_has_exact_subject_coverage():
 
 def test_shared_v6_fixture_registers_r02_evolution_profile_without_parallel_engine(tmp_path):
     def inspect_r02_profile(state):
+        # Reuse the existing signed P_ID/V6 fixture as the temporal identity
+        # substrate: A is independently issued in the nested Gamma0 baseline,
+        # while B is independently issued in the expanded Gamma1 scope.
+        baseline = state["baseline_record"]
+        expanded_a = state["participant_records"]["object:a"]
+        successor_b = state["participant_records"]["object:b"]
+        assert state["baseline_scope"].identity_target_refs == ("object:a",)
+        assert state["scope"].identity_target_refs == ("object:a", "object:b")
+        assert baseline.receipt.scope_digest == (
+            state["baseline_scope"].to_identity_local_scope("object:a").scope_digest
+        )
+        assert successor_b.receipt.scope_digest == (
+            state["scope"].to_identity_local_scope("object:b").scope_digest
+        )
+        assert baseline.receipt.receipt_ref != expanded_a.receipt.receipt_ref
+        assert baseline.projection_digest != successor_b.projection_digest
+        assert baseline.projection_digest != expanded_a.projection_digest
+        assert state["baseline_attestation"].identity_record.receipt.receipt_ref == (
+            baseline.receipt.receipt_ref
+        )
+        assert any(
+            item.binding.source_kind == "P_ID_RECEIPT"
+            and item.binding.receipt_ref == baseline.receipt.receipt_ref
+            for item in state["root_attestations"]
+        )
         assert state["r02_relation_ref"] == "relation:environment-evolution:two-pid-artifact"
         assert any(
             binding.semantic_ref == state["r02_relation_ref"]
