@@ -8,6 +8,8 @@ from lcse_nextgen.relation_semantics import (
     BinaryOppositionPreconditionStatus,
     EcologicalEnvironmentParameterBoundaryV1,
     EcologicalEnvironmentEvolutionTransitionFrameV2,
+    EcologicalEnvironmentEvolutionTransitionFrameV3,
+    EcologicalEnvironmentEvolutionSourceTransitionResultV1,
     EcologicalEnvironmentEvolutionSuccessorProofBindingV1,
     EcologicalRelationAvailability,
     EcologicalRelationKind,
@@ -253,12 +255,27 @@ def ecological_inputs(kind, **changes):
         )
     transition_frame = None
     if kind is EcologicalRelationKind.ENVIRONMENT_EVOLUTION:
-        transition_frame = EcologicalEnvironmentEvolutionTransitionFrameV2(
+        core_breakage_ref = changes.get("source_core_breakage_proof_ref", "proof:source-core-breakage")
+        category_alienation_ref = changes.get("source_categorical_alienation_proof_ref", "proof:source-category-alienation")
+        source_transition = EcologicalEnvironmentEvolutionSourceTransitionResultV1(
+            source_ref="structure:A",
+            source_identity_before_digest="4" * 64,
+            source_core_before_digest="4" * 64,
+            source_core_after_digest="8" * 64,
+            source_category_before_ref="category:source:before",
+            source_category_after_ref="category:source:after",
+            source_core_breakage_witness_digest="9" * 64,
+            source_category_transition_witness_digest="a" * 64,
+            logic_layer_ref=boundary.logic_layer_ref,
+            source_core_breakage_proof_ref=core_breakage_ref,
+            source_category_alienation_proof_ref=category_alienation_ref,
+        )
+        transition_frame = EcologicalEnvironmentEvolutionTransitionFrameV3(
             source_ref="structure:A",
             successor_refs=("structure:B",),
             environment_parameter_boundary=boundary,
             source_identity_before_digest="4" * 64,
-            source_transition_result_digest="5" * 64,
+            source_transition_result=source_transition,
             transition_order_digest="6" * 64,
             successor_identity_projection_digests=(("structure:B", "7" * 64),),
             transition_order_proof_ref="proof:transition-order",
@@ -297,6 +314,8 @@ def ecological_inputs(kind, **changes):
         ),
         environment_parameter_boundary=boundary,
         environment_evolution_transition_frame=transition_frame,
+        source_core_breakage_proof_ref=changes.get("source_core_breakage_proof_ref", "proof:source-core-breakage"),
+        source_categorical_alienation_proof_ref=changes.get("source_categorical_alienation_proof_ref", "proof:source-category-alienation"),
         participant_independence_proof_refs=("proof:independent-A","proof:independent-B"),
         target_independence_proof_refs=(
             ("proof:target-independent-A","proof:target-independent-B")
