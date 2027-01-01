@@ -974,12 +974,14 @@ class EcologicalEnvironmentEvolutionSourceTransitionResultV1:
             issues.append("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_CORE_NOT_BROKEN")
         if (
             not isinstance(self.source_category_before_ref, str)
-            or not self.source_category_before_ref.strip()
+            or not self.source_category_before_ref.startswith("category:")
             or not isinstance(self.source_category_after_ref, str)
-            or not self.source_category_after_ref.strip()
+            or not self.source_category_after_ref.startswith("category:")
             or self.source_category_before_ref == self.source_category_after_ref
         ):
             issues.append("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_CATEGORY_NOT_ALIENATED")
+        if self.source_core_breakage_witness_digest == self.source_category_transition_witness_digest:
+            issues.append("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_WITNESS_ROLE_COLLISION")
         if not isinstance(self.logic_layer_ref, str) or not self.logic_layer_ref.strip():
             issues.append("ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_LOGIC_LAYER_INVALID")
         for name, value in (
