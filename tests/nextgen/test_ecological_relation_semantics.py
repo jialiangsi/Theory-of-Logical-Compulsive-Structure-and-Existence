@@ -18,6 +18,8 @@ from lcse_nextgen.relation_semantics import (
     EcologicalRelationProofInputs,
     EcologicalEnvironmentParameterBoundaryV1,
     EcologicalEnvironmentEvolutionTransitionFrameV2,
+    EcologicalEnvironmentEvolutionTransitionFrameV3,
+    EcologicalEnvironmentEvolutionSourceTransitionResultV1,
     EcologicalEnvironmentEvolutionSuccessorProofBindingV1,
     ecological_relation_assignment_digest,
     ecological_relation_precondition_basis_digest,
@@ -1657,6 +1659,70 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
 
 
 
+
+
+def _r02_source_transition_result(source_ref, source_identity_digest, boundary, core_breakage_ref, category_alienation_ref):
+    return EcologicalEnvironmentEvolutionSourceTransitionResultV1(
+        source_ref=source_ref,
+        source_identity_before_digest=source_identity_digest,
+        source_core_before_digest=source_identity_digest,
+        source_core_after_digest=digest({
+            "source_ref": source_ref, "after_core": "broken",
+            "boundary": boundary.boundary_digest,
+        }),
+        source_category_before_ref="category:source:baseline",
+        source_category_after_ref="category:source:alienated",
+        source_core_breakage_witness_digest=digest({
+            "source_ref": source_ref, "witness": "former-minimum-core-no-longer-complete",
+            "boundary": boundary.boundary_digest,
+        }),
+        source_category_transition_witness_digest=digest({
+            "source_ref": source_ref, "witness": "category-identity-alienation",
+            "boundary": boundary.boundary_digest,
+        }),
+        logic_layer_ref=boundary.logic_layer_ref,
+        source_core_breakage_proof_ref=core_breakage_ref,
+        source_category_alienation_proof_ref=category_alienation_ref,
+    )
+
+
+def test_r02_source_transition_result_separates_core_breakage_from_category_alienation():
+    source_digest = "a" * 64
+    boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+        parameter_ref="parameter:r02:typed-transition",
+        baseline_value_digest="1" * 64,
+        expanded_value_digest="2" * 64,
+        baseline_scope_basis_digest="3" * 64,
+        expanded_scope_basis_digest="4" * 64,
+        baseline_object_domain_digest="5" * 64,
+        expanded_object_domain_digest="6" * 64,
+        baseline_evidence_snapshot_digest="7" * 64,
+        expanded_evidence_snapshot_digest="8" * 64,
+        baseline_rule_snapshot_digest="9" * 64,
+        expanded_rule_snapshot_digest="a" * 64,
+        logic_layer_ref="logic-layer:r02",
+        precision_ref="precision:exact",
+        limiting_standard_ref="standard:finite",
+        application_range_ref="range:local",
+        time_window_ref="time:transition",
+        rank_ref="rank:structural",
+    )
+    result = _r02_source_transition_result(
+        "object:a", source_digest, boundary,
+        "proof:r02:core-breakage", "proof:r02:category-alienation",
+    )
+    assert result.validate() == ()
+    assert result.core_breakage_fact_digest != result.category_alienation_fact_digest
+    assert "ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_CORE_NOT_BROKEN" in replace(
+        result, source_core_after_digest=source_digest,
+    ).validate()
+    assert "ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_CATEGORY_NOT_ALIENATED" in replace(
+        result, source_category_after_ref=result.source_category_before_ref,
+    ).validate()
+    assert "ECOLOGICAL_R02_SOURCE_TRANSITION_RESULT_PROOF_ROLE_COLLISION" in replace(
+        result, source_category_alienation_proof_ref=result.source_core_breakage_proof_ref,
+    ).validate()
+
 def test_r02_environment_evolution_transition_frame_is_typed_and_exactly_participant_bound():
     boundary = EcologicalEnvironmentParameterBoundaryV1.create(
         parameter_ref="parameter:environment:load",
@@ -1869,16 +1935,16 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
             (successor_ref, records[successor_ref]),
         )
     )
-    frame = EcologicalEnvironmentEvolutionTransitionFrameV2(
+    source_transition_result = _r02_source_transition_result(
+        source_ref, records[source_ref].projection_digest, boundary,
+        refs["source_breakage"], refs["source_alienation"],
+    )
+    frame = EcologicalEnvironmentEvolutionTransitionFrameV3(
         source_ref=source_ref,
         successor_refs=(successor_ref,),
         environment_parameter_boundary=boundary,
         source_identity_before_digest=records[source_ref].projection_digest,
-        source_transition_result_digest=digest({
-            "source_ref": source_ref,
-            "transition": "core-breakage-and-category-alienation",
-            "parameter_boundary_digest": boundary.boundary_digest,
-        }),
+        source_transition_result=source_transition_result,
         transition_order_digest=digest({
             "source_ref": source_ref,
             "successor_refs": (successor_ref,),
@@ -1899,7 +1965,7 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
     assert frame.validate(participants) == ()
     semantic_binding = EcologicalRelationSemanticBindingV1(
         relation_kind=kind,
-        variant_schema="lcse-r02-environment-evolution-frame/2",
+        variant_schema="lcse-r02-environment-evolution-frame/3",
         environment_evolution_frame=frame,
     )
     assert semantic_binding.validate(participants) == ()
@@ -2067,10 +2133,26 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
                 })
             elif obligation_kind == "ENVIRONMENT_PARAMETER_ANCHORED":
                 facts["parameter_proof_ref"] = refs["parameter"]
-            elif obligation_kind in {"SOURCE_CORE_BREAKAGE", "SOURCE_CATEGORICAL_ALIENATION"}:
+            elif obligation_kind == "SOURCE_CORE_BREAKAGE":
+                transition = frame.source_transition_result
                 facts.update({
                     "source_identity_before_digest": records[source_ref].projection_digest,
                     "source_transition_result_digest": frame.source_transition_result_digest,
+                    "source_core_before_digest": transition.source_core_before_digest,
+                    "source_core_after_digest": transition.source_core_after_digest,
+                    "source_core_breakage_witness_digest": transition.source_core_breakage_witness_digest,
+                    "source_core_breakage_fact_digest": transition.core_breakage_fact_digest,
+                    "transition_order_digest": frame.transition_order_digest,
+                })
+            elif obligation_kind == "SOURCE_CATEGORICAL_ALIENATION":
+                transition = frame.source_transition_result
+                facts.update({
+                    "source_identity_before_digest": records[source_ref].projection_digest,
+                    "source_transition_result_digest": frame.source_transition_result_digest,
+                    "source_category_before_ref": transition.source_category_before_ref,
+                    "source_category_after_ref": transition.source_category_after_ref,
+                    "source_category_transition_witness_digest": transition.source_category_transition_witness_digest,
+                    "source_category_alienation_fact_digest": transition.category_alienation_fact_digest,
                     "transition_order_digest": frame.transition_order_digest,
                 })
             elif obligation_kind == "TARGET_IDENTITY_NONINHERITANCE":
@@ -2154,9 +2236,9 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
         proof_binding(refs["parameter"], "R02_ENVIRONMENT_PARAMETER_ANCHOR", parameter_ref,
                       boundary.boundary_digest),
         proof_binding(refs["source_breakage"], "R02_SOURCE_CORE_BREAKAGE", source_ref,
-                      frame.source_transition_result_digest),
+                      frame.source_transition_result.core_breakage_fact_digest),
         proof_binding(refs["source_alienation"], "R02_SOURCE_CATEGORICAL_ALIENATION", source_ref,
-                      frame.source_transition_result_digest),
+                      frame.source_transition_result.category_alienation_fact_digest),
         proof_binding(refs["transition_order"], "R02_TRANSITION_ORDER", relation_ref,
                       frame.transition_order_digest),
         proof_binding(refs["target_noninheritance"], "R02_TARGET_IDENTITY_NONINHERITANCE", successor_ref),
@@ -2286,16 +2368,17 @@ def test_r02_admission_reads_source_p_id_at_gamma0_and_successor_at_gamma1():
         time_window_ref=expanded_scope.time_window_ref,
         rank_ref=expanded_scope.rank_ref,
     )
-    frame = EcologicalEnvironmentEvolutionTransitionFrameV2(
+    source_category_alienation_ref = "proof:r02:source-category-alienation"
+    source_transition_result = _r02_source_transition_result(
+        source_ref, records[source_ref].projection_digest, boundary,
+        source_breakage_ref, source_category_alienation_ref,
+    )
+    frame = EcologicalEnvironmentEvolutionTransitionFrameV3(
         source_ref=source_ref,
         successor_refs=(successor_ref,),
         environment_parameter_boundary=boundary,
         source_identity_before_digest=records[source_ref].projection_digest,
-        source_transition_result_digest=digest({
-            "source_ref": source_ref,
-            "transition": "core-breakage-and-category-alienation",
-            "parameter_boundary_digest": boundary.boundary_digest,
-        }),
+        source_transition_result=source_transition_result,
         transition_order_digest=digest({
             "source_ref": source_ref,
             "successor_refs": (successor_ref,),
@@ -2316,7 +2399,7 @@ def test_r02_admission_reads_source_p_id_at_gamma0_and_successor_at_gamma1():
     assert frame.validate(participants) == ()
     semantic_binding = EcologicalRelationSemanticBindingV1(
         relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
-        variant_schema="lcse-r02-environment-evolution-frame/2",
+        variant_schema="lcse-r02-environment-evolution-frame/3",
         environment_evolution_frame=frame,
     )
     assert semantic_binding.validate(participants) == ()
