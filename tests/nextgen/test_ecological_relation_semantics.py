@@ -2225,18 +2225,76 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
             }),
         )
 
+    other_projection_digests_a = ((successor_ref, records[successor_ref].projection_digest),)
+    other_projection_digests_b = ((source_ref, records[source_ref].projection_digest),)
+    independence_fact_a = digest({
+        "schema": "lcse-r02-participant-identity-independence-fact/1",
+        "participant_ref": source_ref,
+        "participant_projection_digest": records[source_ref].projection_digest,
+        "other_participant_projection_digests": other_projection_digests_a,
+        "relation_constraint_basis_digest": basis_digest,
+    })
+    independence_fact_b = digest({
+        "schema": "lcse-r02-participant-identity-independence-fact/1",
+        "participant_ref": successor_ref,
+        "participant_projection_digest": records[successor_ref].projection_digest,
+        "other_participant_projection_digests": other_projection_digests_b,
+        "relation_constraint_basis_digest": basis_digest,
+    })
+    scope_binding_fact = digest({
+        "schema": "lcse-r02-scope-evidence-rule-parameter-binding-fact/1",
+        "scope_id": expanded_scope.scope_id,
+        "scope_basis_digest": expanded_scope.relation_basis_digest,
+        "evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
+        "rule_snapshot_digest": dict(expanded_scope.parameter_digests)["rule_snapshot"],
+        "parameter_boundary_digest": boundary.boundary_digest,
+    })
+    participant_denial_fact = digest({
+        "schema": "lcse-r02-participant-p-id-denial-fact/1",
+        "relation_ref": relation_ref,
+        "element_ref": element.constraint_ref,
+        "participant_ref": source_ref,
+        "denial_witness_digest": element.denial_witness_digest,
+        "counterfactual_scope_digest": element.counterfactual_scope_digest,
+        "counterfactual_evidence_snapshot_digest": element.counterfactual_evidence_snapshot_digest,
+        "counterfactual_object_domain_digest": element.counterfactual_object_domain_digest,
+        "counterfactual_relation_basis_digest": element.counterfactual_relation_basis_digest,
+        "effect": "PARTICIPANT_IDENTITY_COLLAPSED",
+    })
+    successor_binding = frame.successor_proof_bindings[0]
+    noninheritance_fact = digest({
+        "schema": "lcse-r02-target-identity-noninheritance-fact/1",
+        "source_identity_before_digest": records[source_ref].projection_digest,
+        "successor_ref": successor_ref,
+        "successor_identity_projection_digest": records[successor_ref].projection_digest,
+        "noninheritance_proof_ref": successor_binding.identity_noninheritance_proof_ref,
+    })
+    necessity_fact = digest({
+        "schema": "lcse-r02-transition-necessity-fact/1",
+        "successor_ref": successor_ref,
+        "successor_identity_projection_digest": records[successor_ref].projection_digest,
+        "transition_order_digest": frame.transition_order_digest,
+        "necessity_proof_ref": successor_binding.transition_necessity_proof_ref,
+    })
     proof_bindings = [
         proof_binding(source_proof_ref, "PARTICIPANT_P_ID_IDENTITY", source_ref,
                       records[source_ref].projection_digest),
         proof_binding(successor_proof_ref, "PARTICIPANT_P_ID_IDENTITY", successor_ref,
                       records[successor_ref].projection_digest),
-        proof_binding(refs["identity_independence_a"], "R02_PARTICIPANT_IDENTITY_INDEPENDENCE", source_ref),
-        proof_binding(refs["identity_independence_b"], "R02_PARTICIPANT_IDENTITY_INDEPENDENCE", successor_ref),
-        proof_binding(refs["element_establishment"], "R02_RSN_ELEMENT_ESTABLISHMENT", element.constraint_ref),
-        proof_binding(refs["scope_binding"], "R02_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING", expanded_scope.scope_id),
-        proof_binding(refs["element_denial"], "R02_RSN_ELEMENT_DENIAL_COLLAPSE", element.constraint_ref),
-        proof_binding(refs["participant_denial"], "R02_PARTICIPANT_P_ID_DENIAL", source_ref),
-        proof_binding(refs["element_non_substitution"], "R02_RSN_ELEMENT_NON_SUBSTITUTION", element.constraint_ref),
+        proof_binding(refs["identity_independence_a"], "R02_PARTICIPANT_IDENTITY_INDEPENDENCE", source_ref,
+                      independence_fact_a),
+        proof_binding(refs["identity_independence_b"], "R02_PARTICIPANT_IDENTITY_INDEPENDENCE", successor_ref,
+                      independence_fact_b),
+        proof_binding(refs["element_establishment"], "R02_RSN_ELEMENT_ESTABLISHMENT", element.constraint_ref,
+                      element.constraint_body_digest),
+        proof_binding(refs["scope_binding"], "R02_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING", expanded_scope.scope_id,
+                      scope_binding_fact),
+        proof_binding(refs["element_denial"], "R02_RSN_ELEMENT_DENIAL_COLLAPSE", element.constraint_ref,
+                      element.denial_witness_digest),
+        proof_binding(refs["participant_denial"], "R02_PARTICIPANT_P_ID_DENIAL", source_ref,
+                      participant_denial_fact),
+        proof_binding(refs["element_non_substitution"], "R02_RSN_ELEMENT_NON_SUBSTITUTION", element.constraint_ref,
+                      element.non_substitution_witness_digest),
         proof_binding(refs["parameter"], "R02_ENVIRONMENT_PARAMETER_ANCHOR", parameter_ref,
                       boundary.boundary_digest),
         proof_binding(refs["source_breakage"], "R02_SOURCE_CORE_BREAKAGE", source_ref,
@@ -2245,8 +2303,10 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
                       frame.source_transition_result.category_alienation_fact_digest),
         proof_binding(refs["transition_order"], "R02_TRANSITION_ORDER", relation_ref,
                       frame.transition_order_digest),
-        proof_binding(refs["target_noninheritance"], "R02_TARGET_IDENTITY_NONINHERITANCE", successor_ref),
-        proof_binding(refs["transition_necessity"], "R02_TRANSITION_NECESSITY", successor_ref),
+        proof_binding(refs["target_noninheritance"], "R02_TARGET_IDENTITY_NONINHERITANCE", successor_ref,
+                      noninheritance_fact),
+        proof_binding(refs["transition_necessity"], "R02_TRANSITION_NECESSITY", successor_ref,
+                      necessity_fact),
     ]
     proof_bindings = tuple(sorted(proof_bindings, key=lambda item: item.proof_ref))
     artifact = SimpleNamespace(
