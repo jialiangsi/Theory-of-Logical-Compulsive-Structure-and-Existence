@@ -1488,6 +1488,32 @@ def test_schema9_shared_relation_root_composes_exact_obligations_and_common_fram
         raise AssertionError("root accepted obligation nodes with divergent semantic frame")
 
 
+
+def test_schema9_obligation_expression_copies_semantic_binding_digest_from_source_leaf():
+    from lcse_nextgen.ecological_relation_replay import (
+        build_ecological_relation_obligation_expression_v3,
+    )
+
+    expression = build_ecological_relation_obligation_expression_v3(
+        obligation_kind="R02_SOURCE_CORE_BREAKAGE",
+        witness_assignment={},
+        frame_from_first_input=True,
+        include_witness_manifest=True,
+        witness_subject_from_first_input=True,
+        include_semantic_binding_digest=True,
+    )
+    binding = next(
+        item for item in expression.output_bindings
+        if item.field == "relation_semantic_binding_digest"
+    )
+    assert binding.value_type == "string"
+    assert binding.source == {
+        "op": "input",
+        "slot_ref": expression.input_slots[0].slot_ref,
+        "path": "assignment.semantic_binding_digest",
+    }
+
+
 def test_schema9_postgres_payload_hydrates_typed_binding_and_manifest_v2():
     from lcse_nextgen.postgres_ecological_relation_proof_artifact_store import (
         PostgresEcologicalRelationProofArtifactStore,
