@@ -1399,18 +1399,29 @@ def test_schema9_shared_relation_root_composes_exact_obligations_and_common_fram
         build_ecological_relation_root_node_v4,
     )
 
-    kinds = ("R02_SOURCE_CORE_BREAKAGE", "R02_TRANSITION_ORDERED")
+    kinds = tuple(sorted((
+        "R02_PARTICIPANT_IDENTITY_INDEPENDENCE",
+        "R02_SOURCE_CORE_BREAKAGE",
+        "R02_TRANSITION_ORDERED",
+    )))
     frame = {
         field: ("relation:environment-evolution" if field == "relation_ref" else "a" * 64)
         for field in _SCHEMA9_ROOT_FRAME_ASSIGNMENT_FIELDS
     }
+    subjects = (
+        ("R02_PARTICIPANT_IDENTITY_INDEPENDENCE", "object:a", "proof:r02:identity:a"),
+        ("R02_PARTICIPANT_IDENTITY_INDEPENDENCE", "object:b", "proof:r02:identity:b"),
+        ("R02_SOURCE_CORE_BREAKAGE", "object:a", "proof:r02:source-core"),
+        ("R02_TRANSITION_ORDERED", "relation:environment-evolution", "proof:r02:transition-order"),
+    )
     nodes = []
-    for index, kind in enumerate(kinds):
+    for index, (kind, subject, proof_ref) in enumerate(subjects):
         assignment = {
             **frame,
             "obligation_kind": kind,
-            "member_proof_refs": [f"proof:r02:{index}"],
-            "member_proof_refs_digest": digest([f"proof:r02:{index}"]),
+            "subject_ref": subject,
+            "member_proof_refs": [proof_ref],
+            "member_proof_refs_digest": digest([proof_ref]),
         }
         output = {
             "structure_ref": "structure:ecological-obligation:" + kind.lower(),
@@ -1418,7 +1429,7 @@ def test_schema9_shared_relation_root_composes_exact_obligations_and_common_fram
             "effect": "ECOLOGICAL_OBLIGATION:" + kind + ":PROVEN",
         }
         nodes.append(ProofCertificateNodeV2(
-            node_ref=f"proof-node:r02-obligation:{index}",
+            node_ref=f"proof-node:r02-obligation:{index:02d}",
             rule_ref="rule:lcse.ecological.r02.obligation",
             rule_version="1.0.0",
             rule_digest="b" * 64,
@@ -1450,12 +1461,15 @@ def test_schema9_shared_relation_root_composes_exact_obligations_and_common_fram
     )
     assert root.output_structure["assignment"]["relation_semantic_binding_digest"] == "a" * 64
     assert root.output_structure["assignment"]["obligation_witness_manifest_digest"] == "a" * 64
+    assert root.output_structure["assignment"]["member_proof_refs"] == sorted(
+        proof_ref for _kind, _subject, proof_ref in subjects
+    )
 
-    changed = dict(nodes[1].output_structure)
+    changed = dict(nodes[3].output_structure)
     changed_assignment = dict(changed["assignment"])
     changed_assignment["relation_semantic_binding_digest"] = "d" * 64
     changed["assignment"] = changed_assignment
-    tampered = replace(nodes[1], output_structure=changed, output_digest=digest(changed))
+    tampered = replace(nodes[3], output_structure=changed, output_digest=digest(changed))
     try:
         build_ecological_relation_root_node_v4(
             node_ref="proof-node:r02-root-tampered",
@@ -1466,7 +1480,7 @@ def test_schema9_shared_relation_root_composes_exact_obligations_and_common_fram
             relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
             expected_obligation_kinds=kinds,
             expression=expression,
-            obligation_nodes=(nodes[0], tampered),
+            obligation_nodes=(*nodes[:3], tampered),
         )
     except ValueError as exc:
         assert "ECOLOGICAL_RELATION_ROOT_V4_FRAME_DISAGREEMENT" in str(exc)
