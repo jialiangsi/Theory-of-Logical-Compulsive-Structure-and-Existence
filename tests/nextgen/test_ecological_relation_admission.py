@@ -618,10 +618,59 @@ def test_r02_admission_requires_nested_gamma0_source_identity_attestation():
         identity_contract_store=dependency,
         identity_contract_verifier=dependency,
     )
+    from lcse_nextgen.relation_semantics import (
+        EcologicalEnvironmentEvolutionSourceTransitionResultV1,
+        EcologicalEnvironmentEvolutionSuccessorProofBindingV1,
+        EcologicalEnvironmentEvolutionTransitionFrameV3,
+        EcologicalEnvironmentParameterBoundaryV1,
+    )
     participants = ("object:a", "object:b")
-    frame = SimpleNamespace(
+    boundary = EcologicalEnvironmentParameterBoundaryV1.create(
+        parameter_ref="parameter:r02:admission",
+        baseline_value_digest="1" * 64,
+        expanded_value_digest="2" * 64,
+        baseline_scope_basis_digest="3" * 64,
+        expanded_scope_basis_digest="4" * 64,
+        baseline_object_domain_digest="5" * 64,
+        expanded_object_domain_digest="6" * 64,
+        baseline_evidence_snapshot_digest="7" * 64,
+        expanded_evidence_snapshot_digest="8" * 64,
+        baseline_rule_snapshot_digest="9" * 64,
+        expanded_rule_snapshot_digest="a" * 64,
+        logic_layer_ref="logic-layer:r02",
+        precision_ref="precision:exact",
+        limiting_standard_ref="limit:finite",
+        application_range_ref="range:local",
+        time_window_ref="time:transition",
+        rank_ref="rank:structural",
+    )
+    transition = EcologicalEnvironmentEvolutionSourceTransitionResultV1(
         source_ref="object:a",
-        validate=lambda _participants: (),
+        source_identity_before_digest="b" * 64,
+        source_core_before_digest="b" * 64,
+        source_core_after_digest="c" * 64,
+        source_category_before_ref="category:source:before",
+        source_category_after_ref="category:source:after",
+        source_core_breakage_witness_digest="d" * 64,
+        source_category_transition_witness_digest="e" * 64,
+        logic_layer_ref=boundary.logic_layer_ref,
+        source_core_breakage_proof_ref="proof:r02:source-breakage",
+        source_category_alienation_proof_ref="proof:r02:source-alienation",
+    )
+    frame = EcologicalEnvironmentEvolutionTransitionFrameV3(
+        source_ref="object:a",
+        successor_refs=("object:b",),
+        environment_parameter_boundary=boundary,
+        source_identity_before_digest="b" * 64,
+        source_transition_result=transition,
+        transition_order_digest="f" * 64,
+        successor_identity_projection_digests=(("object:b", "1" * 64),),
+        transition_order_proof_ref="proof:r02:transition-order",
+        successor_proof_bindings=(
+            EcologicalEnvironmentEvolutionSuccessorProofBindingV1(
+                "object:b", "proof:r02:no-inheritance", "proof:r02:necessity",
+            ),
+        ),
     )
     artifact = SimpleNamespace(
         schema_version="lcse-ecological-relation-proof/9",
@@ -635,6 +684,10 @@ def test_r02_admission_requires_nested_gamma0_source_identity_attestation():
             SimpleNamespace(
                 obligation_kind="SOURCE_CORE_BREAKAGE",
                 required_proof_refs=("proof:r02:source-breakage",),
+            ),
+            SimpleNamespace(
+                obligation_kind="SOURCE_CATEGORICAL_ALIENATION",
+                required_proof_refs=("proof:r02:source-alienation",),
             ),
         ),
     )
