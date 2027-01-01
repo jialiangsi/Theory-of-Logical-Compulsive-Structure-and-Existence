@@ -2813,6 +2813,7 @@ def _environment_evolution_semantics(
     artifact: Any,
     proof_reference_attestations: tuple[Any, ...],
     verified_proof_refs: tuple[str, ...],
+    relation_certificate: Any = None,
 ) -> EcologicalRelationSemanticResult:
     """Independently recompute R02 from Γ0 source and Γ1 successor P_id proofs.
 
@@ -2869,6 +2870,34 @@ def _environment_evolution_semantics(
         return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
                       "ECOLOGICAL_R02_SCHEMA9_ARTIFACT_INCOMPLETE")
 
+    # The semantic verdict is not a substitute for source-proof closure or
+    # the independently replayed relation root. Require every relation-local
+    # proof edge to be present in the caller's verified closure before PROVEN.
+    verified = set(verified_proof_refs)
+    if not set(constraint.required_proof_refs).issubset(verified):
+        return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                      "ECOLOGICAL_R02_REQUIRED_SOURCE_PROOFS_NOT_REPLAYED",
+                      proof_context={"missing_proof_refs": tuple(sorted(set(constraint.required_proof_refs) - verified))})
+    if (
+        relation_certificate is None
+        or not callable(getattr(relation_certificate, "validate", None))
+        or tuple(relation_certificate.validate())
+    ):
+        return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                      "ECOLOGICAL_R02_RELATION_ROOT_CERTIFICATE_MISSING_OR_INVALID")
+    root_nodes = tuple(
+        node for node in getattr(relation_certificate, "nodes", ())
+        if getattr(node, "node_ref", None) == getattr(relation_certificate, "root_node_ref", None)
+    )
+    if len(root_nodes) != 1:
+        return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                      "ECOLOGICAL_R02_RELATION_ROOT_NODE_MISSING")
+    root_output = getattr(root_nodes[0], "output_structure", None)
+    root_assignment = root_output.get("assignment") if isinstance(root_output, Mapping) else None
+    if not isinstance(root_assignment, Mapping):
+        return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                      "ECOLOGICAL_R02_RELATION_ROOT_ASSIGNMENT_MISSING")
+
     semantic_binding = artifact.relation_semantic_binding
     manifest = artifact.obligation_witness_manifest
     if (
@@ -2880,6 +2909,35 @@ def _environment_evolution_semantics(
     ):
         return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
                       "ECOLOGICAL_R02_SEMANTIC_BINDING_OR_MANIFEST_INVALID")
+
+    from .ecological_relation_replay import _SCHEMA9_ROOT_FRAME_ASSIGNMENT_FIELDS
+    expected_root_frame = {
+        "relation_ref": constraint.relation_ref,
+        "relation_constraint_basis_digest": constraint.relation_constraint_basis_digest,
+        "proof_target_assignment_digest": constraint.proof_target_assignment_digest,
+        "scope_basis_digest": scope_snapshot.relation_basis_digest,
+        "evidence_snapshot_digest": evidence_snapshot_digest,
+        "rule_snapshot_digest": dict(scope_snapshot.parameter_digests).get("rule_snapshot", ""),
+        "participant_refs_digest": digest(list(participants)),
+        "participant_identity_bindings_digest": artifact.participant_identity_bindings_digest,
+        "relation_constraint_element_refs_digest": digest(sorted(
+            item.constraint_ref for item in constraint.relation_constraint_element_bindings
+        )),
+        "relation_constraint_element_bindings_digest": getattr(
+            artifact, "relation_constraint_element_bindings_digest", "",
+        ),
+        "relation_semantic_binding_digest": semantic_binding.content_digest,
+        "obligation_witness_manifest_digest": manifest.content_digest,
+    }
+    if (
+        any(root_assignment.get(field) != expected_root_frame[field]
+            for field in _SCHEMA9_ROOT_FRAME_ASSIGNMENT_FIELDS)
+        or getattr(root_output, "get", lambda *_: None)("effect")
+            != "ECOLOGICAL_RELATION:ENVIRONMENT_EVOLUTION:PROVEN"
+    ):
+        return result(EcologicalRelationSemanticStatus.REJECTED,
+                      "ECOLOGICAL_R02_RELATION_ROOT_FRAME_MISMATCH",
+                      proof_context={"expected_root_frame": expected_root_frame})
 
     # Γ1 is the live expanded scope. Γ0 is recovered only from A's nested
     # baseline P_id attestation, never from participant order or a timestamp.
@@ -3237,6 +3295,7 @@ def verify_ecological_relation_semantics(
             artifact=artifact,
             proof_reference_attestations=proof_reference_attestations,
             verified_proof_refs=verified_proof_refs,
+            relation_certificate=relation_certificate,
         )
     if kind == EcologicalRelationKind.ENVIRONMENT_DERIVATION.value:
         # Candidate verification is opt-in for the independent V6 engineering
