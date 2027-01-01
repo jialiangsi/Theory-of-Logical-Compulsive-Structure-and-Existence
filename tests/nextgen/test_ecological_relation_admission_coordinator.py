@@ -358,3 +358,23 @@ def test_coordinator_requires_worker_verified_v6_bundle_store_for_environment_de
     assert decision.issues == ("ECOLOGICAL_COORDINATOR_V6_BUNDLE_STORE_REQUIRED",)
     assert len(replay.calls) == 0
     assert gate.calls == []
+
+
+
+def test_coordinator_requires_worker_verified_v6_bundle_store_for_environment_evolution():
+    from lcse_nextgen.relation_semantics import EcologicalRelationKind
+
+    coordinator, replay, gate, scope = _coordinator()
+    relation = SimpleNamespace(
+        relation_ref="relation:eco-evolution",
+        proof_target_contract_ref="proof-target-contract:eco-evolution",
+        relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+    )
+    scope = replace(scope, relation_constraints=(relation,))
+
+    decision = coordinator.evaluate(scope, now=NOW, plan_created_at=PLAN_CREATED_AT)
+
+    assert decision.status == "INCONCLUSIVE"
+    assert decision.issues == ("ECOLOGICAL_COORDINATOR_V6_BUNDLE_STORE_REQUIRED",)
+    assert len(replay.calls) == 0
+    assert gate.calls == []
