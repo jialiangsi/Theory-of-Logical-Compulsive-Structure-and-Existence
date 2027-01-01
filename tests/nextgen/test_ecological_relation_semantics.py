@@ -2315,23 +2315,41 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
         validate=lambda: (),
     )
 
-    result = verify_ecological_relation_semantics(
-        constraint=constraint,
-        scope_snapshot=expanded_scope,
-        evidence_snapshot_digest=evidence_snapshot.snapshot_digest,
-        participant_identity_evidence={
+    # This is a semantic-unit fixture: the relation-local refs/root are
+    # test doubles. Full acceptance separately requires the real V6 source
+    # closure and signed attestation graph.
+    verification_inputs = {
+        "constraint": constraint,
+        "scope_snapshot": expanded_scope,
+        "evidence_snapshot_digest": evidence_snapshot.snapshot_digest,
+        "participant_identity_evidence": {
             successor_ref: (contracts[successor_ref], records[successor_ref]),
         },
-        artifact=artifact,
-        proof_reference_attestations=(baseline_attestation,),
-        verified_proof_refs=local_refs,
-        verified_p_id_receipt_refs=tuple(sorted((
-            source_proof_ref, successor_proof_ref,
+        "artifact": artifact,
+        "proof_reference_attestations": (baseline_attestation,),
+        "verified_proof_refs": local_refs,
+        "verified_p_id_receipt_refs": tuple(sorted((
+            records[source_ref].receipt.receipt_ref,
+            records[successor_ref].receipt.receipt_ref,
         ))),
-        relation_certificate=relation_certificate,
-        allow_unformalized_candidate=True,
-    )
+        "relation_certificate": relation_certificate,
+        "allow_unformalized_candidate": True,
+    }
+    result = verify_ecological_relation_semantics(**verification_inputs)
     assert result.status is EcologicalRelationSemanticStatus.PROVEN, result
+
+    missing_source_receipt = verify_ecological_relation_semantics(
+        **{
+            **verification_inputs,
+            "verified_p_id_receipt_refs": (
+                records[successor_ref].receipt.receipt_ref,
+            ),
+        },
+    )
+    assert missing_source_receipt.status is EcologicalRelationSemanticStatus.INCONCLUSIVE
+    assert missing_source_receipt.issues == (
+        "ECOLOGICAL_R02_P_ID_RECEIPT_SOURCE_CLOSURE_INCOMPLETE",
+    )
 
 
 
