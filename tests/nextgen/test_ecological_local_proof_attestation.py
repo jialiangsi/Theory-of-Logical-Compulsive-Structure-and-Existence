@@ -4749,10 +4749,10 @@ def _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
 
     def replay_counterfactual_source_task(state):
         # Reuse the real signed Γ0/Γ1 P_ID receipts already produced by this
-        # shared source-attestation fixture. R02's source A must be reconstructed
-        # from the nested baseline attestation, while successor B is independently
-        # projected from the expanded scope; the expanded A receipt is not a
-        # substitute for A's historical identity.
+        # shared source-attestation fixture. Its parent source proof is the
+        # existing R01 source-A proof: these assertions validate the reusable
+        # temporal identity mechanism only, not R02's source-core-breakage proof
+        # or positive-artifact acceptance.
         from lcse_nextgen.ecological_relation_semantics import _participant_projection
 
         baseline = state["baseline_attestation"]

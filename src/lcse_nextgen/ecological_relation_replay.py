@@ -412,6 +412,8 @@ def ecological_proof_reference_output_v2(
         })
         if binding.obligation_witness_manifest_digest:
             assignment["obligation_witness_manifest_digest"] = binding.obligation_witness_manifest_digest
+        if binding.semantic_binding_digest:
+            assignment["semantic_binding_digest"] = binding.semantic_binding_digest
     return {
         "structure_ref": "structure:proof-reference",
         "assignment": assignment,

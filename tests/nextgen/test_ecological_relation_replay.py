@@ -1103,7 +1103,9 @@ def test_schema9_generic_witness_manifest_v2_rejects_noncanonical_entry_order_on
 
 
 def test_r02_source_proof_binding_accepts_schema9_frame_and_requires_semantic_fact():
-    from lcse_nextgen.ecological_relation_replay import EcologicalProofReferenceBinding
+    from lcse_nextgen.ecological_relation_replay import (
+        EcologicalProofReferenceBinding, ecological_proof_reference_output_v2,
+    )
 
     values = dict(
         proof_ref="proof:r02:source-core-breakage",
@@ -1137,6 +1139,9 @@ def test_r02_source_proof_binding_accepts_schema9_frame_and_requires_semantic_fa
     )
     binding = EcologicalProofReferenceBinding(**values)
     assert binding.validate() == ()
+    output = ecological_proof_reference_output_v2(binding)
+    assert output["assignment"]["semantic_binding_digest"] == values["semantic_binding_digest"]
+    assert output["assignment"]["obligation_witness_manifest_digest"] == values["obligation_witness_manifest_digest"]
     missing_fact = EcologicalProofReferenceBinding(
         **{**values, "semantic_fact_digest": ""},
     )
