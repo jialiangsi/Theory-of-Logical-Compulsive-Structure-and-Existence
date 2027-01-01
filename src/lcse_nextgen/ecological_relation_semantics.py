@@ -2815,6 +2815,7 @@ def _environment_evolution_semantics(
     artifact: Any,
     proof_reference_attestations: tuple[Any, ...],
     verified_proof_refs: tuple[str, ...],
+    verified_p_id_receipt_refs: tuple[str, ...],
     relation_certificate: Any = None,
 ) -> EcologicalRelationSemanticResult:
     """Independently recompute R02 from Γ0 source and Γ1 successor P_id proofs.
@@ -3111,6 +3112,26 @@ def _environment_evolution_semantics(
             return result(EcologicalRelationSemanticStatus.REJECTED,
                           "ECOLOGICAL_R02_SUCCESSOR_IDENTITY_BINDING_MISMATCH",
                           extensions=tuple(successor_extensions))
+
+    # The worker supplies this set only after authenticating every P_ID
+    # receipt/contract/revocation chain in the source-attestation closure.
+    # Require the exact Γ0 source receipt and every independent Γ1 successor
+    # receipt to be in that verified set before semantic PROVEN.
+    verified_receipts = set(verified_p_id_receipt_refs)
+    required_receipts = {
+        source_receipt.receipt_ref,
+        *(receipt.receipt_ref for receipt in successor_receipts.values()),
+    }
+    if (
+        tuple(verified_p_id_receipt_refs) != tuple(sorted(verified_receipts))
+        or not required_receipts.issubset(verified_receipts)
+    ):
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_R02_P_ID_RECEIPT_SOURCE_CLOSURE_INCOMPLETE",
+            extensions=tuple(successor_extensions),
+            proof_context={"missing_receipt_refs": tuple(sorted(required_receipts - verified_receipts))},
+        )
 
     elements = tuple(constraint.relation_constraint_element_bindings)
     if not elements or any(
@@ -3525,6 +3546,7 @@ def verify_ecological_relation_semantics(
             artifact=artifact,
             proof_reference_attestations=proof_reference_attestations,
             verified_proof_refs=verified_proof_refs,
+            verified_p_id_receipt_refs=verified_p_id_receipt_refs,
             relation_certificate=relation_certificate,
         )
     if kind == EcologicalRelationKind.ENVIRONMENT_DERIVATION.value:
