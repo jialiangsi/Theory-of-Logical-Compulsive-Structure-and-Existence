@@ -21,6 +21,7 @@ from lcse_nextgen.relation_semantics import (
     EcologicalEnvironmentEvolutionSuccessorProofBindingV1,
     ecological_relation_assignment_digest,
     ecological_relation_precondition_basis_digest,
+    ecological_relation_proof_obligation_kinds,
     ecological_relation_availability,
     resolve_ecological_relation_preconditions,
 )
