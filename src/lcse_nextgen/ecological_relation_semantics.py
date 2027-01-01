@@ -3404,6 +3404,7 @@ def _environment_evolution_semantics(
                           proof_context={"proof_ref": proof_ref, "expected_role": expected_role, "expected_subject": expected_subject})
 
     for proof_ref, expected_digest in (
+        (constraint.environment_parameter_proof_ref, boundary.boundary_digest),
         (source_breakage_refs[0], frame.source_transition_result_digest),
         (source_alienation_refs[0], frame.source_transition_result_digest),
         (frame.transition_order_proof_ref, frame.transition_order_digest),
