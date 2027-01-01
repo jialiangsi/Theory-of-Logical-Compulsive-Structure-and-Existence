@@ -996,3 +996,12 @@ Verified code/test HEAD `8993d28de82753558ff81b884a725659b3587ccd0e442b2001faa2b
 The shared V6/P_ID fixture regression now directly asserts that source A has a real nested Γ0 baseline identity receipt/scope, successor B has an independently issued Γ1 receipt/scope, and the receipts/projections are distinct and represented in the attestation closure. A preceding test failure was a test-contract error: the fixture helper invokes its callback but intentionally returns `None`; the test now asserts within the callback instead of asserting a nonexistent helper return value. No production behavior changed.
 
 **Acceptance boundary unchanged:** this is identity-fixture substrate coverage only, not the positive source-grounded Schema/9 artifact. R02 remains ACTIVE / NOT ACCEPTED; same-artifact semantic PROVEN plus temporal AdmissionGate candidate acceptance remains the next open unit. PostgreSQL Schema/9 roundtrip, isolated V6 PASS, Coordinator, AdmissionGate, SIR and adversarial closure remain open. R01 remains frozen; R03–R11 remain blocked.
+
+
+## 2027-01-01 07:26Z — R02 source-identity boundary correction
+
+Verified test/code HEAD `ba13050a1622598d0226646ab917b7773d90a43f5e259a99a8b7aea83acac87c`; repository API `pushed_at=2027-01-01T07:26:32Z`. CI [53106781591](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53106781591) SUCCESS 5/5: Python 3.11/3.12/3.13 each 1056 passed, 7 skipped, 1 warning; PostgreSQL 16 86 passed; Alpha Compose/API acceptance 86 passed.
+
+The shared-fixture regression was narrowed to the correct R02 temporal roles: source A is represented by its Γ0 nested baseline P_ID receipt only; successor B is independently represented by its Γ1 P_ID receipt. The expanded-A receipt carried by the shared helper belongs to its R01 fixture path and is explicitly not used as R02 source identity. This remains fixture/profile substrate coverage only: the baseline attestation is not yet nested under an R02 source-core-breakage proof, and no source-grounded Schema/9 artifact is claimed.
+
+R02 remains ACTIVE / NOT ACCEPTED. The next work remains the real positive Schema/9 artifact with actual source-core P(S) breakage/category alienation proof, nested Γ0 A attestation under that proof, independent Γ1 B_i P_ID receipts, exact role/subject/fact-bound local source proofs, typed R(S_n), manifest V2 and root certificate. Keep relation-level rule snapshot distinct from local source replay bundle/receipt commitments. R01 remains frozen; R03–R11 remain blocked.

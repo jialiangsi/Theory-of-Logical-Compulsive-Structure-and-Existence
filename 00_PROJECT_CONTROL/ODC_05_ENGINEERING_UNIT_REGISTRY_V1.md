@@ -522,3 +522,8 @@ After the positive fixture: same-artifact PostgreSQL put/get and digest parity �
 ### 2027-01-01 07:15Z — R02 positive-fixture substrate regression
 
 The existing shared V6/P_ID fixture now has a CI-verified assertion for the actual nested Γ0 source A identity and independent Γ1 successor B identity, including distinct receipt/projection digests and baseline attestation closure. This is supporting fixture groundwork only; it does **not** close `R02-POSITIVE-S9-FIXTURE` and must not be counted as a positive Schema/9 artifact. The unit remains **OPEN**. Next work remains one real Schema/9 artifact with typed V3 source transition, role/subject/fact-bound local proofs, typed R(S_n) elements, manifest V2 and root certificate, accepted by the existing semantic evaluator and temporal AdmissionGate on the same artifact.
+
+
+### 2027-01-01 07:26Z — R02 source-identity boundary correction
+
+CI [53106781591](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53106781591) SUCCESS 5/5 on `ba13050a1622598d0226646ab917b7773d90a43f5e259a99a8b7aea83acac87c`: Python 3.11/3.12/3.13 each 1056 passed, 7 skipped, 1 warning; PostgreSQL 16 86 passed; Alpha acceptance 86 passed. The shared-fixture test now treats A's Γ0 nested receipt and B's Γ1 receipt as the R02 temporal identities; the helper's expanded-A receipt is R01 fixture scaffolding only. This is not an R02 positive artifact. It also does not yet attach A's Γ0 attestation under a distinct R02 source-core-breakage proof. `R02-POSITIVE-S9-FIXTURE` remains OPEN and must deliver that exact source proof/parent edge plus all local role/fact proofs before semantic acceptance.

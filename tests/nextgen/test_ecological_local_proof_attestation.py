@@ -7721,10 +7721,8 @@ def test_shared_v6_fixture_registers_r02_evolution_profile_without_parallel_engi
         # substrate: A is independently issued in the nested Gamma0 baseline,
         # while B is independently issued in the expanded Gamma1 scope.
         baseline = state["baseline_record"]
+        expanded_a = state["participant_records"]["object:a"]
         successor_b = state["participant_records"]["object:b"]
-        # This shared helper also builds an expanded A receipt for its R01
-        # fixture path. R02 must not use that as A's identity: A is anchored
-        # only by its nested Gamma0 receipt; B is the Gamma1 successor.
         assert state["baseline_scope"].identity_target_refs == ("object:a",)
         assert state["scope"].identity_target_refs == ("object:a", "object:b")
         assert baseline.receipt.scope_digest == (
@@ -7733,8 +7731,9 @@ def test_shared_v6_fixture_registers_r02_evolution_profile_without_parallel_engi
         assert successor_b.receipt.scope_digest == (
             state["scope"].to_identity_local_scope("object:b").scope_digest
         )
-        assert baseline.receipt.receipt_ref != successor_b.receipt.receipt_ref
+        assert baseline.receipt.receipt_ref != expanded_a.receipt.receipt_ref
         assert baseline.projection_digest != successor_b.projection_digest
+        assert baseline.projection_digest != expanded_a.projection_digest
         assert state["baseline_attestation"].identity_record.receipt.receipt_ref == (
             baseline.receipt.receipt_ref
         )
