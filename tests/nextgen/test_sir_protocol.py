@@ -128,7 +128,7 @@ def test_protocol_state_machine_never_skips_auth_or_readback():
  r=transition_protocol(r,ProtocolState.VALIDATING,now=datetime(2026,12,21,0,0,tzinfo=timezone.utc))
  r=transition_protocol(r,ProtocolState.VALIDATED,validation_ref="cert:1",now=datetime(2026,12,21,0,0,30,tzinfo=timezone.utc))
  r=transition_protocol(r,ProtocolState.AUTH_PENDING,now=datetime(2026,12,21,0,1,tzinfo=timezone.utc))
- with pytest.raises(ValueError,match="AUTHORIZATION_RECEIPT_REQUIRED"):transition_protocol(r,ProtocolState.AUTHORIZED)
+ with pytest.raises(ValueError,match="AUTHORIZATION_RECEIPT_REQUIRED"):transition_protocol(r,ProtocolState.AUTHORIZED,now=datetime(2026,12,21,0,1,tzinfo=timezone.utc))
  auth_verifier=HMACAuthorizationVerifier(b"protocol-authorization-key-at-least-32-bytes!!","auth:v1")
  auth_receipt=auth_verifier.sign(r,actor_ref="user:1",decision="ALLOW",
   capability_refs=("cap:read-balance",),issued_at="2026-12-21T00:01:00Z",
