@@ -114,3 +114,30 @@ The frozen schema/9 contract now has a component implementation in the canonical
 Implemented components: schema/9 artifact envelope; strict R02 semantic-binding discriminator/parser; generic witness manifest V2; proof-reference semantic-binding and manifest digest commitments; root assignment commitments and shared active-obligation root composer; PostgreSQL parser dispatch for V2 and semantic binding; V6 bundle strict hydration and derived-digest checks; schema/8 compatibility defaults. The shared root composer rejects independent-rank #14.
 
 This is not the acceptance sequence in §6 completed. In particular, a positive R02 artifact has not yet passed actual PostgreSQL durable put/get, isolated V6 source closure, Coordinator, temporal AdmissionGate and SIR. R02 evaluator and Γ0/Γ1 admission remain open; no R02 acceptance or freeze is claimed. Preserve schema/8 R01 immutably.
+
+
+
+## 9. R02 semantic evaluator and temporal admission integration — 2027-01-01
+
+**Verified code checkpoint before this documentation update:** branch \`research/r01-current-recovery-2026-12-29\`; HEAD \`d66eb70ff7d9832995bd31ac4620e5776686ee4bd18ea89bcb8c629036ba6fec\`; repository API \`pushed_at=2027-01-01T02:20:06Z\`; CI [53075031457](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53075031457) SUCCESS 5/5. Python 3.11/3.12/3.13 each 1047 passed, 7 skipped, 1 warning; PostgreSQL 16 tenant/RLS/store integration 86 passed; Alpha Compose/API acceptance passed.
+
+### Implemented candidate components
+
+- **R02-SEM-EVAL:** the existing \`ecological_relation_semantics.py\` owner now dispatches an R02 evaluator. It requires schema/9, the typed Γ0→Γ1 frame, the R02 semantic binding, manifest V2, the relation-root certificate and complete verified local-proof closure. It recovers source A only from the nested baseline P_ID attestation under the source-core-breakage edge; it independently projects each successor B_i against the expanded Γ1 scope. It binds the participant projection digests into each V2 R(S_n) element, checks exact \`(obligation_kind, subject_ref)\` manifest coverage and independently recomputes the witness facts. Missing/ambiguous baseline evidence, conflicts, incomplete source closure and coverage gaps remain INCONCLUSIVE/CONFLICT; contradictory typed facts are rejected.
+- **R02 role/subject contract (candidate canonical names):** \`PARTICIPANT_P_ID_IDENTITY\`; \`R02_PARTICIPANT_IDENTITY_INDEPENDENCE\`; \`R02_RSN_ELEMENT_ESTABLISHMENT\`; \`R02_SCOPE_EVIDENCE_RULE_PARAMETER_BINDING\`; \`R02_RSN_ELEMENT_DENIAL_COLLAPSE\`; \`R02_PARTICIPANT_P_ID_DENIAL\`; \`R02_RSN_ELEMENT_NON_SUBSTITUTION\`; \`R02_ENVIRONMENT_PARAMETER_ANCHOR\`; \`R02_SOURCE_CORE_BREAKAGE\`; \`R02_SOURCE_CATEGORICAL_ALIENATION\`; \`R02_TARGET_IDENTITY_NONINHERITANCE\`; \`R02_TRANSITION_NECESSITY\`; \`R02_TRANSITION_ORDER\`. Proof-ref aliasing across roles is rejected. Parameter/source/order semantic fact digests are bound to the typed boundary/transition frame.
+- **R02-ADM-TEMPORAL:** the existing AdmissionGate accepts the schema/9 envelope and separates identity validation by temporal scope: A is read back from the existing identity store and verified against its nested Γ0 scope/evidence P_ID attestation; every B_i is verified independently against Γ1. No second identity store or P_ID verifier is introduced.
+- **R02-V6-INT:** schema/9 is recognized by the existing V6 trust-profile verifier. The existing Coordinator sends R02 through the same worker-verified V6 bundle store and transitive local source-proof closure used by R01. AdmissionGate has an explicit candidate-mode switch, **default false**, and only permits that mode for R02; public/default admission remains fail-closed until R02 is formally accepted.
+- Tests were added to the existing semantic, replay/trust-profile, AdmissionGate and Coordinator suites. A time-dependent protocol test was made deterministic by fixing its test clock; no production protocol behavior was changed.
+
+### Acceptance boundary — R02 remains ACTIVE / NOT ACCEPTED
+
+This checkpoint verifies implementation components and the complete existing CI suite. It does **not** yet prove a positive source-grounded schema/9 artifact from end to end. The following remain open:
+
+1. A positive R02 artifact fixture containing the actual nested Γ0 source P_ID attestation, independent Γ1 successor P_ID attestations, all role/subject-bound local source proofs, typed V2 R(S_n) elements, exact V2 witness manifest and root certificate. It must produce semantic PROVEN without monkeypatching or synthetic proof-ref substitution.
+2. Same-artifact isolated V6 PASS and durable PostgreSQL put/get-by-digest/body/certificate parity for schema/9.
+3. Coordinator PROVEN, AdmissionGate SATISFIED in the explicit acceptance candidate harness, then the default public/formalized path after freeze, and authorized SIR handoff.
+4. The R02 negative/adversarial matrix: nearest-neighbor R01 derivation exclusion, same-identity ordinary update exclusion, wrong Γ0/Γ1 scope, missing/ambiguous baseline, P_ID conflict/revocation, transition-order drift, witness omission/aliasing/tamper, source proof tamper, UNKNOWN/INCONCLUSIVE, budget exhaustion and store-integrity failure.
+
+R01 remains ACCEPTED/FROZEN; schema/8 remains unchanged. R02 remains the sole ACTIVE relation. R03–R11 remain sequentially blocked. #14 \`LOGICAL_ABSOLUTE_DOMAIN\` remains excluded from the thirteen same-rank relations and is not an ODC-05 close condition.
+
+**Next single engineering task:** build the positive R02 same-artifact fixture by adapting the existing V6/P_ID/attestation fixture owners (do not fork the R01 harness), then exercise the new evaluator and Γ0/Γ1 AdmissionGate against that exact artifact. Only after that positive semantic proof should the same artifact proceed to PostgreSQL/V6/Coordinator/SIR acceptance.
