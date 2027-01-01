@@ -166,6 +166,11 @@ class EcologicalProofReferenceAttestation:
                 if self.identity_revocation_snapshot.tenant_ref != self.identity_contract.tenant_ref:
                     issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_REVOCATION_TENANT_MISMATCH")
                 receipt = self.identity_record.receipt
+                if (
+                    self.binding.semantic_fact_digest
+                    and self.binding.semantic_fact_digest != self.identity_record.projection_digest
+                ):
+                    issues.append("ECOLOGICAL_PROOF_REFERENCE_P_ID_SEMANTIC_FACT_DIGEST_MISMATCH")
                 raw_identity_evidence_refs = (
                     self.identity_record.certificate_payload.get("evidence_refs", ())
                     if isinstance(self.identity_record.certificate_payload, Mapping) else ()
@@ -326,6 +331,14 @@ class EcologicalProofReferenceAttestation:
                 source_root_output_digest = getattr(
                     self.binding, "source_root_output_digest", ""
                 )
+                semantic_fact_bound = (
+                    not self.binding.semantic_fact_digest
+                    or (
+                        isinstance(root_assignment, Mapping)
+                        and root_assignment.get("semantic_fact_digest")
+                            == self.binding.semantic_fact_digest
+                    )
+                )
                 if (
                     source_root_output_digest
                     and source_root_output_digest != getattr(root_node, "output_digest", "")
@@ -388,6 +401,7 @@ class EcologicalProofReferenceAttestation:
                     or root_output.get("effect") != contract.expected_effect
                     or digest(root_assignment) != contract.expected_assignment_digest
                     or (bool(self.binding.semantic_role) and not role_subject_bound)
+                    or (bool(self.binding.semantic_fact_digest) and not semantic_fact_bound)
                 ):
                     issues.append(
                         "ECOLOGICAL_PROOF_REFERENCE_LOCAL_ATTESTATION_ROOT_TARGET_CONTRACT_MISMATCH"
