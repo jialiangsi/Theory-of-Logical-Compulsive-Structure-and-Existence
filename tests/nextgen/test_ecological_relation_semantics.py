@@ -2455,6 +2455,10 @@ def test_r02_admission_reads_source_p_id_at_gamma0_and_successor_at_gamma1():
                 obligation_kind="SOURCE_CORE_BREAKAGE",
                 required_proof_refs=(source_breakage_ref,),
             ),
+            SimpleNamespace(
+                obligation_kind="SOURCE_CATEGORICAL_ALIENATION",
+                required_proof_refs=(source_category_alienation_ref,),
+            ),
         ),
     )
 
