@@ -4748,6 +4748,41 @@ def _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
     observed = {}
 
     def replay_counterfactual_source_task(state):
+        # Reuse the real signed Γ0/Γ1 P_ID receipts already produced by this
+        # shared source-attestation fixture. R02's source A must be reconstructed
+        # from the nested baseline attestation, while successor B is independently
+        # projected from the expanded scope; the expanded A receipt is not a
+        # substitute for A's historical identity.
+        from lcse_nextgen.ecological_relation_semantics import _participant_projection
+
+        baseline = state["baseline_attestation"]
+        assert baseline.validate() == ()
+        assert baseline.parent_proof_ref == state["source_a"]["proof"].proof_ref
+        baseline_scope = baseline.source_scope_snapshot
+        baseline_evidence = baseline.source_evidence_snapshot
+        baseline_universe = tuple(sorted(
+            entry.object_ref for entry in baseline_scope.object_domain.entries
+        ))
+        source_projection = _participant_projection(
+            "object:a", baseline.identity_contract, baseline.identity_record,
+            baseline_scope, baseline_universe, baseline_evidence.snapshot_digest,
+        )
+        expanded_scope = state["scope"]
+        expanded_universe = tuple(sorted(
+            entry.object_ref for entry in expanded_scope.object_domain.entries
+        ))
+        successor_record = state["participant_records"]["object:b"]
+        successor_projection = _participant_projection(
+            "object:b", state["participant_contracts"]["object:b"],
+            successor_record, expanded_scope, expanded_universe,
+            state["evidence_snapshot"].snapshot_digest,
+        )
+        assert source_projection is not None and successor_projection is not None
+        assert source_projection.extension == ("object:a",)
+        assert successor_projection.extension == ("object:b",)
+        assert baseline.identity_record.projection_digest != successor_record.projection_digest
+        assert baseline_scope.relation_basis_digest != expanded_scope.relation_basis_digest
+
         args, support = _world(
             with_test_support=True,
             tenant_ref=state["relation_scope"].tenant_ref,
