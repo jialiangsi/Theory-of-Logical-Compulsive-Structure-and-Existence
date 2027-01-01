@@ -18,6 +18,7 @@ from .model import FourValue
 from .relation_semantics import (
     EcologicalEnvironmentParameterBoundaryV1,
     EcologicalEnvironmentEvolutionTransitionFrameV2,
+    EcologicalEnvironmentEvolutionTransitionFrameV3,
     EcologicalRelationAvailability,
     EcologicalRelationKind,
     EcologicalRelationConstraint,
@@ -2832,7 +2833,7 @@ def _environment_evolution_semantics(
 
     frame = getattr(constraint, "environment_evolution_transition_frame", None)
     participants = tuple(getattr(constraint, "participant_refs", ()))
-    if not isinstance(frame, EcologicalEnvironmentEvolutionTransitionFrameV2):
+    if not isinstance(frame, (EcologicalEnvironmentEvolutionTransitionFrameV2, EcologicalEnvironmentEvolutionTransitionFrameV3)):
         return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
                       "ECOLOGICAL_R02_TRANSITION_FRAME_REQUIRED")
     frame_issues = frame.validate(participants)
@@ -2910,7 +2911,9 @@ def _environment_evolution_semantics(
     semantic_binding = artifact.relation_semantic_binding
     manifest = artifact.obligation_witness_manifest
     if (
-        not isinstance(semantic_binding, EcologicalRelationSemanticBindingV1)
+        not isinstance(frame, EcologicalEnvironmentEvolutionTransitionFrameV3)
+        or not isinstance(semantic_binding, EcologicalRelationSemanticBindingV1)
+        or semantic_binding.variant_schema != "lcse-r02-environment-evolution-frame/3"
         or semantic_binding.validate(participants)
         or semantic_binding.environment_evolution_frame.body() != frame.body()
         or not isinstance(manifest, EcologicalRelationObligationWitnessManifestV2)
@@ -2979,6 +2982,8 @@ def _environment_evolution_semantics(
     if (
         len(source_breakage_refs) != 1
         or len(source_alienation_refs) != 1
+        or source_breakage_refs[0] != frame.source_transition_result.source_core_breakage_proof_ref
+        or source_alienation_refs[0] != frame.source_transition_result.source_category_alienation_proof_ref
         or constraint.environment_parameter_proof_ref not in obligation_map["ENVIRONMENT_PARAMETER_ANCHORED"].required_proof_refs
         or frame.transition_order_proof_ref not in obligation_map["TRANSITION_ORDERED"].required_proof_refs
     ):
@@ -3217,10 +3222,26 @@ def _environment_evolution_semantics(
                 expected_facts.update({"candidate_coverage_digest": element.candidate_coverage_digest, "non_substitution_witness_digest": element.non_substitution_witness_digest})
         elif kind == "ENVIRONMENT_PARAMETER_ANCHORED":
             expected_facts["parameter_proof_ref"] = constraint.environment_parameter_proof_ref
-        elif kind in {"SOURCE_CORE_BREAKAGE", "SOURCE_CATEGORICAL_ALIENATION"}:
+        elif kind == "SOURCE_CORE_BREAKAGE":
+            transition = frame.source_transition_result
             expected_facts.update({
                 "source_identity_before_digest": source_identity_digest,
                 "source_transition_result_digest": frame.source_transition_result_digest,
+                "source_core_before_digest": transition.source_core_before_digest,
+                "source_core_after_digest": transition.source_core_after_digest,
+                "source_core_breakage_witness_digest": transition.source_core_breakage_witness_digest,
+                "source_core_breakage_fact_digest": transition.core_breakage_fact_digest,
+                "transition_order_digest": frame.transition_order_digest,
+            })
+        elif kind == "SOURCE_CATEGORICAL_ALIENATION":
+            transition = frame.source_transition_result
+            expected_facts.update({
+                "source_identity_before_digest": source_identity_digest,
+                "source_transition_result_digest": frame.source_transition_result_digest,
+                "source_category_before_ref": transition.source_category_before_ref,
+                "source_category_after_ref": transition.source_category_after_ref,
+                "source_category_transition_witness_digest": transition.source_category_transition_witness_digest,
+                "source_category_alienation_fact_digest": transition.category_alienation_fact_digest,
                 "transition_order_digest": frame.transition_order_digest,
             })
         elif kind == "TARGET_IDENTITY_NONINHERITANCE":
@@ -3426,8 +3447,8 @@ def _environment_evolution_semantics(
 
     for proof_ref, expected_digest in (
         (constraint.environment_parameter_proof_ref, boundary.boundary_digest),
-        (source_breakage_refs[0], frame.source_transition_result_digest),
-        (source_alienation_refs[0], frame.source_transition_result_digest),
+        (source_breakage_refs[0], frame.source_transition_result.core_breakage_fact_digest),
+        (source_alienation_refs[0], frame.source_transition_result.category_alienation_fact_digest),
         (frame.transition_order_proof_ref, frame.transition_order_digest),
     ):
         binding = proof_bindings.get(proof_ref)
