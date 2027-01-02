@@ -7779,10 +7779,31 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             evidence_snapshot=state["bundle_evidence_snapshot"],
             source_ref=source_ref,
             denied_core_predicate_ref=selected_core_predicate_refs[0],
+            source_identity_proof_ref=state["baseline_attestation"].binding.proof_ref,
+            source_identity_scope_digest=baseline.receipt.scope_digest,
+            source_identity_certificate_digest=baseline.receipt.certificate_digest,
+            source_identity_contract_ref=baseline.receipt.identity_contract_ref,
             source_identity_receipt_ref=baseline.receipt.receipt_ref,
             source_identity_projection_digest=baseline_projection_digest,
             selected_core_predicate_refs=selected_core_predicate_refs,
             environment_parameter_boundary=state["environment_parameter_boundary"],
+            counterfactual_projection_digest=digest({
+                "schema": "lcse-r02-fixture-counterfactual-projection/1",
+                "source_ref": source_ref,
+            }),
+            counterfactual_truth_table_digest=digest({
+                "schema": "lcse-r02-fixture-counterfactual-truth-table/1",
+                "denied_predicate_ref": selected_core_predicate_refs[0],
+            }),
+            denial_evidence_refs=("evidence:fixture:source-core-denial",),
+            revoked_source_identity_evidence_refs=tuple(sorted(
+                baseline.certificate_payload["evidence_refs"]
+            )),
+            source_core_semantic_fact_digest=digest({
+                "schema": "lcse-r02-fixture-source-core-semantic-fact/1",
+                "source_ref": source_ref,
+                "projection_digest": baseline_projection_digest,
+            }),
         )
         assert source_core_frame.validate() == ()
         frame_payload = _jsonable(source_core_frame)
