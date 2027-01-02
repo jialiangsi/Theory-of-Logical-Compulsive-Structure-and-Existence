@@ -7766,26 +7766,295 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         baseline_projection_digest = baseline.projection_digest
         assert isinstance(baseline_projection_digest, str) and len(baseline_projection_digest) == 64
 
-        # Structural frame/serialization check only: this scope is the
-        # shared fixture's relation scope, not the final Γ1 counterfactual
-        # evidence scope. The actual source-core denial remains a separate
-        # required V6 proof task.
+        # Build a real Γ1 counterfactual evidence frame. The Γ0 identity
+        # receipt remains the source premise; only its source-core evidence is
+        # revoked, while the R02 relation and source object remain in scope.
+        from dataclasses import replace
+        from lcse_nextgen.evidence import (
+            ClaimRecord, EvidenceRecord, EvidenceVerification,
+        )
+        from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
+        from lcse_nextgen.open_domain_scope import EvidenceDomainSnapshot
+        from lcse_nextgen.ps_identity import (
+            PIdIdentityProofNodeVerifier, SnapshotPSReductionProjector,
+        )
+        from lcse_nextgen.ps_identity_sources import (
+            EvidenceBackedPSReductionSourceResolver,
+        )
+        from test_ecological_environment_derivation import _contract_for
+
         frame_scope = state["relation_scope"]
+        boundary = state["environment_parameter_boundary"]
         selected_core_predicate_refs = tuple(sorted(set(
             baseline.certificate_payload["selected"]
         )))
         assert selected_core_predicate_refs
-        source_core_frame = EcologicalSourceCoreCounterfactualFrameV1.create(
-            relation_ref=state["constraint"].relation_ref,
-            denied_target_ref=source_ref,
-            base_scope_digest=frame_scope.to_local_scope().scope_digest,
-            scope_snapshot_ref=(
-                "open-domain-scope-sha256:" + frame_scope.scope_digest
+        denied_core_predicate_ref = selected_core_predicate_refs[0]
+        base_evidence = state["bundle_evidence_snapshot"]
+        base_claims = {item.claim_id: item for item in base_evidence.claims}
+        baseline_evidence_refs = tuple(sorted(set(
+            baseline.certificate_payload["evidence_refs"]
+        )))
+        base_records = {item.evidence_id: item for item in base_evidence.records}
+        assert set(baseline_evidence_refs).issubset(base_records)
+        source_identity_evidence_refs = tuple(sorted(
+            evidence_ref for evidence_ref in baseline_evidence_refs
+            if getattr(base_claims.get(base_records[evidence_ref].claim_id),
+                       "subject_ref", None) == source_ref
+        ))
+        assert source_identity_evidence_refs
+
+        source_claim = next(
+            item for item in base_evidence.claims
+            if item.subject_ref == source_ref
+        )
+        parameter_anchor_claim = ClaimRecord(
+            "claim:r02:environment-parameter-anchor",
+            boundary.parameter_ref,
+            source_claim.predicate_ref,
+            boundary.expanded_value_digest,
+            frame_scope.scope_id,
+            source_claim.semantics_version,
+        )
+        denied_core_claim = ClaimRecord(
+            "claim:r02:source-core-denial",
+            source_ref,
+            denied_core_predicate_ref,
+            "false",
+            frame_scope.scope_id,
+            source_claim.semantics_version,
+        )
+        parameter_anchor_evidence_ref = "evidence:r02:environment-parameter-anchor"
+        denial_evidence_ref = "evidence:r02:source-core-denial"
+        parameter_anchor_payload = {
+            "claim_id": parameter_anchor_claim.claim_id,
+            "tenant_ref": frame_scope.tenant_ref,
+            "scope_id": frame_scope.scope_id,
+            "semantics_version": parameter_anchor_claim.semantics_version,
+            "subject_ref": parameter_anchor_claim.subject_ref,
+            "predicate_ref": parameter_anchor_claim.predicate_ref,
+            "object_ref": parameter_anchor_claim.object_ref,
+            "environment_parameter_anchor": True,
+            "environment_parameter_ref": boundary.parameter_ref,
+            "environment_parameter_boundary_digest": boundary.boundary_digest,
+            "baseline_value_digest": boundary.baseline_value_digest,
+            "expanded_value_digest": boundary.expanded_value_digest,
+        }
+        parameter_anchor_record = EvidenceRecord(
+            evidence_id=parameter_anchor_evidence_ref,
+            claim_id=parameter_anchor_claim.claim_id,
+            polarity="SUPPORTS",
+            source_ref="source:r02:environment-parameter-boundary",
+            source_family="family:r02:environment-parameter-boundary",
+            scope_id=frame_scope.scope_id,
+            observed_at=(state["NOW"] - timedelta(seconds=30)).isoformat(),
+            payload=parameter_anchor_payload,
+            payload_digest=digest(parameter_anchor_payload),
+            verification=EvidenceVerification.VERIFIED,
+            valid_until=(state["NOW"] + timedelta(hours=1)).isoformat(),
+        )
+        source_core_semantic_fact_digest = digest({
+            "schema": "lcse-r02-source-core-semantic-fact/1",
+            "relation_ref": relation_ref,
+            "source_ref": source_ref,
+            "source_identity_receipt_ref": baseline.receipt.receipt_ref,
+            "source_identity_projection_digest": baseline_projection_digest,
+            "denied_core_predicate_ref": denied_core_predicate_ref,
+            "environment_parameter_boundary_digest": boundary.boundary_digest,
+            "baseline_value_digest": boundary.baseline_value_digest,
+            "expanded_value_digest": boundary.expanded_value_digest,
+        })
+        denied_constraint_ref = EcologicalSourceCoreCounterfactualFrameV1.constraint_ref_for(
+            relation_ref, source_ref, denied_core_predicate_ref,
+        )
+        denial_payload = {
+            "claim_id": denied_core_claim.claim_id,
+            "tenant_ref": frame_scope.tenant_ref,
+            "scope_id": frame_scope.scope_id,
+            "semantics_version": denied_core_claim.semantics_version,
+            "subject_ref": denied_core_claim.subject_ref,
+            "predicate_ref": denied_core_claim.predicate_ref,
+            "object_ref": denied_core_claim.object_ref,
+            "relation_ref": relation_ref,
+            "denied_target_ref": source_ref,
+            "denied_constraint_ref": denied_constraint_ref,
+            "denial_mode": "SOURCE_CORE_BREAKAGE",
+            "denied_core_predicate_ref": denied_core_predicate_ref,
+            "environment_parameter_boundary_digest": boundary.boundary_digest,
+            "source_identity_proof_ref": state["baseline_attestation"].binding.proof_ref,
+            "source_identity_scope_digest": baseline.receipt.scope_digest,
+            "source_identity_certificate_digest": baseline.receipt.certificate_digest,
+            "source_identity_contract_ref": baseline.receipt.identity_contract_ref,
+            "source_identity_receipt_ref": baseline.receipt.receipt_ref,
+            "source_identity_projection_digest": baseline_projection_digest,
+            "source_core_semantic_fact_digest": source_core_semantic_fact_digest,
+        }
+        denial_record = EvidenceRecord(
+            evidence_id=denial_evidence_ref,
+            claim_id=denied_core_claim.claim_id,
+            polarity="SUPPORTS",
+            source_ref="source:r02:source-core-breakage",
+            source_family="family:r02:source-core-breakage",
+            scope_id=frame_scope.scope_id,
+            observed_at=(state["NOW"] - timedelta(seconds=20)).isoformat(),
+            payload=denial_payload,
+            payload_digest=digest(denial_payload),
+            verification=EvidenceVerification.VERIFIED,
+            valid_until=(state["NOW"] + timedelta(hours=1)).isoformat(),
+            provenance_refs=(parameter_anchor_evidence_ref,),
+        )
+        pinned_evidence_verifier = state["pinned_profile"].evidence_verifier
+        pinned_revocation_verifier = state["pinned_profile"].revocation_verifier
+        parameter_anchor_receipt = pinned_evidence_verifier.sign(
+            parameter_anchor_record,
+            verified_at=(state["NOW"] - timedelta(seconds=20)).isoformat(),
+            expires_at=(state["NOW"] + timedelta(hours=1)).isoformat(),
+        )
+        denial_receipt = pinned_evidence_verifier.sign(
+            denial_record,
+            verified_at=(state["NOW"] - timedelta(seconds=10)).isoformat(),
+            expires_at=(state["NOW"] + timedelta(hours=1)).isoformat(),
+        )
+        source_revocations = tuple(
+            pinned_revocation_verifier.sign(
+                evidence_ref,
+                "COUNTERFACTUAL_SOURCE_CORE_BREAKAGE",
+                "authority:r02:source-core-breakage",
+                state["NOW"].isoformat(),
+            )
+            for evidence_ref in source_identity_evidence_refs
+        )
+        counterfactual_snapshot_candidate = EvidenceStoreSnapshot(
+            claims=tuple(sorted(
+                (*base_evidence.claims, parameter_anchor_claim, denied_core_claim),
+                key=lambda item: item.claim_id,
+            )),
+            records=tuple(sorted(
+                (*base_evidence.records, parameter_anchor_record, denial_record),
+                key=lambda item: item.evidence_id,
+            )),
+            verification_receipts=tuple(sorted(
+                (*base_evidence.verification_receipts,
+                 parameter_anchor_receipt, denial_receipt),
+                key=lambda item: item.evidence_id,
+            )),
+            snapshot_digest="",
+            created_at=state["NOW"].isoformat(),
+            tenant_ref=base_evidence.tenant_ref,
+            revocation_receipts=tuple(sorted(
+                (*base_evidence.revocation_receipts, *source_revocations),
+                key=lambda item: item.evidence_id,
+            )),
+        )
+        counterfactual_snapshot = replace(
+            counterfactual_snapshot_candidate,
+            snapshot_digest=counterfactual_snapshot_candidate.computed_digest(),
+        )
+        assert counterfactual_snapshot.validate() == ()
+
+        counterfactual_scope = replace(
+            frame_scope,
+            identity_lock_required=True,
+            identity_target_refs=tuple(sorted(set(
+                frame_scope.identity_target_refs + (source_ref,)
+            ))),
+            related_claim_refs=tuple(sorted(set(
+                frame_scope.related_claim_refs
+                + (parameter_anchor_claim.claim_id, denied_core_claim.claim_id)
+            ))),
+        )
+        counterfactual_evidence_domain = EvidenceDomainSnapshot.from_evidence_store_snapshot(
+            counterfactual_snapshot,
+            claim_ids=counterfactual_scope.claim_refs,
+            scope_id=counterfactual_scope.scope_id,
+        )
+        counterfactual_scope = replace(
+            counterfactual_scope,
+            evidence_domain=counterfactual_evidence_domain,
+        )
+        assert counterfactual_scope.validate() == ()
+
+        counterfactual_contract = _contract_for(
+            counterfactual_scope,
+            counterfactual_snapshot,
+            state["baseline_contract"],
+            state["contract_signer"],
+            source_ref,
+        )
+        counterfactual_store = InMemoryPSIdentityTargetContractStore(
+            counterfactual_scope.tenant_ref,
+        )
+        assert counterfactual_store.put(counterfactual_contract) is True
+        baseline_resolver = state["baseline_resolver"]
+        denial_resolver = EvidenceBackedPSReductionSourceResolver(
+            contract_store=counterfactual_store,
+            contract_verifier=baseline_resolver.contract_verifier,
+            evidence_verifier=pinned_evidence_verifier,
+            revocation_verifier=pinned_revocation_verifier,
+            predicate_proposal_provider=getattr(
+                baseline_resolver, "predicate_proposal_provider", None,
             ),
-            scope_snapshot=frame_scope,
-            evidence_snapshot=state["bundle_evidence_snapshot"],
+            proposal_batch_store=getattr(
+                baseline_resolver, "proposal_batch_store", None,
+            ),
+        )
+        denial_projector = SnapshotPSReductionProjector(denial_resolver)
+        denial_projection = denial_projector.project(
+            counterfactual_scope,
+            counterfactual_snapshot,
+            target_structure_ref=source_ref,
+            generation=None,
+            now=state["NOW"],
+        )
+        assert denial_projection.validate() == ()
+        denial_generation = denial_projector.generation_for_projection(
+            denial_projection,
+        )
+        counterfactual_language_digest = digest({
+            "language_ref": denial_projection.candidate_language_ref,
+            "language_version": denial_projection.candidate_language_version,
+            "manifest_digest": denial_generation.manifest.manifest_hash,
+            "grammar_version": denial_generation.manifest.grammar_version,
+            "generator_ref": denial_projection.candidate_generator_ref,
+            "generator_version": denial_projection.candidate_generator_version,
+            "complete": denial_projection.candidate_language_complete,
+        })
+        assert counterfactual_language_digest == baseline.receipt.candidate_language_digest
+        denial_universe = tuple(sorted(
+            item.object_ref for item in counterfactual_scope.object_domain.entries
+        ))
+        denial_table = {
+            candidate_ref: dict(values)
+            for candidate_ref, values in denial_projection.truth_table
+        }
+        denial_truth_table = tuple(
+            (
+                candidate_ref,
+                tuple(
+                    (object_ref, denial_table[candidate_ref][object_ref])
+                    for object_ref in denial_universe
+                ),
+            )
+            for candidate_ref in selected_core_predicate_refs
+        )
+        assert denial_truth_table
+        source_false_predicates = tuple(
+            candidate_ref for candidate_ref in selected_core_predicate_refs
+            if denial_table[candidate_ref][source_ref].value == "FALSE"
+        )
+        assert denied_core_predicate_ref in source_false_predicates
+
+        source_core_frame = EcologicalSourceCoreCounterfactualFrameV1.create(
+            relation_ref=relation_ref,
+            denied_target_ref=source_ref,
+            base_scope_digest=counterfactual_scope.to_local_scope().scope_digest,
+            scope_snapshot_ref=(
+                "open-domain-scope-sha256:" + counterfactual_scope.scope_digest
+            ),
+            scope_snapshot=counterfactual_scope,
+            evidence_snapshot=counterfactual_snapshot,
             source_ref=source_ref,
-            denied_core_predicate_ref=selected_core_predicate_refs[0],
+            denied_core_predicate_ref=denied_core_predicate_ref,
             source_identity_proof_ref=state["baseline_attestation"].binding.proof_ref,
             source_identity_scope_digest=baseline.receipt.scope_digest,
             source_identity_certificate_digest=baseline.receipt.certificate_digest,
@@ -7793,24 +8062,12 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             source_identity_receipt_ref=baseline.receipt.receipt_ref,
             source_identity_projection_digest=baseline_projection_digest,
             selected_core_predicate_refs=selected_core_predicate_refs,
-            environment_parameter_boundary=state["environment_parameter_boundary"],
-            counterfactual_projection_digest=digest({
-                "schema": "lcse-r02-fixture-counterfactual-projection/1",
-                "source_ref": source_ref,
-            }),
-            counterfactual_truth_table_digest=digest({
-                "schema": "lcse-r02-fixture-counterfactual-truth-table/1",
-                "denied_predicate_ref": selected_core_predicate_refs[0],
-            }),
-            denial_evidence_refs=("evidence:fixture:source-core-denial",),
-            revoked_source_identity_evidence_refs=tuple(sorted(
-                baseline.certificate_payload["evidence_refs"]
-            )),
-            source_core_semantic_fact_digest=digest({
-                "schema": "lcse-r02-fixture-source-core-semantic-fact/1",
-                "source_ref": source_ref,
-                "projection_digest": baseline_projection_digest,
-            }),
+            environment_parameter_boundary=boundary,
+            counterfactual_projection_digest=denial_projection.projection_digest,
+            counterfactual_truth_table_digest=digest(denial_truth_table),
+            denial_evidence_refs=(denial_evidence_ref,),
+            revoked_source_identity_evidence_refs=source_identity_evidence_refs,
+            source_core_semantic_fact_digest=source_core_semantic_fact_digest,
         )
         assert source_core_frame.validate() == ()
         frame_payload = _jsonable(source_core_frame)
@@ -7818,10 +8075,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         assert isinstance(roundtrip_frame, EcologicalSourceCoreCounterfactualFrameV1)
         assert roundtrip_frame.validate() == ()
 
-        truth_table = {
-            "schema": "lcse-r02-fixture-counterfactual-truth-table/1",
-            "denied_predicate_ref": source_core_frame.denied_core_predicate_ref,
-        }
+        truth_table = denial_truth_table
         source_core_witness_body = {
             "schema": "lcse-r02-source-core-denial-witness/1",
             "source_ref": source_ref,
@@ -7829,71 +8083,53 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             "denied_constraint_ref": source_core_frame.denied_constraint_ref,
             "counterfactual_relation_constraint_basis_digest": "",
             "counterfactual_relation_basis_digest": "",
-            "counterfactual_contract_ref": (
-                "ps-identity-contract-sha256:" + "f" * 64
-            ),
-            "counterfactual_scope_digest": source_core_frame.scope_snapshot.scope_digest,
-            "counterfactual_evidence_snapshot_digest":
-                source_core_frame.evidence_snapshot.snapshot_digest,
-            "counterfactual_projection_digest":
-                source_core_frame.counterfactual_projection_digest,
-            "candidate_language_digest": baseline.receipt.candidate_language_digest,
-            "selected_predicate_refs": list(
-                source_core_frame.selected_core_predicate_refs
-            ),
-            "denial_evidence_refs": list(source_core_frame.denial_evidence_refs),
-            "truth_table": truth_table,
+            "counterfactual_contract_ref": counterfactual_contract.contract_ref,
+            "counterfactual_scope_digest": counterfactual_scope.scope_digest,
+            "counterfactual_evidence_snapshot_digest": counterfactual_snapshot.snapshot_digest,
+            "counterfactual_projection_digest": denial_projection.projection_digest,
+            "candidate_language_digest": counterfactual_language_digest,
+            "selected_predicate_refs": list(selected_core_predicate_refs),
+            "denial_evidence_refs": [denial_evidence_ref],
+            "truth_table": _jsonable(truth_table),
             "denial_mode": source_core_frame.denial_mode,
-            "denied_core_predicate_ref": source_core_frame.denied_core_predicate_ref,
+            "denied_core_predicate_ref": denied_core_predicate_ref,
             "source_identity_proof_ref": source_core_frame.source_identity_proof_ref,
             "source_identity_scope_digest": source_core_frame.source_identity_scope_digest,
-            "source_identity_certificate_digest":
-                source_core_frame.source_identity_certificate_digest,
+            "source_identity_certificate_digest": source_core_frame.source_identity_certificate_digest,
             "source_identity_contract_ref": source_core_frame.source_identity_contract_ref,
             "source_identity_receipt_ref": source_core_frame.source_identity_receipt_ref,
-            "source_identity_projection_digest":
-                source_core_frame.source_identity_projection_digest,
-            "environment_parameter_boundary_digest":
-                source_core_frame.environment_parameter_boundary_digest,
-            "counterfactual_core_basis_digest":
-                source_core_frame.counterfactual_core_basis_digest,
-            "source_core_semantic_fact_digest":
-                source_core_frame.source_core_semantic_fact_digest,
-            "revoked_source_identity_evidence_refs": list(
-                source_core_frame.revoked_source_identity_evidence_refs
-            ),
+            "source_identity_projection_digest": source_core_frame.source_identity_projection_digest,
+            "environment_parameter_boundary_digest": boundary.boundary_digest,
+            "counterfactual_core_basis_digest": source_core_frame.counterfactual_core_basis_digest,
+            "source_core_semantic_fact_digest": source_core_semantic_fact_digest,
+            "revoked_source_identity_evidence_refs": list(source_identity_evidence_refs),
         }
         source_core_witness_body["witness_digest"] = digest(source_core_witness_body)
         source_identity_certificate = state["baseline_p_id_certificate"]
         source_core_denial_certificate = build_p_id_counterfactual_denial_certificate_v2(
-            proof_ref="proof:r02:source-core-frame-fixture",
+            proof_ref="proof:r02:source-core-denial",
             scope_digest=source_core_frame.base_scope_digest,
             source_identity_certificate=source_identity_certificate,
-            relation_ref=source_core_frame.relation_ref,
+            relation_ref=relation_ref,
             denied_target_ref=source_ref,
-            counterfactual_contract_ref=source_core_witness_body[
-                "counterfactual_contract_ref"
-            ],
-            counterfactual_contract_payload={
-                "contract_ref": source_core_witness_body["counterfactual_contract_ref"],
-                "signature": "fixture-signature",
-            },
-            counterfactual_scope_digest=source_core_frame.scope_snapshot.scope_digest,
-            counterfactual_evidence_snapshot_digest=
-                source_core_frame.evidence_snapshot.snapshot_digest,
-            counterfactual_projection_digest=
-                source_core_frame.counterfactual_projection_digest,
-            candidate_language_digest=baseline.receipt.candidate_language_digest,
-            selected_predicate_refs=source_core_frame.selected_core_predicate_refs,
+            counterfactual_contract_ref=counterfactual_contract.contract_ref,
+            counterfactual_contract_payload=counterfactual_contract.to_payload(),
+            counterfactual_scope_digest=counterfactual_scope.scope_digest,
+            counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
+            counterfactual_projection_digest=denial_projection.projection_digest,
+            candidate_language_digest=counterfactual_language_digest,
+            selected_predicate_refs=selected_core_predicate_refs,
             truth_table_digest=digest(truth_table),
-            denial_evidence_refs=source_core_frame.denial_evidence_refs,
+            denial_evidence_refs=(denial_evidence_ref,),
             evidence_refs=tuple(sorted(
                 set(source_identity_certificate.nodes[0].evidence_refs)
-                | set(source_core_frame.denial_evidence_refs)
+                | {parameter_anchor_evidence_ref, denial_evidence_ref}
             )),
             witness_body=source_core_witness_body,
-            checker_version="test-source-core-v1",
-            p_id_reference_rule_digest="a" * 64,
+            checker_version=baseline.receipt.checker_version,
+            p_id_reference_rule_digest=state["rule_digests"][
+                "rule:lcse.ecological.proof_reference.p_id"
+            ],
             created_at=state["NOW"].isoformat(),
             denied_constraint_ref=source_core_frame.denied_constraint_ref,
             source_core_frame=source_core_frame,
@@ -7906,6 +8142,43 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         assert denial_assignment["source_core_semantic_fact_digest"] == (
             source_core_frame.source_core_semantic_fact_digest
         )
+
+        # Independently replay the typed denial node against the stored Γ0
+        # receipt, the signed Γ1 counterfactual contract, and the exact
+        # evidence/revocation snapshot. This is not a synthetic truth-table pass.
+        from copy import copy
+        denial_service = copy(state["baseline_identity_service"])
+        denial_service.projector = SnapshotPSReductionProjector(
+            EvidenceBackedPSReductionSourceResolver(
+                contract_store=state["baseline_resolver"].contract_store,
+                contract_verifier=state["baseline_resolver"].contract_verifier,
+                evidence_verifier=pinned_evidence_verifier,
+                revocation_verifier=pinned_revocation_verifier,
+                predicate_proposal_provider=getattr(
+                    state["baseline_resolver"], "predicate_proposal_provider", None,
+                ),
+                proposal_batch_store=getattr(
+                    state["baseline_resolver"], "proposal_batch_store", None,
+                ),
+            )
+        )
+        source_identity_claim = next(
+            item for item in base_evidence.claims
+            if item.claim_id == source_identity_certificate.nodes[0].claim_ref
+        )
+        denial_verification = PIdIdentityProofNodeVerifier(
+            denial_service,
+        ).verify_counterfactual_denial_node(
+            source_core_denial_certificate.nodes[-1],
+            source_core_denial_certificate.nodes[0],
+            scope_snapshot=counterfactual_scope,
+            evidence_snapshot=counterfactual_snapshot,
+            claim=source_identity_claim,
+            denied_constraint_ref=source_core_frame.denied_constraint_ref,
+            counterfactual_frame=source_core_frame,
+            now=state["NOW"],
+        )
+        assert denial_verification.status == "PROVEN", denial_verification
 
         # Deliberately do not read the shared helper's expanded-A receipt here:
         # it is R01 fixture scaffolding, not an R02 source identity or a
