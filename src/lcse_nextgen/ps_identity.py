@@ -1596,18 +1596,18 @@ class PIdIdentityProofNodeVerifier:
         expected_relation_ref: str = "",
         denied_constraint_ref: str = "",
         expected_revocation_reason_code: str = "COUNTERFACTUAL_TARGET_DENIAL",
+        counterfactual_frame: Any | None = None,
         now: datetime | None = None,
     ) -> PIdCounterfactualDenialVerification:
         """Recompute P_id under a scope-bound counterfactual frame.
 
-        Empty denied_constraint_ref means ordinary target denial: the denied
-        object is absent from the counterfactual object domain. A non-empty
-        denied_constraint_ref means R01 A10-3 element denial: the CA participant
-        remains in the object and identity-target domains, exactly one relation
-        constraint is absent, and denial provenance covers the remaining
-        participants rather than the revoked CA participant's own evidence.
+        Empty denied_constraint_ref means ordinary target denial. A relation
+        element frame removes one R(S_n) constraint while preserving its
+        participant. A SOURCE_CORE_BREAKAGE frame instead preserves both the
+        source object and its relation constraint, and counterfactually denies
+        one selected Γ0 P(S) predicate under the frozen environment boundary.
 
-        Both modes reuse the configured P_id projector and existing signed
+        All modes reuse the configured P_id projector and existing signed
         contract/evidence/revocation authorities. This is not a second reducer.
         """
         instant = now or datetime.now(timezone.utc)
@@ -1642,19 +1642,22 @@ class PIdIdentityProofNodeVerifier:
         object_refs = tuple(sorted(
             item.object_ref for item in scope_snapshot.object_domain.entries
         ))
-        element_denial = bool(denied_constraint_ref)
+        source_core_denial = (
+            getattr(counterfactual_frame, "denial_mode", "") == "SOURCE_CORE_BREAKAGE"
+        )
+        element_denial = bool(denied_constraint_ref) and not source_core_denial
         if (
             not isinstance(source_ref, str) or not source_ref
             or source_ref not in object_refs
             or not isinstance(denied_target_ref, str) or not denied_target_ref
             or (
-                element_denial
+                (element_denial or source_core_denial)
                 and (
                     denied_target_ref != source_ref
                     or denied_target_ref not in object_refs
                 )
             )
-            or (not element_denial and denied_target_ref in object_refs)
+            or (not element_denial and not source_core_denial and denied_target_ref in object_refs)
         ):
             return result("REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_OR_TARGET_DOMAIN_MISMATCH")
         if element_denial and (
@@ -1675,6 +1678,26 @@ class PIdIdentityProofNodeVerifier:
             )
         ):
             return result("REJECTED", "P_ID_COUNTERFACTUAL_ELEMENT_DENIAL_SCOPE_BINDING_INVALID")
+        if source_core_denial and (
+            not isinstance(counterfactual_frame, object)
+            or counterfactual_frame.validate()
+            or denied_target_ref != source_ref
+            or source_ref not in scope_snapshot.identity_target_refs
+            or not any(
+                item.semantic_ref == expected_relation_ref and item.kind == "RELATION"
+                for item in scope_snapshot.semantic_domain.bindings
+            )
+            or len(tuple(
+                item for item in scope_snapshot.relation_constraints
+                if item.relation_ref == expected_relation_ref
+            )) != 1
+            or counterfactual_frame.source_ref != source_ref
+            or counterfactual_frame.denied_target_ref != denied_target_ref
+            or counterfactual_frame.relation_ref != expected_relation_ref
+            or counterfactual_frame.selected_core_predicate_refs != selected_predicate_refs
+            or counterfactual_frame.denied_core_predicate_ref not in selected_predicate_refs
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_CORE_SCOPE_BINDING_INVALID")
         if not scope_snapshot.object_domain.is_closed_proven:
             return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_OBJECT_DOMAIN_NOT_CLOSED")
         if scope_snapshot.identity_lock_required and source_ref not in (
@@ -1730,6 +1753,14 @@ class PIdIdentityProofNodeVerifier:
                 if getattr(claims.get(record.claim_id), "subject_ref", None)
                     in provenance_participant_refs
             }
+        elif source_core_denial:
+            parameter_ref = counterfactual_frame.environment_parameter_boundary.parameter_ref
+            target_evidence_refs = {
+                record.evidence_id
+                for record in evidence_snapshot.records
+                if getattr(claims.get(record.claim_id), "subject_ref", None)
+                    == parameter_ref
+            }
         else:
             target_evidence_refs = {
                 record.evidence_id
@@ -1767,6 +1798,30 @@ class PIdIdentityProofNodeVerifier:
                     } != provenance_participant_refs
                 )
             )
+            or (
+                source_core_denial
+                and (
+                    getattr(claims.get(record.claim_id), "predicate_ref", None)
+                        != counterfactual_frame.denied_core_predicate_ref
+                    or record.payload.get("denial_mode") != "SOURCE_CORE_BREAKAGE"
+                    or record.payload.get("denied_core_predicate_ref")
+                        != counterfactual_frame.denied_core_predicate_ref
+                    or record.payload.get("environment_parameter_boundary_digest")
+                        != counterfactual_frame.environment_parameter_boundary_digest
+                    or record.payload.get("counterfactual_core_basis_digest")
+                        != counterfactual_frame.counterfactual_core_basis_digest
+                    or record.payload.get("source_identity_receipt_ref")
+                        != counterfactual_frame.source_identity_receipt_ref
+                    or record.payload.get("source_identity_projection_digest")
+                        != counterfactual_frame.source_identity_projection_digest
+                    or record.payload.get("source_core_semantic_fact_digest")
+                        != counterfactual_frame.source_core_semantic_fact_digest
+                    or not set(getattr(record, "provenance_refs", ()))
+                        or not set(getattr(record, "provenance_refs", ())).issubset(
+                            target_evidence_refs
+                        )
+                )
+            )
             for record in denial_records
         ):
             return result("REJECTED", "P_ID_COUNTERFACTUAL_DENIAL_PROVENANCE_MISMATCH")
@@ -1792,6 +1847,11 @@ class PIdIdentityProofNodeVerifier:
         if not revocation_receipts:
             return result("INCONCLUSIVE", "P_ID_COUNTERFACTUAL_SOURCE_EVIDENCE_NOT_REVOKED")
         revoked_source_refs = {item.evidence_id for item in revocation_receipts}
+        if source_core_denial and (
+            tuple(sorted(revoked_source_refs))
+                != counterfactual_frame.revoked_source_identity_evidence_refs
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_CORE_REVOCATION_SET_MISMATCH")
         if not any(
             record.evidence_id in revoked_source_refs
             and record.polarity == "SUPPORTS"
@@ -1951,6 +2011,23 @@ class PIdIdentityProofNodeVerifier:
             predicate_ref for predicate_ref in selected_predicate_refs
             if table[predicate_ref][source_ref] is FourValue.FALSE
         )
+        if source_core_denial and (
+            counterfactual_frame.counterfactual_projection_digest != projection.projection_digest
+            or counterfactual_frame.counterfactual_truth_table_digest != table_digest
+            or counterfactual_frame.source_core_semantic_fact_digest
+                != assignment.get("source_core_semantic_fact_digest", "")
+        ):
+            return result(
+                "REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_CORE_PROJECTION_BINDING_MISMATCH",
+                projection=projection, language_digest=language_digest,
+                table_digest=table_digest,
+            )
+        if source_core_denial and counterfactual_frame.denied_core_predicate_ref not in false_refs:
+            return result(
+                "REJECTED", "P_ID_COUNTERFACTUAL_DENIED_CORE_PREDICATE_NOT_FALSE",
+                projection=projection, language_digest=language_digest,
+                table_digest=table_digest,
+            )
         if not false_refs:
             return result(
                 "REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_CORE_SURVIVES_DENIAL",
@@ -1971,6 +2048,7 @@ class PIdIdentityProofNodeVerifier:
         denied_constraint_ref: str = "",
         counterfactual_relation_constraint_basis_digest: str = "",
         counterfactual_relation_basis_digest: str = "",
+        counterfactual_frame: Any | None = None,
         now: datetime | None = None,
     ) -> PIdCounterfactualDenialVerification:
         """Replay a typed denial node from an authenticated P_ID receipt premise."""
@@ -2017,6 +2095,9 @@ class PIdIdentityProofNodeVerifier:
         assignment_relation_basis_digest = assignment.get(
             "counterfactual_relation_basis_digest", ""
         )
+        source_core_mode = (
+            getattr(counterfactual_frame, "denial_mode", "") == "SOURCE_CORE_BREAKAGE"
+        )
         receipt_ref = assignment.get("source_identity_receipt_ref")
         proof_ref = assignment.get("source_identity_proof_ref")
         if (
@@ -2042,11 +2123,43 @@ class PIdIdentityProofNodeVerifier:
             or assignment_relation_basis_digest != counterfactual_relation_basis_digest
             or (
                 denied_constraint_ref
+                and not source_core_mode
                 and (
                     not isinstance(denied_constraint_ref, str)
                     or not denied_constraint_ref.startswith("constraint:")
                     or not re.fullmatch(r"[0-9a-f]{64}", counterfactual_relation_constraint_basis_digest)
                     or not re.fullmatch(r"[0-9a-f]{64}", counterfactual_relation_basis_digest)
+                )
+            )
+            or (
+                source_core_mode
+                and (
+                    not isinstance(counterfactual_frame, object)
+                    or counterfactual_frame.validate()
+                    or denied_constraint_ref != counterfactual_frame.denied_constraint_ref
+                    or not denied_constraint_ref.startswith("constraint:p-id-core:")
+                    or assignment.get("denial_mode") != "SOURCE_CORE_BREAKAGE"
+                    or assignment.get("denied_core_predicate_ref")
+                        != counterfactual_frame.denied_core_predicate_ref
+                    or assignment.get("source_identity_projection_digest")
+                        != counterfactual_frame.source_identity_projection_digest
+                    or assignment.get("environment_parameter_boundary_digest")
+                        != counterfactual_frame.environment_parameter_boundary_digest
+                    or assignment.get("counterfactual_core_basis_digest")
+                        != counterfactual_frame.counterfactual_core_basis_digest
+                    or assignment.get("source_core_semantic_fact_digest")
+                        != counterfactual_frame.source_core_semantic_fact_digest
+                    or assignment.get("revoked_source_identity_evidence_refs_digest")
+                        != digest(counterfactual_frame.revoked_source_identity_evidence_refs)
+                    or assignment.get("source_identity_projection_digest")
+                        != assignment.get("source_identity_projection_digest")
+                    or counterfactual_frame.relation_ref != relation_ref
+                    or counterfactual_frame.denied_target_ref != target_ref
+                    or counterfactual_frame.source_ref != source_ref
+                    or counterfactual_frame.scope_snapshot.scope_digest
+                        != scope_snapshot.scope_digest
+                    or counterfactual_frame.evidence_snapshot.snapshot_digest
+                        != evidence_snapshot.snapshot_digest
                 )
             )
         ):
@@ -2069,6 +2182,18 @@ class PIdIdentityProofNodeVerifier:
         if source_record.validate():
             return result("REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_IDENTITY_RECORD_INVALID")
         receipt = source_record.receipt
+        if source_core_mode and (
+            source_record.projection_digest != counterfactual_frame.source_identity_projection_digest
+            or tuple(source_record.certificate_payload.get("selected", ()))
+                != counterfactual_frame.selected_core_predicate_refs
+            or receipt.scope_digest != counterfactual_frame.source_identity_scope_digest
+            or receipt.certificate_digest != counterfactual_frame.source_identity_certificate_digest
+            or receipt.identity_contract_ref != counterfactual_frame.source_identity_contract_ref
+            or receipt.receipt_ref != counterfactual_frame.source_identity_receipt_ref
+            or counterfactual_frame.denied_core_predicate_ref
+                not in counterfactual_frame.selected_core_predicate_refs
+        ):
+            return result("REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_CORE_IDENTITY_FRAME_MISMATCH")
         if (
             receipt.receipt_ref != receipt_ref
             or "proof:p-id:" + receipt_ref.removeprefix("p-id-receipt-sha256:") != proof_ref
@@ -2185,12 +2310,36 @@ class PIdIdentityProofNodeVerifier:
                 and payload.get("relation_ref") == relation_ref
                 and payload.get("denied_target_ref") == target_ref
                 and payload.get("denied_constraint_ref", "") == denied_constraint_ref
+                and (
+                    not source_core_mode
+                    or (
+                        evidence_claim.predicate_ref
+                            == counterfactual_frame.denied_core_predicate_ref
+                        and payload.get("denial_mode") == "SOURCE_CORE_BREAKAGE"
+                        and payload.get("denied_core_predicate_ref")
+                            == counterfactual_frame.denied_core_predicate_ref
+                        and payload.get("environment_parameter_boundary_digest")
+                            == counterfactual_frame.environment_parameter_boundary_digest
+                        and payload.get("counterfactual_core_basis_digest")
+                            == counterfactual_frame.counterfactual_core_basis_digest
+                        and payload.get("source_identity_receipt_ref")
+                            == counterfactual_frame.source_identity_receipt_ref
+                        and payload.get("source_identity_projection_digest")
+                            == counterfactual_frame.source_identity_projection_digest
+                        and payload.get("source_core_semantic_fact_digest")
+                            == counterfactual_frame.source_core_semantic_fact_digest
+                    )
+                )
             ):
                 denial_refs.append(evidence_ref)
         denial_refs = tuple(sorted(set(denial_refs)))
         if (
             not denial_refs
             or digest(denial_refs) != assignment.get("denial_evidence_refs_digest")
+            or (
+                source_core_mode
+                and tuple(denial_refs) != counterfactual_frame.denial_evidence_refs
+            )
         ):
             return result("REJECTED", "P_ID_COUNTERFACTUAL_DENIAL_EVIDENCE_REFERENCE_SET_INVALID")
 
@@ -2208,8 +2357,12 @@ class PIdIdentityProofNodeVerifier:
             expected_relation_ref=relation_ref,
             denied_constraint_ref=denied_constraint_ref,
             expected_revocation_reason_code=(
-                "COUNTERFACTUAL_RELATION_ELEMENT_DENIAL"
-                if denied_constraint_ref else "COUNTERFACTUAL_TARGET_DENIAL"
+                counterfactual_frame.expected_revocation_reason_code
+                if source_core_mode else (
+                    "COUNTERFACTUAL_RELATION_ELEMENT_DENIAL"
+                    if denied_constraint_ref else "COUNTERFACTUAL_TARGET_DENIAL"
+                )
             ),
+            counterfactual_frame=counterfactual_frame,
             now=instant,
         )
