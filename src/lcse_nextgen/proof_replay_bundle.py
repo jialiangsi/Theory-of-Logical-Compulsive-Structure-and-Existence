@@ -1999,16 +1999,20 @@ class ProofReplayInputBundleBuilder:
                     node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
                     for node in certificate.nodes
                 )
-                if ecological_proof_reference_attestations and not has_denial_nodes:
-                    raise ValueError("PROOF_REPLAY_BUNDLE_NONROOT_ATTESTATIONS_FORBIDDEN")
-                if not has_denial_nodes:
-                    ecological_proof_reference_attestations = ()
-                elif any(
-                    item.binding.source_kind != "P_ID_RECEIPT"
-                    or item.parent_proof_ref != proof.proof_ref
-                    for item in ecological_proof_reference_attestations
-                ):
-                    raise ValueError("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_ATTESTATIONS_INVALID")
+                if has_denial_nodes:
+                    if any(
+                        item.binding.source_kind != "P_ID_RECEIPT"
+                        or item.parent_proof_ref != proof.proof_ref
+                        for item in ecological_proof_reference_attestations
+                    ):
+                        raise ValueError("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_ATTESTATIONS_INVALID")
+                elif ecological_proof_reference_attestations:
+                    if any(
+                        item.binding.source_kind != "LOCAL_PROOF_CERTIFICATE"
+                        or item.parent_proof_ref != proof.proof_ref
+                        for item in ecological_proof_reference_attestations
+                    ):
+                        raise ValueError("PROOF_REPLAY_BUNDLE_LOCAL_SOURCE_ATTESTATIONS_INVALID")
                 source_proof_target_contract = self.target_contract_store.get(
                     proof.scope.target_contract_ref,
                 )
@@ -2026,8 +2030,19 @@ class ProofReplayInputBundleBuilder:
                 node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
                 for node in certificate.nodes
             )
-            if not has_denial_nodes:
-                raise ValueError("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ARTIFACT_REQUIRED")
+            if has_denial_nodes:
+                if any(
+                    item.binding.source_kind != "P_ID_RECEIPT"
+                    or item.parent_proof_ref != proof.proof_ref
+                    for item in ecological_proof_reference_attestations
+                ):
+                    raise ValueError("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_ATTESTATIONS_INVALID")
+            elif any(
+                item.binding.source_kind != "LOCAL_PROOF_CERTIFICATE"
+                or item.parent_proof_ref != proof.proof_ref
+                for item in ecological_proof_reference_attestations
+            ):
+                raise ValueError("PROOF_REPLAY_BUNDLE_LOCAL_SOURCE_ATTESTATIONS_INVALID")
             source_proof_target_contract = self.target_contract_store.get(
                 proof.scope.target_contract_ref,
             )
@@ -2039,12 +2054,8 @@ class ProofReplayInputBundleBuilder:
                 raise ValueError(
                     "PROOF_REPLAY_BUNDLE_SOURCE_PROOF_TARGET_CONTRACT_UNAVAILABLE"
                 )
-            if any(
-                item.binding.source_kind != "P_ID_RECEIPT"
-                or item.parent_proof_ref != proof.proof_ref
-                for item in ecological_proof_reference_attestations
-            ):
-                raise ValueError("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_ATTESTATIONS_INVALID")
+            if any(item.parent_proof_ref != proof.proof_ref for item in ecological_proof_reference_attestations):
+                raise ValueError("PROOF_REPLAY_BUNDLE_SOURCE_ATTESTATION_PARENT_INVALID")
 
         artifacts = []
         seen = set()
