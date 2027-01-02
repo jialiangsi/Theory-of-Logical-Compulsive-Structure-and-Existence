@@ -996,6 +996,216 @@ class EcologicalEnvironmentEvolutionSourceTransitionResultV1:
 
 
 @dataclass(frozen=True)
+class EcologicalSourceCategoryAlienationWitnessV1:
+    """Typed CA(S) consequence bound to the exact Γ0 receipt and Γ1 P_ID denial."""
+
+    source_ref: str
+    logic_layer_ref: str
+    source_identity_before_digest: str
+    source_identity_receipt_ref: str
+    source_core_predicate_refs_digest: str
+    denied_constraint_ref: str
+    denied_core_predicate_ref: str
+    counterfactual_contract_ref: str
+    counterfactual_contract_payload_digest: str
+    counterfactual_scope_digest: str
+    counterfactual_evidence_snapshot_digest: str
+    counterfactual_projection_digest: str
+    counterfactual_truth_table_digest: str
+    denial_evidence_refs_digest: str
+    environment_parameter_boundary_digest: str
+    source_core_breakage_proof_ref: str
+    source_core_denial_node_output_digest: str
+    source_category_alienation_proof_ref: str
+    source_category_before_ref: str
+    source_category_after_ref: str
+    schema_version: str = "lcse-r02-source-category-alienation-witness/1"
+
+    @staticmethod
+    def expected_category_before_ref(
+        *, source_ref: str, logic_layer_ref: str,
+        source_identity_before_digest: str, source_core_predicate_refs_digest: str,
+    ) -> str:
+        return "category:ps-core:" + digest({
+            "schema": "lcse-r02-source-category-before/1",
+            "source_ref": source_ref,
+            "logic_layer_ref": logic_layer_ref,
+            "source_identity_before_digest": source_identity_before_digest,
+            "source_core_predicate_refs_digest": source_core_predicate_refs_digest,
+        })
+
+    @staticmethod
+    def expected_category_after_ref(
+        *, source_category_before_ref: str, denied_constraint_ref: str,
+        denied_core_predicate_ref: str, counterfactual_contract_ref: str,
+        counterfactual_contract_payload_digest: str,
+        counterfactual_scope_digest: str,
+        counterfactual_evidence_snapshot_digest: str,
+        counterfactual_projection_digest: str,
+        counterfactual_truth_table_digest: str,
+        denial_evidence_refs_digest: str,
+        environment_parameter_boundary_digest: str,
+        source_core_breakage_proof_ref: str,
+        source_core_denial_node_output_digest: str,
+    ) -> str:
+        return "category:alienated:" + digest({
+            "schema": "lcse-r02-source-category-after/1",
+            "source_category_before_ref": source_category_before_ref,
+            "denied_constraint_ref": denied_constraint_ref,
+            "denied_core_predicate_ref": denied_core_predicate_ref,
+            "counterfactual_contract_ref": counterfactual_contract_ref,
+            "counterfactual_contract_payload_digest": counterfactual_contract_payload_digest,
+            "counterfactual_scope_digest": counterfactual_scope_digest,
+            "counterfactual_evidence_snapshot_digest": counterfactual_evidence_snapshot_digest,
+            "counterfactual_projection_digest": counterfactual_projection_digest,
+            "counterfactual_truth_table_digest": counterfactual_truth_table_digest,
+            "denial_evidence_refs_digest": denial_evidence_refs_digest,
+            "environment_parameter_boundary_digest": environment_parameter_boundary_digest,
+            "source_core_breakage_proof_ref": source_core_breakage_proof_ref,
+            "source_core_denial_node_output_digest": source_core_denial_node_output_digest,
+        })
+
+    @classmethod
+    def create(cls, **values):
+        before = cls.expected_category_before_ref(
+            source_ref=values["source_ref"],
+            logic_layer_ref=values["logic_layer_ref"],
+            source_identity_before_digest=values["source_identity_before_digest"],
+            source_core_predicate_refs_digest=values["source_core_predicate_refs_digest"],
+        )
+        after = cls.expected_category_after_ref(
+            source_category_before_ref=before,
+            **{
+                key: values[key] for key in (
+                    "denied_constraint_ref", "denied_core_predicate_ref",
+                    "counterfactual_contract_ref", "counterfactual_contract_payload_digest",
+                    "counterfactual_scope_digest", "counterfactual_evidence_snapshot_digest",
+                    "counterfactual_projection_digest", "counterfactual_truth_table_digest",
+                    "denial_evidence_refs_digest", "environment_parameter_boundary_digest",
+                    "source_core_breakage_proof_ref", "source_core_denial_node_output_digest",
+                )
+            },
+        )
+        witness = cls(
+            **values,
+            source_category_before_ref=before,
+            source_category_after_ref=after,
+        )
+        if witness.validate():
+            raise ValueError("ECOLOGICAL_R02_SOURCE_CATEGORY_WITNESS_INVALID")
+        return witness
+
+    def body(self) -> dict[str, str]:
+        return {
+            "schema_version": self.schema_version,
+            "source_ref": self.source_ref,
+            "logic_layer_ref": self.logic_layer_ref,
+            "source_identity_before_digest": self.source_identity_before_digest,
+            "source_identity_receipt_ref": self.source_identity_receipt_ref,
+            "source_core_predicate_refs_digest": self.source_core_predicate_refs_digest,
+            "denied_constraint_ref": self.denied_constraint_ref,
+            "denied_core_predicate_ref": self.denied_core_predicate_ref,
+            "counterfactual_contract_ref": self.counterfactual_contract_ref,
+            "counterfactual_contract_payload_digest": self.counterfactual_contract_payload_digest,
+            "counterfactual_scope_digest": self.counterfactual_scope_digest,
+            "counterfactual_evidence_snapshot_digest": self.counterfactual_evidence_snapshot_digest,
+            "counterfactual_projection_digest": self.counterfactual_projection_digest,
+            "counterfactual_truth_table_digest": self.counterfactual_truth_table_digest,
+            "denial_evidence_refs_digest": self.denial_evidence_refs_digest,
+            "environment_parameter_boundary_digest": self.environment_parameter_boundary_digest,
+            "source_core_breakage_proof_ref": self.source_core_breakage_proof_ref,
+            "source_core_denial_node_output_digest": self.source_core_denial_node_output_digest,
+            "source_category_alienation_proof_ref": self.source_category_alienation_proof_ref,
+            "source_category_before_ref": self.source_category_before_ref,
+            "source_category_after_ref": self.source_category_after_ref,
+        }
+
+    @property
+    def content_digest(self) -> str:
+        return digest(self.body())
+
+    @classmethod
+    def from_body(cls, value: Mapping[str, Any]):
+        if not isinstance(value, Mapping):
+            raise ValueError("ECOLOGICAL_R02_SOURCE_CATEGORY_WITNESS_BODY_INVALID")
+        fields = tuple(cls.__dataclass_fields__)
+        if set(value) != set(fields):
+            raise ValueError("ECOLOGICAL_R02_SOURCE_CATEGORY_WITNESS_FIELDS_INVALID")
+        witness = cls(**{name: value[name] for name in fields})
+        if witness.validate():
+            raise ValueError("ECOLOGICAL_R02_SOURCE_CATEGORY_WITNESS_INVALID")
+        return witness
+
+    def validate(self) -> tuple[str, ...]:
+        issues = []
+        if self.schema_version != "lcse-r02-source-category-alienation-witness/1":
+            issues.append("ECOLOGICAL_R02_SOURCE_CATEGORY_WITNESS_SCHEMA_UNSUPPORTED")
+        for name, value, prefix in (
+            ("SOURCE", self.source_ref, ""),
+            ("LOGIC_LAYER", self.logic_layer_ref, "logic-layer:"),
+            ("IDENTITY_RECEIPT", self.source_identity_receipt_ref, "p-id-receipt-sha256:"),
+            ("DENIED_CONSTRAINT", self.denied_constraint_ref, "constraint:p-id-core:"),
+            ("DENIED_PREDICATE", self.denied_core_predicate_ref, "predicate:"),
+            ("COUNTERFACTUAL_CONTRACT", self.counterfactual_contract_ref, "ps-identity-contract-sha256:"),
+            ("CORE_BREAKAGE_PROOF", self.source_core_breakage_proof_ref, "proof:"),
+            ("CATEGORY_PROOF", self.source_category_alienation_proof_ref, "proof:"),
+            ("CATEGORY_BEFORE", self.source_category_before_ref, "category:"),
+            ("CATEGORY_AFTER", self.source_category_after_ref, "category:"),
+        ):
+            if (
+                not isinstance(value, str) or not value.strip()
+                or (prefix and not value.startswith(prefix))
+            ):
+                issues.append("ECOLOGICAL_R02_SOURCE_CATEGORY_WITNESS_" + name + "_INVALID")
+        for name, value in (
+            ("IDENTITY_BEFORE", self.source_identity_before_digest),
+            ("CORE_PREDICATE_REFS", self.source_core_predicate_refs_digest),
+            ("CONTRACT_PAYLOAD", self.counterfactual_contract_payload_digest),
+            ("COUNTERFACTUAL_SCOPE", self.counterfactual_scope_digest),
+            ("COUNTERFACTUAL_EVIDENCE", self.counterfactual_evidence_snapshot_digest),
+            ("COUNTERFACTUAL_PROJECTION", self.counterfactual_projection_digest),
+            ("COUNTERFACTUAL_TRUTH_TABLE", self.counterfactual_truth_table_digest),
+            ("DENIAL_EVIDENCE", self.denial_evidence_refs_digest),
+            ("PARAMETER_BOUNDARY", self.environment_parameter_boundary_digest),
+            ("DENIAL_NODE_OUTPUT", self.source_core_denial_node_output_digest),
+        ):
+            if (
+                not isinstance(value, str) or len(value) != 64
+                or any(char not in "0123456789abcdef" for char in value)
+            ):
+                issues.append("ECOLOGICAL_R02_SOURCE_CATEGORY_WITNESS_" + name + "_DIGEST_INVALID")
+        if self.source_core_breakage_proof_ref == self.source_category_alienation_proof_ref:
+            issues.append("ECOLOGICAL_R02_SOURCE_CATEGORY_WITNESS_PROOF_ROLE_COLLISION")
+        if (
+            self.source_category_before_ref
+            != self.expected_category_before_ref(
+                source_ref=self.source_ref,
+                logic_layer_ref=self.logic_layer_ref,
+                source_identity_before_digest=self.source_identity_before_digest,
+                source_core_predicate_refs_digest=self.source_core_predicate_refs_digest,
+            )
+            or self.source_category_after_ref
+            != self.expected_category_after_ref(
+                source_category_before_ref=self.source_category_before_ref,
+                denied_constraint_ref=self.denied_constraint_ref,
+                denied_core_predicate_ref=self.denied_core_predicate_ref,
+                counterfactual_contract_ref=self.counterfactual_contract_ref,
+                counterfactual_contract_payload_digest=self.counterfactual_contract_payload_digest,
+                counterfactual_scope_digest=self.counterfactual_scope_digest,
+                counterfactual_evidence_snapshot_digest=self.counterfactual_evidence_snapshot_digest,
+                counterfactual_projection_digest=self.counterfactual_projection_digest,
+                counterfactual_truth_table_digest=self.counterfactual_truth_table_digest,
+                denial_evidence_refs_digest=self.denial_evidence_refs_digest,
+                environment_parameter_boundary_digest=self.environment_parameter_boundary_digest,
+                source_core_breakage_proof_ref=self.source_core_breakage_proof_ref,
+                source_core_denial_node_output_digest=self.source_core_denial_node_output_digest,
+            )
+        ):
+            issues.append("ECOLOGICAL_R02_SOURCE_CATEGORY_WITNESS_CATEGORY_DERIVATION_MISMATCH")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
 class EcologicalEnvironmentEvolutionTransitionFrameV2:
     """Typed Γ0→Γ1 identity-transition frame for R02, not an R01 derivation."""
 
