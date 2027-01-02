@@ -478,6 +478,7 @@ def build_ecological_relation_obligation_expression_v3(
     include_witness_manifest: bool = False,
     witness_subject_from_first_input: bool = False,
     include_semantic_binding_digest: bool = False,
+    include_environment_derivation_binding: bool = True,
     input_slot_overrides: Mapping[int, Mapping[str, Any]] | None = None,
 ):
     """Build a bounded finite-rule/3 expression for one typed obligation kind.
@@ -500,6 +501,7 @@ def build_ecological_relation_obligation_expression_v3(
         or type(include_witness_manifest) is not bool
         or type(witness_subject_from_first_input) is not bool
         or type(include_semantic_binding_digest) is not bool
+        or type(include_environment_derivation_binding) is not bool
         or (
             input_slot_overrides is not None
             and (
@@ -656,13 +658,16 @@ def build_ecological_relation_obligation_expression_v3(
             "rule_snapshot_digest": "relation_rule_snapshot_digest",
             "participant_refs_digest": "participant_refs_digest",
             "participant_identity_bindings_digest": "participant_identity_bindings_digest",
-            "environment_derivation_binding_digest": "environment_derivation_binding_digest",
-            "environment_source_ref": "environment_source_ref",
-            "environment_target_refs_digest": "environment_target_refs_digest",
             "environment_parameter_boundary_digest": "environment_parameter_boundary_digest",
             "relation_constraint_element_refs_digest": "relation_constraint_element_refs_digest",
             "relation_constraint_element_bindings_digest": "relation_constraint_element_bindings_digest",
         }
+        if include_environment_derivation_binding:
+            frame_sources.update({
+                "environment_derivation_binding_digest": "environment_derivation_binding_digest",
+                "environment_source_ref": "environment_source_ref",
+                "environment_target_refs_digest": "environment_target_refs_digest",
+            })
         if include_witness_manifest:
             frame_sources["obligation_witness_manifest_digest"] = "obligation_witness_manifest_digest"
         if include_semantic_binding_digest:
