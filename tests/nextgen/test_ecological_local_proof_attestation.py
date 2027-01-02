@@ -8401,6 +8401,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 source_core_frame.counterfactual_truth_table_digest,
             "false_predicate_refs": list(denial_verification.false_predicate_refs),
         })
+        import json
         from lcse_nextgen.relation_semantics import (
             EcologicalSourceCategoryAlienationWitnessV1,
         )
@@ -8512,6 +8513,10 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                     transition.source_core_breakage_witness_digest,
                 "source_category_transition_witness_digest":
                     transition.source_category_transition_witness_digest,
+                "source_category_witness_json": json.dumps(
+                    category_witness.body(), sort_keys=True, separators=(",", ":"),
+                    ensure_ascii=False,
+                ),
                 "parameter_boundary_digest": boundary.boundary_digest,
             }),
             "semantic_binding_digest": digest({
