@@ -7786,7 +7786,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
         assert source_core_frame.validate() == ()
         frame_payload = _jsonable(source_core_frame)
-        roundtrip_frame = _hydrate(frame_payload, EcologicalCounterfactualFrameV1)
+        roundtrip_frame = _hydrate(EcologicalCounterfactualFrameV1, frame_payload)
         assert isinstance(roundtrip_frame, EcologicalSourceCoreCounterfactualFrameV1)
         assert roundtrip_frame.validate() == ()
 
