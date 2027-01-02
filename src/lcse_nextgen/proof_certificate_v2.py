@@ -749,6 +749,12 @@ def build_p_id_counterfactual_denial_certificate_v2(
             or any(
                 supplied_assignment.get(key) != value
                 for key, value in reference_assignment.items()
+                if key != "member_proof_refs"
+            )
+            or (
+                "member_proof_refs" in supplied_assignment
+                and identity_assignment["identity_proof_ref"]
+                    not in supplied_assignment["member_proof_refs"]
             )
         ):
             raise ValueError(
