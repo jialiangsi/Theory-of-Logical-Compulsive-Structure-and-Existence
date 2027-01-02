@@ -1136,6 +1136,7 @@ def test_r02_source_proof_binding_accepts_schema9_frame_and_requires_semantic_fa
         semantic_binding_digest="1" * 64,
         obligation_witness_manifest_digest="2" * 64,
         semantic_fact_digest="3" * 64,
+        source_root_output_digest="6" * 64,
         source_core_breakage_fact_digest="4" * 64,
         source_category_alienation_fact_digest="5" * 64,
     )
