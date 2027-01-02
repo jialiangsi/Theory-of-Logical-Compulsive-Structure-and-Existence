@@ -817,6 +817,14 @@ def build_p_id_counterfactual_denial_certificate_v2(
         "assignment": assignment,
         "effect": "P_ID_COUNTERFACTUAL_DENIAL_PROVEN",
     }
+    # The certificate evidence set is the exact union of its node evidence.
+    # Keep evidence already committed by a reused Γ0 reference node there, and
+    # place the remaining anchored parameter/denial evidence on this denial node.
+    denial_node_evidence_refs = tuple(sorted(
+        set(evidence_refs) - set(reference_node.evidence_refs)
+    ))
+    if not set(denial_evidence_refs).issubset(denial_node_evidence_refs):
+        raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_DENIAL_EVIDENCE_CLOSURE_INVALID")
     node_material = {
         "node_kind": P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND,
         "rule_ref": P_ID_COUNTERFACTUAL_DENIAL_RULE_REF,
@@ -825,7 +833,7 @@ def build_p_id_counterfactual_denial_certificate_v2(
         "input_node_refs": [reference_node.node_ref],
         "input_slot_refs": ["slot:p-id-counterfactual-denial:source-identity"],
         "claim_ref": identity_node.claim_ref,
-        "evidence_refs": list(denial_evidence_refs),
+        "evidence_refs": list(denial_node_evidence_refs),
         "output_structure": _json_value(output),
     }
     node_ref = "proof-node:p-id-counterfactual-denial:" + digest(node_material)
@@ -837,7 +845,7 @@ def build_p_id_counterfactual_denial_certificate_v2(
         input_node_refs=(reference_node.node_ref,),
         input_slot_refs=("slot:p-id-counterfactual-denial:source-identity",),
         claim_ref=identity_node.claim_ref,
-        evidence_refs=denial_evidence_refs,
+        evidence_refs=denial_node_evidence_refs,
         assumption_refs=(),
         output_structure=output,
         output_digest=digest(output),
@@ -857,7 +865,7 @@ def build_p_id_counterfactual_denial_certificate_v2(
         scope_digest=scope_digest,
         root_node_ref=node_ref,
         nodes=nodes,
-        evidence_refs=denial_evidence_refs,
+        evidence_refs=tuple(sorted(set(evidence_refs))),
         assumption_refs=(),
         created_at=created_at,
         rule_protocol_digest=rule_protocol_digest_v2(nodes),
