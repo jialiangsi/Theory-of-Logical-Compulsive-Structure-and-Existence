@@ -1091,8 +1091,11 @@ class EcologicalSourceCategoryAlienationWitnessV1:
             source_category_before_ref=before,
             source_category_after_ref=after,
         )
-        if witness.validate():
-            raise ValueError("ECOLOGICAL_R02_SOURCE_CATEGORY_WITNESS_INVALID")
+        issues = witness.validate()
+        if issues:
+            raise ValueError(
+                "ECOLOGICAL_R02_SOURCE_CATEGORY_WITNESS_INVALID|" + "|".join(issues)
+            )
         return witness
 
     def body(self) -> dict[str, str]:
