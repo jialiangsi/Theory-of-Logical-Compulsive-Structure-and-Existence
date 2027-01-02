@@ -7908,6 +7908,36 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 boundary,
                 None,
             )
+            # The shared base-scope contract must bind this exact R02
+            # assignment. Reuse its target semantics and signer, but do not
+            # borrow the R01 relation-assignment commitment.
+            target_contract_store = state["builder"].target_contract_store
+            prior_scope_contract = target_contract_store.get(
+                state["constraint"].proof_target_contract_ref,
+            )
+            assert prior_scope_contract is not None and not prior_scope_contract.validate()
+            r02_scope_contract = state["local_authority"].sign(
+                tenant_ref=prior_scope_contract.tenant_ref,
+                scope_id=prior_scope_contract.scope_id,
+                target_ref=prior_scope_contract.target_ref,
+                semantic_version=prior_scope_contract.semantic_version,
+                expected_structure_ref=prior_scope_contract.expected_structure_ref,
+                expected_effect=prior_scope_contract.expected_effect,
+                expected_assignment_digest=prior_scope_contract.expected_assignment_digest,
+                relation_constraint_assignment_digest=partial_assignment_digest,
+                ecological_relation_artifact_digest=(
+                    prior_scope_contract.ecological_relation_artifact_digest
+                ),
+                required_assumption_refs=prior_scope_contract.required_assumption_refs,
+                required_proof_refs=prior_scope_contract.required_proof_refs,
+                required_identity_target_refs=prior_scope_contract.required_identity_target_refs,
+                structure_preclassification_digest=(
+                    prior_scope_contract.structure_preclassification_digest
+                ),
+                issued_at=prior_scope_contract.issued_at,
+                expires_at=prior_scope_contract.expires_at,
+            )
+            assert target_contract_store.put(r02_scope_contract) is True
             r02_scope_constraint = EcologicalRelationConstraint(
                 constraint_ref="constraint:r02:source-core-scope",
                 relation_ref=relation_ref,
@@ -7915,7 +7945,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 participant_refs=participant_refs,
                 relation_constraint_basis_digest=partial_basis_digest,
                 proof_target_assignment_digest=partial_assignment_digest,
-                proof_target_contract_ref=state["constraint"].proof_target_contract_ref,
+                proof_target_contract_ref=r02_scope_contract.contract_ref,
                 proof_obligation_kinds=partial_obligation_kinds,
                 required_proof_refs=partial_required_proof_refs,
                 relation_constraint_element_bindings=(),
