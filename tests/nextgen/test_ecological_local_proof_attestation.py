@@ -7842,6 +7842,12 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             "truth_table": truth_table,
             "denial_mode": source_core_frame.denial_mode,
             "denied_core_predicate_ref": source_core_frame.denied_core_predicate_ref,
+            "source_identity_proof_ref": source_core_frame.source_identity_proof_ref,
+            "source_identity_scope_digest": source_core_frame.source_identity_scope_digest,
+            "source_identity_certificate_digest":
+                source_core_frame.source_identity_certificate_digest,
+            "source_identity_contract_ref": source_core_frame.source_identity_contract_ref,
+            "source_identity_receipt_ref": source_core_frame.source_identity_receipt_ref,
             "source_identity_projection_digest":
                 source_core_frame.source_identity_projection_digest,
             "environment_parameter_boundary_digest":
