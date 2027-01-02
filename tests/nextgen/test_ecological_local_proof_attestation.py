@@ -8785,6 +8785,9 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 "slot:ecological-obligation:000",
                 "slot:ecological-obligation:001",
             ),
+            root_expression=state["r02_obligation_expressions"][
+                state["r02_obligation_rule_refs"]["SOURCE_CORE_BREAKAGE"]
+            ],
             evidence_refs=tuple(sorted(
                 set(baseline_binding.source_evidence_refs)
                 | {parameter_anchor_evidence_ref, denial_evidence_ref}
@@ -8793,7 +8796,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             subject_ref=source_ref,
             semantic_fact_kind="R02_SOURCE_CORE_BREAKAGE",
             semantic_fact_ref=relation_ref,
-            semantic_fact_digest=transition.core_breakage_fact_digest,
+            semantic_fact_digest=source_core_frame.source_core_semantic_fact_digest,
         )
         core_binding_provisional = _local_source_binding(
             core_source,
@@ -8802,7 +8805,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             rule_ref=state["local_reference_rule"],
             semantic_role="R02_SOURCE_CORE_BREAKAGE",
             subject_ref=source_ref,
-            semantic_fact_digest=transition.core_breakage_fact_digest,
+            semantic_fact_digest=source_core_frame.source_core_semantic_fact_digest,
         )
         core_binding_frame_provisional = replace(
             core_binding_provisional,
@@ -8826,12 +8829,17 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             claim_ref=base_scope.claim_ref,
             root_rule_ref=state["r02_obligation_rule_refs"]["SOURCE_CATEGORICAL_ALIENATION"],
             input_slot_refs=("slot:ecological-obligation:000",),
+            root_expression=state["r02_obligation_expressions"][
+                state["r02_obligation_rule_refs"]["SOURCE_CATEGORICAL_ALIENATION"]
+            ],
             evidence_refs=tuple(sorted(set(core_source["proof"].evidence_refs))),
             semantic_role="R02_SOURCE_CATEGORICAL_ALIENATION",
             subject_ref=source_ref,
             semantic_fact_kind="R02_SOURCE_CATEGORICAL_ALIENATION",
             semantic_fact_ref=relation_ref,
-            semantic_fact_digest=transition.category_alienation_fact_digest,
+            semantic_fact_digest=relation_frame_binding_fields[
+                "obligation_witness_manifest_digest"
+            ],
         )
         category_binding_provisional = _local_source_binding(
             category_source,
@@ -8840,7 +8848,9 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             rule_ref=state["local_reference_rule"],
             semantic_role="R02_SOURCE_CATEGORICAL_ALIENATION",
             subject_ref=source_ref,
-            semantic_fact_digest=transition.category_alienation_fact_digest,
+            semantic_fact_digest=relation_frame_binding_fields[
+                "obligation_witness_manifest_digest"
+            ],
         )
         category_binding_frame_provisional = replace(
             category_binding_provisional,
