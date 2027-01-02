@@ -2620,6 +2620,10 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
             "subject_ref": source_ref,
             "semantic_fact_digest":
                 frame.source_transition_result.core_breakage_fact_digest,
+            "source_core_breakage_fact_digest":
+                frame.source_transition_result.core_breakage_fact_digest,
+            "source_category_alienation_fact_digest":
+                frame.source_transition_result.category_alienation_fact_digest,
             "source_certificate_digest": core_certificate_digest,
             "source_root_output_digest": core_root_node.output_digest,
         },
