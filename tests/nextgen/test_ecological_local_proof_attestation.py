@@ -8611,7 +8611,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
 
         core_source = _build_local_source(
-            base_scope.to_local_scope(),
+            base_scope,
             core_proof_ref,
             (),
             (),
@@ -8656,7 +8656,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             )),
         )
         category_source = _build_local_source(
-            base_scope.to_local_scope(),
+            base_scope,
             category_proof_ref,
             (core_proof_ref,),
             (core_binding,),
