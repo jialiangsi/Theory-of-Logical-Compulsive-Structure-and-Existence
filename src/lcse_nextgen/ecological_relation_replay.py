@@ -235,6 +235,15 @@ class EcologicalProofReferenceBinding:
         if self.source_root_output_digest and not _sha(self.source_root_output_digest):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_SOURCE_ROOT_OUTPUT_DIGEST_INVALID")
         if (
+            self.source_kind == "LOCAL_PROOF_CERTIFICATE"
+            and self.semantic_role in {
+                "R02_SOURCE_CORE_BREAKAGE",
+                "R02_SOURCE_CATEGORICAL_ALIENATION",
+            }
+            and not _sha(self.source_root_output_digest)
+        ):
+            issues.append("ECOLOGICAL_PROOF_REFERENCE_R02_SOURCE_ROOT_OUTPUT_DIGEST_REQUIRED")
+        if (
             not isinstance(self.source_evidence_refs, tuple)
             or self.source_evidence_refs != tuple(sorted(set(self.source_evidence_refs)))
             or any(
