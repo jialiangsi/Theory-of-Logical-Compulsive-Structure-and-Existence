@@ -7783,6 +7783,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             InMemoryPSIdentityTargetContractStore,
         )
         from test_ecological_environment_derivation import _contract_for
+        from lcse_nextgen.eag_ps import generate_finite_candidates
 
         frame_scope = state["relation_scope"]
         boundary = state["environment_parameter_boundary"]
@@ -7790,7 +7791,45 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             baseline.certificate_payload["selected"]
         )))
         assert selected_core_predicate_refs
-        denied_core_predicate_ref = selected_core_predicate_refs[0]
+        baseline_contract = state["baseline_contract"]
+        baseline_generation = generate_finite_candidates(
+            dict(baseline_contract.schema),
+            dict(baseline_contract.constants),
+            max_nodes=state["baseline_identity_service"].projector.max_candidate_nodes,
+            generator=baseline_contract.candidate_generator_ref,
+            generator_version=baseline_contract.candidate_generator_version,
+        )
+        selected_candidates = tuple(
+            item for item in baseline_generation.candidates
+            if item.candidate_id in selected_core_predicate_refs
+        )
+        denied_candidate = next(
+            (item for item in selected_candidates if item.op in {"EQ", "NE"}),
+            None,
+        )
+        assert denied_candidate is not None, (
+            "R02 Γ0 core has no selected falsifiable atom: "
+            + repr(tuple(
+                (item.candidate_id, item.op, item.field, item.field_type, item.value)
+                for item in selected_candidates
+            ))
+        )
+        denied_core_predicate_ref = denied_candidate.candidate_id
+        denied_core_field_ref = denied_candidate.field
+        if denied_candidate.op == "NE":
+            denial_value = denied_candidate.value
+        elif denied_candidate.field_type == "Bool":
+            denial_value = not denied_candidate.value
+        elif denied_candidate.field_type == "Int":
+            denial_value = denied_candidate.value + 1
+        elif denied_candidate.field_type == "Real":
+            denial_value = float(denied_candidate.value) + 1.0
+        else:
+            denial_value = str(denied_candidate.value) + "-counterfactual"
+        denial_object_ref = (
+            str(denial_value).lower()
+            if denied_candidate.field_type == "Bool" else str(denial_value)
+        )
         base_evidence = state["bundle_evidence_snapshot"]
         base_claims = {item.claim_id: item for item in base_evidence.claims}
         baseline_evidence_refs = tuple(sorted(set(
@@ -7820,8 +7859,8 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         denied_core_claim = ClaimRecord(
             "claim:r02:source-core-denial",
             source_ref,
-            denied_core_predicate_ref,
-            "false",
+            denied_core_field_ref,
+            denial_object_ref,
             frame_scope.scope_id,
             source_claim.semantics_version,
         )
@@ -7861,6 +7900,8 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             "source_identity_receipt_ref": baseline.receipt.receipt_ref,
             "source_identity_projection_digest": baseline_projection_digest,
             "denied_core_predicate_ref": denied_core_predicate_ref,
+            "denied_core_field_ref": denied_core_field_ref,
+            "denial_object_ref": denial_object_ref,
             "environment_parameter_boundary_digest": boundary.boundary_digest,
             "baseline_value_digest": boundary.baseline_value_digest,
             "expanded_value_digest": boundary.expanded_value_digest,
@@ -7876,6 +7917,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             "subject_ref": denied_core_claim.subject_ref,
             "predicate_ref": denied_core_claim.predicate_ref,
             "object_ref": denied_core_claim.object_ref,
+            "denied_core_field_ref": denied_core_field_ref,
             "relation_ref": relation_ref,
             "denied_target_ref": source_ref,
             "denied_constraint_ref": denied_constraint_ref,
