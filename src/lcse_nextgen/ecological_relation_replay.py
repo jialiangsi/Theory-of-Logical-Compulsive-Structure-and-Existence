@@ -3137,6 +3137,14 @@ class EcologicalRelationProofArtifact:
                         expected_assignment["semantic_fact_digest"] = proof_binding.semantic_fact_digest
                     if proof_binding.source_root_output_digest:
                         expected_assignment["source_root_output_digest"] = proof_binding.source_root_output_digest
+                    if proof_binding.source_core_breakage_fact_digest:
+                        expected_assignment["source_core_breakage_fact_digest"] = (
+                            proof_binding.source_core_breakage_fact_digest
+                        )
+                    if proof_binding.source_category_alienation_fact_digest:
+                        expected_assignment["source_category_alienation_fact_digest"] = (
+                            proof_binding.source_category_alienation_fact_digest
+                        )
                     if self.schema_version in {"lcse-ecological-relation-proof/7", "lcse-ecological-relation-proof/8", "lcse-ecological-relation-proof/9"} and (
                         proof_binding.relation_scope_basis_digest != self.scope_basis_digest
                         or proof_binding.relation_evidence_snapshot_digest != self.evidence_snapshot_digest
