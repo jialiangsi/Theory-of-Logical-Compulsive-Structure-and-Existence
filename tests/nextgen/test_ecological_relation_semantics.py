@@ -1727,6 +1727,41 @@ def test_r02_source_transition_result_separates_core_breakage_from_category_alie
         source_category_transition_witness_digest=result.source_core_breakage_witness_digest,
     ).validate()
 
+def test_r02_source_category_witness_is_derived_from_the_gamma1_core_denial():
+    from lcse_nextgen.relation_semantics import EcologicalSourceCategoryAlienationWitnessV1
+
+    values = {
+        "source_ref": "object:a",
+        "logic_layer_ref": "logic-layer:r02",
+        "source_identity_before_digest": "1" * 64,
+        "source_identity_receipt_ref": "p-id-receipt-sha256:" + "2" * 64,
+        "source_core_predicate_refs_digest": "3" * 64,
+        "denied_constraint_ref": "constraint:p-id-core:source",
+        "denied_core_predicate_ref": "predicate:source:core",
+        "counterfactual_contract_ref": "ps-identity-contract-sha256:" + "4" * 64,
+        "counterfactual_contract_payload_digest": "5" * 64,
+        "counterfactual_scope_digest": "6" * 64,
+        "counterfactual_evidence_snapshot_digest": "7" * 64,
+        "counterfactual_projection_digest": "8" * 64,
+        "counterfactual_truth_table_digest": "9" * 64,
+        "denial_evidence_refs_digest": "a" * 64,
+        "environment_parameter_boundary_digest": "b" * 64,
+        "source_core_breakage_proof_ref": "proof:r02:source-core-breakage",
+        "source_core_denial_node_output_digest": "c" * 64,
+        "source_category_alienation_proof_ref": "proof:r02:source-category-alienation",
+    }
+    witness = EcologicalSourceCategoryAlienationWitnessV1.create(**values)
+    assert witness.validate() == ()
+    assert witness.source_category_before_ref.startswith("category:ps-core:")
+    assert witness.source_category_after_ref.startswith("category:alienated:")
+    assert witness.source_category_before_ref != witness.source_category_after_ref
+    assert EcologicalSourceCategoryAlienationWitnessV1.from_body(witness.body()) == witness
+    forged = replace(witness, denied_core_predicate_ref="predicate:unrelated")
+    assert "ECOLOGICAL_R02_SOURCE_CATEGORY_WITNESS_CATEGORY_DERIVATION_MISMATCH" in (
+        forged.validate()
+    )
+
+
 def test_r02_environment_evolution_transition_frame_is_typed_and_exactly_participant_bound():
     boundary = EcologicalEnvironmentParameterBoundaryV1.create(
         parameter_ref="parameter:environment:load",
