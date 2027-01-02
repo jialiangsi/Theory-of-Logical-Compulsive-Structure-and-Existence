@@ -7797,8 +7797,8 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         # Relation constraints are isolated per semantic relation. Keep the
         # expanded base scope constraint-free, then place only the R02 scope
         # constraint in the counterfactual frame snapshot.
-        base_scope = replace(original_scope, relation_constraints=())
-        base_rule_snapshot_digest = dict(base_scope.parameter_digests)["rule_snapshot"]
+        basis_scope = replace(original_scope, relation_constraints=())
+        base_rule_snapshot_digest = dict(basis_scope.parameter_digests)["rule_snapshot"]
         participant_refs = tuple(sorted(state["participants"]))
         participant_bindings = tuple(sorted(
             state["participant_bindings"],
@@ -7818,7 +7818,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             assert len(existing_r02_constraints) == 1
             r02_scope_constraint = existing_r02_constraints[0]
             frame_scope = replace(
-                base_scope, relation_constraints=existing_r02_constraints
+                basis_scope, relation_constraints=existing_r02_constraints
             )
         else:
             environment_parameter_proof_ref = (
@@ -7835,7 +7835,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             partial_basis_digest = ecological_relation_precondition_basis_digest(
                 participant_refs=participant_refs,
                 participant_p_id_proof_refs=participant_p_id_proof_refs,
-                scope_digest=base_scope.scope_digest,
+                scope_digest=basis_scope.scope_digest,
                 evidence_snapshot_digest=state["bundle_evidence_snapshot"].snapshot_digest,
                 domain_rule_snapshot_digest=base_rule_snapshot_digest,
                 parameter_boundary_digest=boundary.boundary_digest,
@@ -7872,11 +7872,11 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 environment_evolution_transition_frame=None,
             )
             frame_scope = replace(
-                base_scope,
+                basis_scope,
                 relation_constraints=(r02_scope_constraint,),
             )
+        base_scope = frame_scope
         assert base_scope.validate() == ()
-        assert frame_scope.validate() == ()
         state["builder"].scope_snapshot_provider.snapshots[
             "open-domain-scope-sha256:" + base_scope.scope_digest
         ] = base_scope
