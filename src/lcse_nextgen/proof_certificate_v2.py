@@ -618,6 +618,16 @@ def build_p_id_counterfactual_denial_certificate_v2(
                 witness_body.get("denial_mode") != source_core_frame.denial_mode
                 or witness_body.get("denied_core_predicate_ref")
                     != source_core_frame.denied_core_predicate_ref
+                or witness_body.get("source_identity_proof_ref")
+                    != source_core_frame.source_identity_proof_ref
+                or witness_body.get("source_identity_scope_digest")
+                    != source_core_frame.source_identity_scope_digest
+                or witness_body.get("source_identity_certificate_digest")
+                    != source_core_frame.source_identity_certificate_digest
+                or witness_body.get("source_identity_contract_ref")
+                    != source_core_frame.source_identity_contract_ref
+                or witness_body.get("source_identity_receipt_ref")
+                    != source_core_frame.source_identity_receipt_ref
                 or witness_body.get("source_identity_projection_digest")
                     != source_core_frame.source_identity_projection_digest
                 or witness_body.get("environment_parameter_boundary_digest")
