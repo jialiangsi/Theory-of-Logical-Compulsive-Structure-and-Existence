@@ -8471,6 +8471,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             semantic_role="PARTICIPANT_P_ID_IDENTITY",
             subject_ref=source_ref,
             semantic_fact_digest=baseline.projection_digest,
+            member_proof_refs=(state["baseline_binding"].proof_ref,),
             certificate_node_ref="proof-node:000:r02-core-frame",
             **relation_frame_binding_fields,
             expected_output_digest="0" * 64,
