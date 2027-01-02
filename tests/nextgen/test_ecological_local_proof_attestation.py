@@ -4429,6 +4429,43 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                     )
                 ],
             },
+            {
+                "relation_kind": "ENVIRONMENT_EVOLUTION",
+                "artifact_schema_version": "lcse-ecological-relation-proof/9",
+                "obligations": [
+                    {
+                        "obligation_kind": kind,
+                        "rules": [{
+                            "rule_ref": rule_ref,
+                            "rule_version": "1.0.0",
+                            "rule_digest": rule_digests[rule_ref],
+                        }],
+                    }
+                    for kind, rule_ref in sorted(
+                        r02_obligation_rule_refs.items()
+                    )
+                ],
+                "proof_reference_rules": [
+                    {
+                        "source_kind": "P_ID_RECEIPT",
+                        "rule_ref": "rule:lcse.ecological.proof_reference.p_id",
+                        "rule_version": "1.0.0",
+                        "rule_digest": rule_digests["rule:lcse.ecological.proof_reference.p_id"],
+                    },
+                    {
+                        "source_kind": "LOCAL_PROOF_CERTIFICATE",
+                        "rule_ref": "rule:lcse.ecological.proof_reference.local",
+                        "rule_version": "1.0.0",
+                        "rule_digest": rule_digests["rule:lcse.ecological.proof_reference.local"],
+                    },
+                    {
+                        "source_kind": "LOCAL_PROOF_CERTIFICATE",
+                        "rule_ref": P_ID_COUNTERFACTUAL_DENIAL_RULE_REF,
+                        "rule_version": P_ID_COUNTERFACTUAL_DENIAL_RULE_VERSION,
+                        "rule_digest": P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST,
+                    },
+                ],
+            },
         ],
         "ps_identity_authorities": [
             identity_authority_entries[key]
