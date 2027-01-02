@@ -570,8 +570,13 @@ class EcologicalSourceCoreCounterfactualFrameV1(EcologicalCounterfactualFrameV1)
 
     This is deliberately distinct from A10-3 R(S_n)-element denial: the
     relation constraint remains in scope; the denied item is a Γ0 source-core
-    predicate, and the frame is anchored to the Γ0 P_ID receipt plus the
+    candidate, and the frame is anchored to the Γ0 P_ID receipt plus the
     frozen environment-parameter boundary.
+
+    The evidence record commits only pre-frame facts (candidate field,
+    environment boundary, and Γ0 receipt). The frame's counterfactual snapshot
+    digest and core-basis digest stay in the typed proof node/witness, never in
+    that same evidence payload; this keeps the commitment graph acyclic.
     """
 
     source_ref: str
