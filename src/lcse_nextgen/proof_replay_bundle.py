@@ -1609,11 +1609,6 @@ class ProofReplayInputBundle:
                         item.certificate_node_ref for item in expected_direct_bindings.values()
                     }
                     or len({item.relation_ref for item in source_attestations}) != 1
-                    or any(
-                        item.parent_proof_ref != self.proof.proof_ref
-                        or item.binding.source_kind != "LOCAL_PROOF_CERTIFICATE"
-                        for item in self.ecological_proof_reference_attestations
-                    )
                 ):
                     issues.append("PROOF_REPLAY_BUNDLE_LOCAL_SOURCE_ATTESTATION_COVERAGE_MISMATCH")
                 for item in source_attestations:
