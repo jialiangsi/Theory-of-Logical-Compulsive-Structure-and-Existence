@@ -3159,6 +3159,18 @@ class EcologicalRelationProofArtifact:
                         and "relation_scope_snapshot_digest" in assignment
                     ):
                         issues.append("ECOLOGICAL_PROOF_ARTIFACT_V4_CIRCULAR_SCOPE_DIGEST_FORBIDDEN")
+                    if isinstance(assignment, Mapping):
+                        mismatched_assignment_fields = tuple(sorted(
+                            key for key, value in expected_assignment.items()
+                            if assignment.get(key) != value
+                        ))
+                        if mismatched_assignment_fields:
+                            issues.append(
+                                "ECOLOGICAL_PROOF_ARTIFACT_PROOF_REFERENCE_NODE_BINDING_FIELDS_MISMATCH:"
+                                + ",".join(mismatched_assignment_fields)
+                            )
+                    else:
+                        mismatched_assignment_fields = ("assignment",)
                     if (
                         node.output_digest != proof_binding.expected_output_digest
                         or node.rule_ref != proof_binding.rule_ref
@@ -3167,7 +3179,7 @@ class EcologicalRelationProofArtifact:
                         or not isinstance(node.output_structure, Mapping)
                         or node.output_structure.get("effect") != proof_binding.expected_effect
                         or not isinstance(assignment, Mapping)
-                        or any(assignment.get(key) != value for key, value in expected_assignment.items())
+                        or bool(mismatched_assignment_fields)
                         or proof_binding.proof_ref in node.assumption_refs
                     ):
                         issues.append("ECOLOGICAL_PROOF_ARTIFACT_PROOF_REFERENCE_NODE_BINDING_MISMATCH")
