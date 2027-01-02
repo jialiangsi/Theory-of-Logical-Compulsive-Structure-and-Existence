@@ -2151,6 +2151,11 @@ class PIdIdentityProofNodeVerifier:
                         != counterfactual_frame.source_core_semantic_fact_digest
                     or assignment.get("revoked_source_identity_evidence_refs_digest")
                         != digest(counterfactual_frame.revoked_source_identity_evidence_refs)
+                    or counterfactual_frame.source_identity_proof_ref != proof_ref
+                    or counterfactual_frame.counterfactual_projection_digest
+                        != assignment.get("counterfactual_projection_digest")
+                    or counterfactual_frame.counterfactual_truth_table_digest
+                        != assignment.get("counterfactual_truth_table_digest")
                     or counterfactual_frame.relation_ref != relation_ref
                     or counterfactual_frame.denied_target_ref != target_ref
                     or counterfactual_frame.source_ref != source_ref
