@@ -415,6 +415,10 @@ class EcologicalCounterfactualFrameV1:
     scope_snapshot: OpenDomainScopeSnapshot
     evidence_snapshot: EvidenceStoreSnapshot
 
+    @property
+    def denial_mode(self) -> str:
+        return "TARGET_REMOVAL"
+
     def _validate_common(self, *, target_must_be_absent: bool) -> tuple[str, ...]:
         issues: list[str] = []
         if not isinstance(self.relation_ref, str) or not self.relation_ref.startswith("relation:"):
@@ -488,6 +492,10 @@ class EcologicalRelationElementCounterfactualFrameV1(EcologicalCounterfactualFra
     relation scope. This differs from ordinary target-denial frames, which
     remove the denied object from the object domain.
     """
+
+    @property
+    def denial_mode(self) -> str:
+        return "RELATION_ELEMENT_DENIAL"
 
     denied_constraint_ref: str
     remaining_element_refs: tuple[str, ...]
@@ -569,11 +577,32 @@ class EcologicalSourceCoreCounterfactualFrameV1(EcologicalCounterfactualFrameV1)
     source_ref: str
     denied_constraint_ref: str
     denied_core_predicate_ref: str
+    source_identity_proof_ref: str
+    source_identity_scope_digest: str
+    source_identity_certificate_digest: str
+    source_identity_contract_ref: str
     source_identity_receipt_ref: str
     source_identity_projection_digest: str
     selected_core_predicate_refs: tuple[str, ...]
     environment_parameter_boundary: EcologicalEnvironmentParameterBoundaryV1
+    counterfactual_projection_digest: str
+    counterfactual_truth_table_digest: str
+    denial_evidence_refs: tuple[str, ...]
+    revoked_source_identity_evidence_refs: tuple[str, ...]
+    source_core_semantic_fact_digest: str
     counterfactual_core_basis_digest: str
+
+    @property
+    def denial_mode(self) -> str:
+        return "SOURCE_CORE_BREAKAGE"
+
+    @property
+    def environment_parameter_boundary_digest(self) -> str:
+        return self.environment_parameter_boundary.boundary_digest
+
+    @property
+    def expected_revocation_reason_code(self) -> str:
+        return "COUNTERFACTUAL_SOURCE_CORE_BREAKAGE"
 
     @staticmethod
     def constraint_ref_for(relation_ref: str, source_ref: str, predicate_ref: str) -> str:
@@ -592,11 +621,21 @@ class EcologicalSourceCoreCounterfactualFrameV1(EcologicalCounterfactualFrameV1)
             "denied_target_ref": self.denied_target_ref,
             "denied_constraint_ref": self.denied_constraint_ref,
             "denied_core_predicate_ref": self.denied_core_predicate_ref,
+            "source_identity_proof_ref": self.source_identity_proof_ref,
+            "source_identity_scope_digest": self.source_identity_scope_digest,
+            "source_identity_certificate_digest": self.source_identity_certificate_digest,
+            "source_identity_contract_ref": self.source_identity_contract_ref,
             "source_identity_receipt_ref": self.source_identity_receipt_ref,
             "source_identity_projection_digest": self.source_identity_projection_digest,
             "selected_core_predicate_refs": list(self.selected_core_predicate_refs),
             "environment_parameter_boundary_digest":
                 self.environment_parameter_boundary.boundary_digest,
+            "counterfactual_projection_digest": self.counterfactual_projection_digest,
+            "counterfactual_truth_table_digest": self.counterfactual_truth_table_digest,
+            "denial_evidence_refs": list(self.denial_evidence_refs),
+            "revoked_source_identity_evidence_refs":
+                list(self.revoked_source_identity_evidence_refs),
+            "source_core_semantic_fact_digest": self.source_core_semantic_fact_digest,
             "counterfactual_scope_digest": self.scope_snapshot.scope_digest,
             "counterfactual_evidence_snapshot_digest":
                 self.evidence_snapshot.snapshot_digest,
@@ -647,11 +686,37 @@ class EcologicalSourceCoreCounterfactualFrameV1(EcologicalCounterfactualFrameV1)
         ):
             issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_PREDICATE_SET_INVALID")
         if (
-            not isinstance(self.source_identity_receipt_ref, str)
+            not isinstance(self.source_identity_proof_ref, str)
+            or not self.source_identity_proof_ref.startswith("proof:")
+            or not _valid_digest(self.source_identity_scope_digest)
+            or not _valid_digest(self.source_identity_certificate_digest)
+            or not isinstance(self.source_identity_contract_ref, str)
+            or not self.source_identity_contract_ref.strip()
+            or not isinstance(self.source_identity_receipt_ref, str)
             or not self.source_identity_receipt_ref.strip()
             or not _valid_digest(self.source_identity_projection_digest)
         ):
             issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_SOURCE_IDENTITY_INVALID")
+        if (
+            not _valid_digest(self.counterfactual_projection_digest)
+            or not _valid_digest(self.counterfactual_truth_table_digest)
+            or not _valid_digest(self.source_core_semantic_fact_digest)
+            or not isinstance(self.denial_evidence_refs, tuple)
+            or not self.denial_evidence_refs
+            or self.denial_evidence_refs != tuple(sorted(set(self.denial_evidence_refs)))
+            or any(not isinstance(item, str) or not item.strip() for item in self.denial_evidence_refs)
+            or not isinstance(self.revoked_source_identity_evidence_refs, tuple)
+            or not self.revoked_source_identity_evidence_refs
+            or self.revoked_source_identity_evidence_refs
+                != tuple(sorted(set(self.revoked_source_identity_evidence_refs)))
+            or any(
+                not isinstance(item, str) or not item.strip()
+                for item in self.revoked_source_identity_evidence_refs
+            )
+            or set(self.denial_evidence_refs)
+                & set(self.revoked_source_identity_evidence_refs)
+        ):
+            issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_EVIDENCE_BINDING_INVALID")
         if (
             not isinstance(self.environment_parameter_boundary, EcologicalEnvironmentParameterBoundaryV1)
             or self.environment_parameter_boundary.validate()
