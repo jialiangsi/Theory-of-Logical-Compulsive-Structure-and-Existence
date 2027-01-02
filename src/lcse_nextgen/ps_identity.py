@@ -1821,7 +1821,9 @@ class PIdIdentityProofNodeVerifier:
             or (
                 source_core_denial
                 and (
-                    getattr(claims.get(record.claim_id), "predicate_ref", None)
+                    record.payload.get("denied_core_field_ref")
+                        != getattr(claims.get(record.claim_id), "predicate_ref", None)
+                    or record.payload.get("denied_core_predicate_ref")
                         != counterfactual_frame.denied_core_predicate_ref
                     or record.payload.get("denial_mode") != "SOURCE_CORE_BREAKAGE"
                     or record.payload.get("denied_core_predicate_ref")
@@ -1983,6 +1985,27 @@ class PIdIdentityProofNodeVerifier:
             candidate_ref: dict(values)
             for candidate_ref, values in projection.truth_table
         }
+        if source_core_denial:
+            candidates_by_ref = {
+                item.candidate_id: item for item in generation.candidates
+            }
+            denied_candidate = candidates_by_ref.get(
+                counterfactual_frame.denied_core_predicate_ref
+            )
+            if (
+                denied_candidate is None
+                or any(
+                    record.payload.get("denied_core_field_ref") != denied_candidate.field
+                    or getattr(claims.get(record.claim_id), "predicate_ref", None)
+                        != denied_candidate.field
+                    for record in denial_records
+                )
+            ):
+                return result(
+                    "REJECTED",
+                    "P_ID_COUNTERFACTUAL_SOURCE_CORE_CANDIDATE_FIELD_BINDING_MISMATCH",
+                    projection=projection, language_digest=language_digest,
+                )
         if any(
             predicate_ref not in table
             or any(object_ref not in table[predicate_ref] for object_ref in projection.universe)
@@ -2332,15 +2355,13 @@ class PIdIdentityProofNodeVerifier:
                 and (
                     not source_core_mode
                     or (
-                        evidence_claim.predicate_ref
-                            == counterfactual_frame.denied_core_predicate_ref
+                        payload.get("denied_core_field_ref")
+                            == evidence_claim.predicate_ref
                         and payload.get("denial_mode") == "SOURCE_CORE_BREAKAGE"
                         and payload.get("denied_core_predicate_ref")
                             == counterfactual_frame.denied_core_predicate_ref
                         and payload.get("environment_parameter_boundary_digest")
                             == counterfactual_frame.environment_parameter_boundary_digest
-                        and payload.get("counterfactual_core_basis_digest")
-                            == counterfactual_frame.counterfactual_core_basis_digest
                         and payload.get("source_identity_receipt_ref")
                             == counterfactual_frame.source_identity_receipt_ref
                         and payload.get("source_identity_proof_ref")
