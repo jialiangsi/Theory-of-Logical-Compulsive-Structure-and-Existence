@@ -1097,13 +1097,18 @@ class FiniteRuleCompositionalCertificateChecker:
                         invalid_reference_fields.append("STRUCTURE_REF_MISMATCH")
                     if node.output_digest != digest(node_output):
                         invalid_reference_fields.append("OUTPUT_DIGEST_MISMATCH")
-                    if any(
-                        not isinstance(assignment.get(field), str)
-                        or len(assignment[field]) != 64
-                        or any(ch not in "0123456789abcdef" for ch in assignment[field])
-                        for field in digest_fields | (optional_digest_fields & set(assignment))
-                    ):
-                        invalid_reference_fields.append("DIGEST_FIELD_INVALID")
+                    invalid_digests = tuple(sorted(
+                        field for field in digest_fields | (optional_digest_fields & set(assignment))
+                        if (
+                            not isinstance(assignment.get(field), str)
+                            or len(assignment[field]) != 64
+                            or any(ch not in "0123456789abcdef" for ch in assignment[field])
+                        )
+                    ))
+                    if invalid_digests:
+                        invalid_reference_fields.append(
+                            "DIGEST_FIELD_INVALID:" + ",".join(invalid_digests)
+                        )
                     if not isinstance(assignment.get("source_contract_ref"), str):
                         invalid_reference_fields.append("SOURCE_CONTRACT_REF_INVALID")
                     if node.input_node_refs or node.input_slot_refs:
