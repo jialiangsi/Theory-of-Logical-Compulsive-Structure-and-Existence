@@ -527,3 +527,21 @@ The existing shared V6/P_ID fixture now has a CI-verified assertion for the actu
 ### 2027-01-01 07:26Z — R02 source-identity boundary correction
 
 CI [53106781591](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53106781591) SUCCESS 5/5 on `ba13050a1622598d0226646ab917b7773d90a43f5e259a99a8b7aea83acac87c`: Python 3.11/3.12/3.13 each 1056 passed, 7 skipped, 1 warning; PostgreSQL 16 86 passed; Alpha acceptance 86 passed. The shared-fixture test now treats A's Γ0 nested receipt and B's Γ1 receipt as the R02 temporal identities; the helper's expanded-A receipt is R01 fixture scaffolding only. This is not an R02 positive artifact. It also does not yet attach A's Γ0 attestation under a distinct R02 source-core-breakage proof. `R02-POSITIVE-S9-FIXTURE` remains OPEN and must deliver that exact source proof/parent edge plus all local role/fact proofs before semantic acceptance.
+
+
+## 21. R02 Γ0 source-identity nested-attestation component — 2027-01-02
+
+**Subtask:** `R02-SRC-ATTEST-01` — component implemented and CI-verified. **Parent work unit `R02-POSITIVE-S9-FIXTURE` remains OPEN; R02 remains ACTIVE / NOT ACCEPTED.**
+
+The existing shared V6/P_ID source-attestation fixture owner now exercises the exact Γ0 source P_ID receipt as a nested child of a distinct R02 source-core-breakage proof reference:
+
+- The Γ0 receipt is represented by a role/subject/fact-digest-bound `EcologicalProofReferenceBinding`; its `parent_proof_ref` names the R02 source-core-breakage proof, and the corresponding ProofCertificateV2 reference node is consumed by that parent certificate root.
+- The existing proof-source closure validator checks the nested parent edge. The pinned trust-profile P_ID and local-proof attestation verifiers validate the signed Γ0 receipt, local source certificates, target contracts and revalidation receipts.
+- Negative checks reject an expanded-A receipt substituted for the Γ0 receipt, a wrong parent proof ref, a forged Γ0 P_ID signature and a forged local source revalidation signature.
+- The shared expanded-A fixture record is used only as a negative substitution input. It is not used as the R02 source identity or as a Γ1 successor identity.
+
+**Strict acceptance boundary:** this is a nested-attestation/closure component test, not the positive R02 Schema/9 artifact. The callback constructs its R02 local source attestations after the helper's existing V6 execution and checks them with the pinned trust-profile verifiers; it does not run those new R02 source certificates through the isolated V6 worker. The transition's post-source-core observation digest and category witness are fixture-only commitments, not an actual Γ1 P_ID counterfactual denial or accepted category-alienation witness. Therefore this component does not close the source-core-breakage proof, source-category proof, semantic PROVEN, PostgreSQL same-artifact roundtrip, Coordinator, AdmissionGate, SIR or R02 acceptance gates.
+
+Verified code/test HEAD: `3322e57d884c147d28f9cd908b3026aed3f33b7529cb538e8d271044f7201417`; repository API `pushed_at=2027-01-02T03:39:38Z`. CI [53243289706](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53243289706) SUCCESS 5/5: Python 3.11/3.12/3.13 each 1057 passed, 7 skipped, 1 warning; PostgreSQL 16 86 passed; Alpha Compose/API acceptance 86 passed.
+
+**Next unique subtask:** `R02-SRC-CORE-DENIAL-02` — construct the actual Γ1 counterfactual source-core denial proof from the exact Γ0 P_ID receipt using the existing typed `P_ID_COUNTERFACTUAL_DENIAL` node/verifier and the shared ProofCertificateV2/V6 source-proof path. The local source-core proof must consume both the nested Γ0 identity edge and the typed counterfactual denial node; it must not treat the fixture-only digest as proof. In parallel within the same R02 fixture owner, bind a separately evidenced source-category-alienation witness. Only then compose the same positive Schema/9 artifact and proceed through semantic, V6, PostgreSQL, Coordinator, AdmissionGate and SIR gates. No new engine, worker, store or harness.

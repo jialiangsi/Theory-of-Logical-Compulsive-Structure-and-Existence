@@ -198,3 +198,14 @@ Do not create a digest cycle by embedding a boundary-dependent `semantic_fact_di
 - These are refinements of the shared Schema/9 artifact, proof-reference and root-composition path; no per-relation engine or proof store is introduced.
 
 **Acceptance remains unchanged:** R02 is ACTIVE / NOT ACCEPTED until one real source-grounded Schema/9 artifact passes semantic evaluation, temporal AdmissionGate, same-artifact PostgreSQL roundtrip, V6, Coordinator, authorized SIR and the adversarial matrix.
+
+
+## 13. Γ0 nested-attestation component checkpoint — 2027-01-02
+
+The shared source-attestation fixture now verifies a component of the frozen §4 source-identity rule: the exact Γ0 P_ID receipt is carried by a role/subject/fact-digest-bound P_ID reference and nested beneath the R02 source-core-breakage proof ref through `parent_proof_ref`. The parent ProofCertificateV2 contains the matching reference node and consumes it from the parent root. The existing proof-source closure validator and pinned trust-profile P_ID/local-proof verifiers check the nested edge, signed Γ0 receipt, source target contracts and source revalidation receipts. Negative cases reject expanded-A receipt substitution, wrong parent ref, forged Γ0 receipt signature and forged local source revalidation signature.
+
+This is a component test only. The new R02 source attestations are constructed in the shared fixture callback after its existing V6 run; they are checked by the pinned trust-profile verifiers but are not themselves passed through isolated V6 replay. The fixture-only post-source-core observation and category digests are not actual Γ1 counterfactual P_ID denial/category witnesses. The expanded-A scaffold is not used as an R02 source identity or as a successor identity. Therefore §6 positive-artifact acceptance remains open and R02 remains ACTIVE / NOT ACCEPTED.
+
+Verified HEAD `3322e57d884c147d28f9cd908b3026aed3f33b7529cb538e8d271044f7201417`; API `pushed_at=2027-01-02T03:39:38Z`; CI [53243289706](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53243289706) SUCCESS 5/5 (Python 3.11/3.12/3.13 each 1057 passed, 7 skipped, 1 warning; PostgreSQL 16 86 passed; Alpha 86 passed).
+
+Next required proof work is the actual Γ1 counterfactual source-core denial node, rooted in the exact Γ0 P_ID receipt and replayed through the existing V6 worker, plus the separately evidenced category-alienation witness. Both remain inside the same R02 Schema/9 artifact and shared proof path; no parallel infrastructure is authorized.

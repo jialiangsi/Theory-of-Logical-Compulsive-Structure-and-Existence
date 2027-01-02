@@ -1,3 +1,18 @@
+# Live engineering checkpoint — 2027-01-02 03:43Z
+
+- Authorized repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence` only.
+- Active branch: `research/r01-current-recovery-2026-12-29`.
+- Verified code/test HEAD: `3322e57d884c147d28f9cd908b3026aed3f33b7529cb538e8d271044f7201417`.
+- Repository API `pushed_at`: `2027-01-02T03:39:38Z`.
+- Latest CI for this HEAD: [53243289706](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53243289706), SUCCESS 5/5. Python 3.11/3.12/3.13 each 1057 passed, 7 skipped, 1 warning; PostgreSQL 16 86 passed; Alpha Compose/API acceptance 86 passed.
+- R01: ACCEPTED/FROZEN; unchanged.
+- R02: ACTIVE / NOT ACCEPTED; sole active ODC-05 relation. R03–R11 remain sequentially blocked.
+- Verified component `R02-SRC-ATTEST-01`: exact Γ0 P_ID receipt nested under the R02 source-core-breakage proof edge; pinned P_ID/local-proof trust-profile verification; negative tests for expanded-A substitution, wrong parent and forged signatures.
+- Acceptance limitation: the new R02 local source attestations are not yet isolated-V6-replayed; the fixture-only source-core/category digests are not actual Γ1 counterfactual denial/category witnesses. No positive R02 Schema/9 artifact, PostgreSQL same-artifact roundtrip, Coordinator, AdmissionGate, SIR handoff or R02 freeze is claimed.
+- Next exact subtask: `R02-SRC-CORE-DENIAL-02` — build the Γ1 counterfactual source-core denial proof from the exact Γ0 P_ID receipt using the existing typed `P_ID_COUNTERFACTUAL_DENIAL` node and shared V6/ProofCertificateV2 path; add the separately evidenced category-alienation witness; then complete the same-artifact positive Schema/9 fixture.
+
+---
+
 ## ODC-05 LIVE AUTHORITY — 2026-12-31 20:29Z (latest verified code/test checkpoint)
 
 - Authorized repository: `jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence` only.

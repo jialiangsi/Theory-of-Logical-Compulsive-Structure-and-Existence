@@ -717,3 +717,14 @@ The existing shared V6/P_ID fixture now has regression assertions for the signed
 CI [53106781591](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53106781591) SUCCESS 5/5 on `ba13050a1622598d0226646ab917b7773d90a43f5e259a99a8b7aea83acac87c`: Python 3.11/3.12/3.13 each 1056 passed, 7 skipped, 1 warning; PostgreSQL 16 86 passed; Alpha acceptance 86 passed.
 
 Do not reuse the shared helper's expanded-A receipt as R02's source identity. A is the Γ0 source identity only; B_i are independently issued Γ1 successor identities. The current test is a fixture/profile substrate check, not an R02 artifact: it has not yet nested the Γ0 source attestation beneath the distinct R02 source-core-breakage proof. The next open unit remains the single source-grounded Schema/9 positive fixture, using the existing shared V6/P_ID infrastructure and the theory's P(S) breakage/category alienation distinction.
+
+
+## 20. Execution record — R02 source identity edge, 2027-01-02
+
+The active R02 fixture work now has a verified component subtask `R02-SRC-ATTEST-01`: the Γ0 P_ID receipt is nested under a distinct source-core-breakage proof edge, with exact role/subject/fact binding, parent-certificate reference-node consumption, pinned P_ID/local-proof trust-profile verification, and negative checks for expanded-A substitution, wrong parent and forged signatures. This reuses the existing identity, certificate and attestation infrastructure.
+
+Do not promote this component to R02 acceptance. The R02 local attestations in this callback have not themselves been replayed by the isolated V6 worker; the fixture-only source-core observation/category digests are not the actual Γ1 counterfactual denial/category witnesses. The R02 positive Schema/9 artifact remains OPEN.
+
+Next work unit: `R02-SRC-CORE-DENIAL-02` — construct the source-core proof from the exact Γ0 P_ID receipt plus an actual Γ1 typed `P_ID_COUNTERFACTUAL_DENIAL` proof node, wrapped by the existing shared ProofCertificateV2/V6 source-proof path; separately bind an evidenced category-alienation witness. Continue using the one shared relation artifact, proof graph, replay, PostgreSQL, Coordinator, AdmissionGate and SIR path. R01 stays frozen; R03–R11 stay blocked until R02 is accepted.
+
+Live verification: HEAD `3322e57d884c147d28f9cd908b3026aed3f33b7529cb538e8d271044f7201417`; `pushed_at=2027-01-02T03:39:38Z`; CI [53243289706](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53243289706) SUCCESS 5/5.

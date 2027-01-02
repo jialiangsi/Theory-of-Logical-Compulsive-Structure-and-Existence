@@ -436,3 +436,14 @@ Verified HEAD `ba13050a1622598d0226646ab917b7773d90a43f5e259a99a8b7aea83acac87c`
 The shared V6 fixture test now explicitly refuses to treat the helper's expanded-A receipt (which exists for its R01 fixture path) as R02's source identity. R02 participant identity is A at Γ0 only, plus each independently attested B_i at Γ1. This test remains profile/identity-input groundwork; its nested baseline attestation is not yet parented under an R02 source-core-breakage proof and is not a positive Schema/9 artifact.
 
 **Next active unit remains `R02-POSITIVE-S9-FIXTURE`.** Build the real source-grounded artifact from the existing V6/P_ID/attestation owners, not a parallel harness. The source transition must prove the former A P(S) core breakage and category alienation separately, bind A's Γ0 P_ID attestation beneath the R02 source-core-breakage proof, bind independent Γ1 B_i P_ID receipts, and then carry all exact role/subject/fact proofs into typed R(S_n), manifest V2 and the root certificate. Use the source-theory distinction `A + anchored environment = B_i` for R02, not R01's `A + environment = A + B_i`, and exclude same-identity state updates. Preserve separate relation-level rule snapshot and local source replay bundle/receipt commitments. No R03 activation until R02 is ACCEPTED/FROZEN.
+
+
+## 21. Live ODC-05 execution checkpoint — 2027-01-02
+
+- R01 remains ACCEPTED/FROZEN; no R01 rework is authorized.
+- R02 remains the sole ACTIVE relation and remains NOT ACCEPTED. R03–R11 remain sequentially blocked.
+- `R02-SRC-ATTEST-01` is component-implemented and CI-verified: the exact Γ0 source P_ID receipt is nested under the R02 source-core-breakage proof edge and checked with the existing pinned trust-profile verifiers. Negative substitution, wrong-parent and forged-signature cases are covered.
+- This component is not the R02 positive Schema/9 artifact and is not an isolated V6 PASS for the newly constructed R02 source certificates. The fixture-only transition observation/category digests are not accepted semantic witnesses; no R02 freeze is claimed.
+- Verified HEAD `3322e57d884c147d28f9cd908b3026aed3f33b7529cb538e8d271044f7201417`; API `pushed_at=2027-01-02T03:39:38Z`; CI [53243289706](https://github.com/jialiangsi/Theory-of-Logical-Compulsive-Structure-and-Existence/actions/runs/53243289706) SUCCESS 5/5 (Python 3.11/3.12/3.13 each 1057 passed, 7 skipped, 1 warning; PostgreSQL 16 86 passed; Alpha 86 passed).
+- Next exact task: `R02-SRC-CORE-DENIAL-02` — create the actual Γ1 counterfactual P_ID denial proof using the existing typed P_ID denial node and shared V6/ProofCertificateV2 path, nested under the same source-core proof; separately bind the source-category-alienation witness. Then construct and verify one same-artifact R02 Schema/9 positive fixture. Do not create a parallel engine or acceptance harness.
+
