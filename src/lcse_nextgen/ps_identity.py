@@ -2134,7 +2134,7 @@ class PIdIdentityProofNodeVerifier:
             or (
                 source_core_mode
                 and (
-                    not isinstance(counterfactual_frame, object)
+                    counterfactual_frame is None
                     or counterfactual_frame.validate()
                     or denied_constraint_ref != counterfactual_frame.denied_constraint_ref
                     or not denied_constraint_ref.startswith("constraint:p-id-core:")
