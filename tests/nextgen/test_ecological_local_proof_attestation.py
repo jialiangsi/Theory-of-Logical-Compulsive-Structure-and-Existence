@@ -660,7 +660,7 @@ def _build_local_source(
     root_rule_ref="rule:source-proof:root", extra_nodes=(),
     input_slot_refs=None,
     semantic_role="", subject_ref="", semantic_fact_kind="", semantic_fact_ref="",
-    semantic_fact_digest="",
+    semantic_fact_digest="", root_expression=None,
 ):
     assignment = {
         "proof_ref": proof_ref,
@@ -679,32 +679,6 @@ def _build_local_source(
         "assignment": assignment,
         "effect": "LOCAL_PROOF:PROVEN",
     }
-    contract = authority.sign(
-        tenant_ref=base_scope.tenant_ref,
-        scope_id=base_scope.scope_id,
-        target_ref=base_scope.target_ref,
-        semantic_version=base_scope.semantic_domain.semantic_version,
-        expected_structure_ref=output["structure_ref"],
-        expected_effect=output["effect"],
-        expected_assignment_digest=digest(assignment),
-        relation_constraint_assignment_digest=(
-            base_scope.to_local_scope().relation_constraints_digest
-        ),
-        required_assumption_refs=(),
-        required_proof_refs=tuple(sorted(dependencies)),
-        issued_at=(now - timedelta(minutes=1)).isoformat(),
-        expires_at=(now + timedelta(hours=1)).isoformat(),
-    )
-    source_scope_assumption = (
-        "assumption:source-proof:"
-        + proof_ref.removeprefix("proof:").replace(":", "-")
-    )
-    source_scope_snapshot = replace(
-        base_scope,
-        assumptions=tuple(sorted((*base_scope.assumptions, source_scope_assumption))),
-        target_contract_ref=contract.contract_ref,
-    )
-    local_scope = source_scope_snapshot.to_local_scope()
     rule_digests = rule_digests or {}
     certificate_claim_ref = claim_ref or ("claim:" + proof_ref)
     child_nodes = []
@@ -748,6 +722,54 @@ def _build_local_source(
             or len(set(resolved_input_slot_refs)) != len(resolved_input_slot_refs)
         ):
             raise ValueError("LOCAL_SOURCE_INPUT_SLOT_REFERENCES_INVALID")
+    if root_expression is not None:
+        from lcse_nextgen.finite_rule_v2 import evaluate_finite_rule_v3
+        if len(resolved_input_slot_refs) != len(child_nodes):
+            raise ValueError("LOCAL_SOURCE_EXPRESSION_INPUT_ARITY_INVALID")
+        evaluation = evaluate_finite_rule_v3(
+            root_expression,
+            {
+                slot_ref: item.output_structure
+                for slot_ref, item in zip(resolved_input_slot_refs, child_nodes)
+            },
+        )
+        if evaluation.status.value != "PASS" or not isinstance(evaluation.output, Mapping):
+            raise ValueError(
+                "LOCAL_SOURCE_ROOT_EXPRESSION_FAILED|"
+                + "|".join(evaluation.errors)
+            )
+        output = dict(evaluation.output)
+        if (
+            output.get("assignment", {}).get("proof_ref") != proof_ref
+            or output.get("effect") == ""
+        ):
+            raise ValueError("LOCAL_SOURCE_ROOT_EXPRESSION_OUTPUT_BINDING_INVALID")
+    contract = authority.sign(
+        tenant_ref=base_scope.tenant_ref,
+        scope_id=base_scope.scope_id,
+        target_ref=base_scope.target_ref,
+        semantic_version=base_scope.semantic_domain.semantic_version,
+        expected_structure_ref=output["structure_ref"],
+        expected_effect=output["effect"],
+        expected_assignment_digest=digest(output["assignment"]),
+        relation_constraint_assignment_digest=(
+            base_scope.to_local_scope().relation_constraints_digest
+        ),
+        required_assumption_refs=(),
+        required_proof_refs=tuple(sorted(dependencies)),
+        issued_at=(now - timedelta(minutes=1)).isoformat(),
+        expires_at=(now + timedelta(hours=1)).isoformat(),
+    )
+    source_scope_assumption = (
+        "assumption:source-proof:"
+        + proof_ref.removeprefix("proof:").replace(":", "-")
+    )
+    source_scope_snapshot = replace(
+        base_scope,
+        assumptions=tuple(sorted((*base_scope.assumptions, source_scope_assumption))),
+        target_contract_ref=contract.contract_ref,
+    )
+    local_scope = source_scope_snapshot.to_local_scope()
     root = ProofCertificateNodeV2(
         node_ref="proof-node:" + proof_ref.removeprefix("proof:").replace(":", "-") + ":root",
         rule_ref=root_rule_ref,
