@@ -902,63 +902,73 @@ class FiniteRuleCompositionalCertificateChecker:
                 self.last_failure_reason = "R01_ROOT_RELATION_FRAME_INCOMPLETE"
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
         else:
-            # A source-core-breakage proof is a relation-local subtask, not a
-            # relation-root certificate. Bind the available R02 frame fields
-            # directly to its typed source frame, committed scope, evidence,
-            # rule snapshot and scoped relation constraint. The complete
-            # participant-binding and witness-manifest commitments are checked
-            # again by the eventual schema/9 relation root.
-            from .proof_replay_bundle import EcologicalSourceCoreCounterfactualFrameV1
-            from .relation_semantics import EcologicalRelationConstraint
-            source_core_frames = tuple(
-                frame for frame in ecological_counterfactual_frames
-                if isinstance(frame, EcologicalSourceCoreCounterfactualFrameV1)
-            )
-            if len(source_core_frames) == 1:
-                source_core_frame = source_core_frames[0]
-                try:
-                    source_base_scope = self.scope_snapshot_provider.get_scope_snapshot_by_ref(
-                        plan.new_scope.open_domain_scope_snapshot_ref,
-                    )
-                except Exception:
-                    source_base_scope = None
-                if source_base_scope is None or source_base_scope.validate():
-                    self.last_failure_reason = "R02_SOURCE_CORE_BASE_SCOPE_UNAVAILABLE"
-                    return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
-                scoped_constraints = tuple(
-                    item for item in source_base_scope.relation_constraints
-                    if isinstance(item, EcologicalRelationConstraint)
-                    and item.relation_ref == source_core_frame.relation_ref
+            try:
+                # A source-core-breakage proof is a relation-local subtask, not a
+                # relation-root certificate. Bind the available R02 frame fields
+                # directly to its typed source frame, committed scope, evidence,
+                # rule snapshot and scoped relation constraint. The complete
+                # participant-binding and witness-manifest commitments are checked
+                # again by the eventual schema/9 relation root.
+                from .proof_replay_bundle import EcologicalSourceCoreCounterfactualFrameV1
+                from .relation_semantics import EcologicalRelationConstraint
+                source_core_frames = tuple(
+                    frame for frame in ecological_counterfactual_frames
+                    if isinstance(frame, EcologicalSourceCoreCounterfactualFrameV1)
                 )
-                if len(scoped_constraints) != 1:
-                    self.last_failure_reason = "R02_SOURCE_CORE_SCOPE_CONSTRAINT_INVALID"
-                    return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
-                scoped_constraint = scoped_constraints[0]
-                element_bindings = tuple(scoped_constraint.relation_constraint_element_bindings)
-                expected_relation_frame = {
-                    "relation_ref": source_core_frame.relation_ref,
-                    "relation_constraint_basis_digest":
-                        scoped_constraint.relation_constraint_basis_digest,
-                    "proof_target_assignment_digest":
-                        scoped_constraint.proof_target_assignment_digest,
-                    "relation_scope_basis_digest":
-                        source_base_scope.relation_basis_digest,
-                    "relation_evidence_snapshot_digest": source_snapshot.snapshot_digest,
-                    "relation_rule_snapshot_digest": dict(
-                        plan.new_scope.parameter_digests
-                    ).get("rule_snapshot", ""),
-                    "participant_refs_digest": digest(list(
-                        scoped_constraint.participant_refs
-                    )),
-                    "environment_parameter_boundary_digest":
-                        source_core_frame.environment_parameter_boundary_digest,
-                    "relation_constraint_element_refs_digest": digest([
-                        item.constraint_ref for item in element_bindings
-                    ]),
-                    "relation_constraint_element_bindings_digest": digest([
-                        item.body() for item in element_bindings
-                    ]),
-                }
+                if len(source_core_frames) == 1:
+                    source_core_frame = source_core_frames[0]
+                    try:
+                        source_base_scope = self.scope_snapshot_provider.get_scope_snapshot_by_ref(
+                            plan.new_scope.open_domain_scope_snapshot_ref,
+                        )
+                    except Exception:
+                        source_base_scope = None
+                    if source_base_scope is None or source_base_scope.validate():
+                        self.last_failure_reason = "R02_SOURCE_CORE_BASE_SCOPE_UNAVAILABLE"
+                        return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
+                    scoped_constraints = tuple(
+                        item for item in source_base_scope.relation_constraints
+                        if isinstance(item, EcologicalRelationConstraint)
+                        and item.relation_ref == source_core_frame.relation_ref
+                    )
+                    if len(scoped_constraints) != 1:
+                        self.last_failure_reason = "R02_SOURCE_CORE_SCOPE_CONSTRAINT_INVALID"
+                        return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
+                    scoped_constraint = scoped_constraints[0]
+                    element_bindings = tuple(scoped_constraint.relation_constraint_element_bindings)
+                    expected_relation_frame = {
+                        "relation_ref": source_core_frame.relation_ref,
+                        "relation_constraint_basis_digest":
+                            scoped_constraint.relation_constraint_basis_digest,
+                        "proof_target_assignment_digest":
+                            scoped_constraint.proof_target_assignment_digest,
+                        "relation_scope_basis_digest":
+                            source_base_scope.relation_basis_digest,
+                        "relation_evidence_snapshot_digest": source_snapshot.snapshot_digest,
+                        "relation_rule_snapshot_digest": dict(
+                            plan.new_scope.parameter_digests
+                        ).get("rule_snapshot", ""),
+                        "participant_refs_digest": digest(list(
+                            scoped_constraint.participant_refs
+                        )),
+                        "environment_parameter_boundary_digest":
+                            source_core_frame.environment_parameter_boundary_digest,
+                        "relation_constraint_element_refs_digest": digest([
+                            item.constraint_ref for item in element_bindings
+                        ]),
+                        "relation_constraint_element_bindings_digest": digest([
+                            item.body() for item in element_bindings
+                        ]),
+                    }
+    
+            except (AttributeError, TypeError, ValueError) as exc:
+                self.last_failure_reason = (
+                    "R02_SOURCE_CORE_FRAME_BINDING_INVALID:"
+                    + type(exc).__name__ + ":" + str(exc)
+                )
+                return self._decision(
+                    proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
+                )
         local_reference_proof_refs: list[str] = []
         total_assignments = 0
         trusted_open_domain_scope = None
