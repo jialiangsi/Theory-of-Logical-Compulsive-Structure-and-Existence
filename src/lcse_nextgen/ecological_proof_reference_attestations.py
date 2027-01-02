@@ -533,6 +533,7 @@ def validate_proof_source_closure_graph(
     expected_direct_bindings: Mapping[str, EcologicalProofReferenceBinding],
     relation_ref: str,
     *,
+    root_proof_ref: str = "",
     max_nodes: int = 512,
     max_depth: int = 32,
 ) -> tuple[str, ...]:
@@ -542,6 +543,8 @@ def validate_proof_source_closure_graph(
         not isinstance(attestations, tuple) or len(attestations) > max_nodes
         or not isinstance(expected_direct_bindings, Mapping)
         or not isinstance(relation_ref, str) or not relation_ref.startswith("relation:")
+        or not isinstance(root_proof_ref, str)
+        or (root_proof_ref and not root_proof_ref.startswith("proof:"))
         or type(max_depth) is not int or not 1 <= max_depth <= 64
     ):
         return ("PROOF_SOURCE_CLOSURE_INPUT_INVALID",)
@@ -607,7 +610,7 @@ def validate_proof_source_closure_graph(
     actual = {
         proof_ref: item.binding
         for (parent_ref, proof_ref), item in by_edge.items()
-        if not parent_ref
+        if parent_ref == root_proof_ref
     }
     if actual != expected:
         issues.append("PROOF_SOURCE_CLOSURE_DIRECT_COVERAGE_MISMATCH")
@@ -657,7 +660,7 @@ def validate_proof_source_closure_graph(
             issues.extend(edge_issues)
 
     for item in attestations:
-        if not item.parent_proof_ref:
+        if not item.parent_proof_ref or item.parent_proof_ref == root_proof_ref:
             continue
         parents = [
             candidate for candidate in attestations
@@ -690,7 +693,7 @@ def validate_proof_source_closure_graph(
             visit((proof_ref, child.binding.proof_ref), depth + 1)
         visiting.remove(proof_ref)
 
-    for edge in sorted(key for key in by_edge if key[0] == ""):
+    for edge in sorted(key for key in by_edge if key[0] == root_proof_ref):
         visit(edge, 1)
     if visited != set(by_edge):
         issues.append("PROOF_SOURCE_CLOSURE_ORPHAN_ATTESTATIONS")
