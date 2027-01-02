@@ -8159,9 +8159,9 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         counterfactual_scope = replace(
             frame_scope,
             identity_lock_required=True,
-            identity_target_refs=tuple(
-                ref for ref in frame_scope.identity_target_refs if ref != source_ref
-            ),
+            identity_target_refs=tuple(sorted(set(
+                frame_scope.identity_target_refs + (source_ref,)
+            ))),
             related_claim_refs=tuple(sorted(set(
                 frame_scope.related_claim_refs
                 + (parameter_anchor_claim.claim_id, denied_core_claim.claim_id)
