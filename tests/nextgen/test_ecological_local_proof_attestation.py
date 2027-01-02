@@ -8470,14 +8470,14 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
 
         core_source = _build_local_source(
-            state["scope"],
+            frame_scope.to_local_scope(),
             core_proof_ref,
             (),
             (),
             state["local_authority"],
             state["NOW"],
             rule_digests=state["rule_digests"],
-            claim_ref=state["scope"].claim_ref,
+            claim_ref=frame_scope.claim_ref,
             root_rule_ref=state["r02_obligation_rule_refs"]["SOURCE_CORE_BREAKAGE"],
             extra_nodes=(
                 baseline_reference_node,
@@ -8527,14 +8527,14 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             output_digest=category_baseline_binding.expected_output_digest,
         )
         category_source = _build_local_source(
-            state["scope"],
+            frame_scope.to_local_scope(),
             category_proof_ref,
             (),
             (),
             state["local_authority"],
             state["NOW"],
             rule_digests=state["rule_digests"],
-            claim_ref=state["scope"].claim_ref,
+            claim_ref=frame_scope.claim_ref,
             root_rule_ref=state["r02_obligation_rule_refs"]["SOURCE_CATEGORICAL_ALIENATION"],
             extra_nodes=(category_baseline_reference_node,),
             evidence_refs=category_baseline_binding.source_evidence_refs,
