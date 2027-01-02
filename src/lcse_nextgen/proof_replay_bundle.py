@@ -1479,6 +1479,12 @@ class ProofReplayInputBundle:
                 and isinstance(self.source_proof_target_contract, ProofTargetContract)
                 and bool(self.ecological_counterfactual_frames)
             )
+            local_proof_source_bundle = (
+                not root_relation_bundle
+                and not denial_nodes
+                and isinstance(self.source_proof_target_contract, ProofTargetContract)
+                and bool(self.ecological_proof_reference_attestations)
+            )
             if root_relation_bundle:
                 artifact = self.ecological_relation_artifacts[0]
                 expected_direct_bindings = {
@@ -1581,12 +1587,54 @@ class ProofReplayInputBundle:
                     issues.extend(validate_nested_proof_source_edge(
                         self.certificate, item.binding,
                     ))
+            elif local_proof_source_bundle:
+                source_attestations = tuple(
+                    item for item in self.ecological_proof_reference_attestations
+                    if item.parent_proof_ref == self.proof.proof_ref
+                    and item.binding.source_kind == "LOCAL_PROOF_CERTIFICATE"
+                )
+                expected_direct_bindings = {
+                    item.binding.proof_ref: item.binding for item in source_attestations
+                }
+                certificate_reference_nodes = {
+                    node.node_ref for node in self.certificate.nodes
+                    if isinstance(node.output_structure, Mapping)
+                    and isinstance(node.output_structure.get("effect"), str)
+                    and node.output_structure["effect"].startswith("ECOLOGICAL_PROOF_REFERENCE:")
+                }
+                if (
+                    len(source_attestations) != len(expected_direct_bindings)
+                    or tuple(sorted(expected_direct_bindings)) != self.proof.dependency_refs
+                    or certificate_reference_nodes != {
+                        item.certificate_node_ref for item in expected_direct_bindings.values()
+                    }
+                    or len({item.relation_ref for item in source_attestations}) != 1
+                    or any(
+                        item.parent_proof_ref != self.proof.proof_ref
+                        or item.binding.source_kind != "LOCAL_PROOF_CERTIFICATE"
+                        for item in self.ecological_proof_reference_attestations
+                    )
+                ):
+                    issues.append("PROOF_REPLAY_BUNDLE_LOCAL_SOURCE_ATTESTATION_COVERAGE_MISMATCH")
+                for item in source_attestations:
+                    issues.extend(validate_nested_proof_source_edge(
+                        self.certificate, item.binding,
+                    ))
+                if source_attestations:
+                    issues.extend(validate_proof_source_closure_graph(
+                        self.ecological_proof_reference_attestations,
+                        expected_direct_bindings,
+                        source_attestations[0].relation_ref,
+                        root_proof_ref=self.proof.proof_ref,
+                        max_nodes=MAX_ECOLOGICAL_PROOF_REFERENCE_ATTESTATIONS,
+                        max_depth=MAX_PROOF_SOURCE_CLOSURE_DEPTH,
+                    ))
             elif self.ecological_proof_reference_attestations:
                 issues.append("PROOF_REPLAY_BUNDLE_NONROOT_ATTESTATIONS_FORBIDDEN")
 
             for attestation in (
                 self.ecological_proof_reference_attestations
-                if root_relation_bundle or counterfactual_source_bundle else ()
+                if root_relation_bundle or counterfactual_source_bundle or local_proof_source_bundle else ()
             ):
                 if attestation.binding.source_kind == "P_ID_RECEIPT":
                     if not isinstance(self.plan, ProofRevalidationPlan):
@@ -1639,21 +1687,23 @@ class ProofReplayInputBundle:
                 if isinstance(item, EcologicalRelationConstraint)
             )
             if constraints:
-                if counterfactual_source_bundle:
-                    if (
-                        len(constraints) != 1
-                        or any(
-                            item.relation_ref not in {
-                                node.output_structure.get("assignment", {}).get("relation_ref", "")
-                                for node in denial_nodes
-                            }
-                            for item in constraints
-                        )
+                if counterfactual_source_bundle or local_proof_source_bundle:
+                    expected_relation_refs = (
+                        {
+                            node.output_structure.get("assignment", {}).get("relation_ref", "")
+                            for node in denial_nodes
+                        }
+                        if counterfactual_source_bundle else
+                        {item.relation_ref for item in self.ecological_proof_reference_attestations}
+                    )
+                    if len(constraints) != 1 or any(
+                        item.relation_ref not in expected_relation_refs
+                        for item in constraints
                     ):
-                        issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_RELATION_BINDING_MISMATCH")
+                        issues.append("PROOF_REPLAY_BUNDLE_NONROOT_SOURCE_RELATION_BINDING_MISMATCH")
                     elif self.ecological_relation_artifacts:
                         if len(self.ecological_relation_artifacts) != 1:
-                            issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_ARTIFACT_SET_INVALID")
+                            issues.append("PROOF_REPLAY_BUNDLE_NONROOT_SOURCE_ARTIFACT_SET_INVALID")
                         else:
                             issues.extend(self.ecological_relation_artifacts[0].validate_against(
                                 constraint=constraints[0],
@@ -1685,7 +1735,9 @@ class ProofReplayInputBundle:
                     issues.extend(artifact_issues)
             elif self.ecological_relation_artifacts:
                 issues.append("PROOF_REPLAY_BUNDLE_ECOLOGICAL_ARTIFACT_ORPHANED")
-            elif self.ecological_proof_reference_attestations and not counterfactual_source_bundle:
+            elif self.ecological_proof_reference_attestations and not (
+                counterfactual_source_bundle or local_proof_source_bundle
+            ):
                 issues.append("PROOF_REPLAY_BUNDLE_PROOF_REFERENCE_ATTESTATIONS_ORPHANED")
             if (
                 not constraints
