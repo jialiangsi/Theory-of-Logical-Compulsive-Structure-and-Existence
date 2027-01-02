@@ -1986,6 +1986,11 @@ class PIdIdentityProofNodeVerifier:
             for candidate_ref, values in projection.truth_table
         }
         if source_core_denial:
+            # Candidate IDs are generated formula identities, not schema field
+            # refs. Resolve the denied atom against the independently regenerated
+            # language before accepting its evidence field binding. The record
+            # intentionally omits the frame-basis digest: that digest commits the
+            # evidence snapshot containing this record and would create a cycle.
             candidates_by_ref = {
                 item.candidate_id: item for item in generation.candidates
             }
