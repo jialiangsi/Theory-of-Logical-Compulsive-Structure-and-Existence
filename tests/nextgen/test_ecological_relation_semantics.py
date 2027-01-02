@@ -2073,6 +2073,14 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
     source_transition_result = _r02_source_transition_result(
         source_ref, records[source_ref].projection_digest, boundary,
         refs["source_breakage"], refs["source_alienation"],
+        source_identity_receipt_ref=records[source_ref].receipt.receipt_ref,
+    )
+    category_witness, category_denial_output, category_source_receipt_ref = (
+        _r02_source_category_witness_fixture(
+            source_ref, records[source_ref].projection_digest, boundary,
+            refs["source_breakage"], refs["source_alienation"],
+            records[source_ref].receipt.receipt_ref,
+        )
     )
     frame = EcologicalEnvironmentEvolutionTransitionFrameV3(
         source_ref=source_ref,
@@ -2281,12 +2289,18 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
                 })
             elif obligation_kind == "SOURCE_CATEGORICAL_ALIENATION":
                 transition = frame.source_transition_result
+                import json
                 facts.update({
                     "source_identity_before_digest": records[source_ref].projection_digest,
                     "source_transition_result_digest": frame.source_transition_result_digest,
                     "source_category_before_ref": transition.source_category_before_ref,
                     "source_category_after_ref": transition.source_category_after_ref,
                     "source_category_transition_witness_digest": transition.source_category_transition_witness_digest,
+                    "source_category_witness_json": json.dumps(
+                        category_witness.body(), sort_keys=True, separators=(",", ":"),
+                        ensure_ascii=False,
+                    ),
+                    "source_category_witness_digest": category_witness.content_digest,
                     "source_category_alienation_fact_digest": transition.category_alienation_fact_digest,
                     "transition_order_digest": frame.transition_order_digest,
                 })
