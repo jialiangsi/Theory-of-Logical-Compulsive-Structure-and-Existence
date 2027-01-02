@@ -9,6 +9,7 @@ relation kinds remain explicitly inconclusive.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import json
 from enum import Enum
 from typing import Any, Mapping
 from types import SimpleNamespace
@@ -19,6 +20,7 @@ from .relation_semantics import (
     EcologicalEnvironmentParameterBoundaryV1,
     EcologicalEnvironmentEvolutionTransitionFrameV2,
     EcologicalEnvironmentEvolutionTransitionFrameV3,
+    EcologicalSourceCategoryAlienationWitnessV1,
     EcologicalRelationAvailability,
     EcologicalRelationKind,
     EcologicalRelationConstraint,
@@ -3043,6 +3045,148 @@ def _environment_evolution_semantics(
         return result(EcologicalRelationSemanticStatus.REJECTED,
                       "ECOLOGICAL_R02_SOURCE_BEFORE_IDENTITY_DIGEST_MISMATCH")
 
+    # The source-category proof is a separate CA(S) derivation over the exact
+    # source-core P_ID denial certificate. It may not substitute a second
+    # baseline receipt or an untyped category digest.
+    from .proof_certificate_v2 import P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+
+    def direct_local_attestation(proof_ref):
+        candidates = tuple(
+            item for item in attestations
+            if getattr(item, "parent_proof_ref", "") == ""
+            and getattr(getattr(item, "binding", None), "proof_ref", None) == proof_ref
+            and getattr(getattr(item, "binding", None), "source_kind", None)
+                == "LOCAL_PROOF_CERTIFICATE"
+        )
+        return candidates[0] if len(candidates) == 1 else None
+
+    source_core_attestation = direct_local_attestation(source_breakage_refs[0])
+    source_category_attestation = direct_local_attestation(source_alienation_refs[0])
+    if source_core_attestation is None or source_category_attestation is None:
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_R02_SOURCE_CORE_OR_CATEGORY_PROOF_ATTESTATION_MISSING",
+        )
+    if (
+        tuple(source_core_attestation.validate())
+        or tuple(source_category_attestation.validate())
+        or getattr(source_core_attestation.binding, "semantic_role", "")
+            != "R02_SOURCE_CORE_BREAKAGE"
+        or getattr(source_core_attestation.binding, "subject_ref", "") != source_ref
+        or getattr(source_core_attestation.binding, "semantic_fact_digest", "")
+            != frame.source_transition_result.core_breakage_fact_digest
+        or getattr(source_category_attestation.binding, "semantic_role", "")
+            != "R02_SOURCE_CATEGORICAL_ALIENATION"
+        or getattr(source_category_attestation.binding, "subject_ref", "") != source_ref
+        or getattr(source_category_attestation.binding, "semantic_fact_digest", "")
+            != frame.source_transition_result.category_alienation_fact_digest
+        or getattr(getattr(source_core_attestation, "source_proof", None), "proof_ref", "")
+            != source_breakage_refs[0]
+        or getattr(getattr(source_category_attestation, "source_proof", None), "proof_ref", "")
+            != source_alienation_refs[0]
+        or tuple(getattr(source_category_attestation.source_proof, "dependency_refs", ()))
+            != (source_breakage_refs[0],)
+        or tuple(getattr(
+            getattr(source_category_attestation, "source_target_contract", None),
+            "required_proof_refs", (),
+        )) != (source_breakage_refs[0],)
+    ):
+        return result(
+            EcologicalRelationSemanticStatus.REJECTED,
+            "ECOLOGICAL_R02_SOURCE_CATEGORY_PROOF_DEPENDENCY_OR_ROLE_MISMATCH",
+        )
+
+    core_certificate = getattr(source_core_attestation, "source_certificate", None)
+    category_certificate = getattr(source_category_attestation, "source_certificate", None)
+    if (
+        core_certificate is None or category_certificate is None
+        or tuple(core_certificate.validate())
+        or tuple(category_certificate.validate())
+    ):
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_R02_SOURCE_CORE_OR_CATEGORY_CERTIFICATE_INVALID",
+        )
+    denial_nodes = tuple(
+        node for node in core_certificate.nodes
+        if getattr(node, "node_kind", "") == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+    )
+    if len(denial_nodes) != 1:
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_R02_SOURCE_CORE_P_ID_DENIAL_NODE_MISSING",
+        )
+    source_core_denial_node = denial_nodes[0]
+    denial_output = source_core_denial_node.output_structure
+    denial_assignment = (
+        denial_output.get("assignment") if isinstance(denial_output, Mapping) else None
+    )
+    if (
+        not isinstance(denial_assignment, Mapping)
+        or denial_output.get("effect") != "P_ID_COUNTERFACTUAL_DENIAL_PROVEN"
+        or denial_output.get("structure_ref") != "structure:" + source_ref
+        or source_core_denial_node.output_digest != digest(denial_output)
+    ):
+        return result(
+            EcologicalRelationSemanticStatus.REJECTED,
+            "ECOLOGICAL_R02_SOURCE_CORE_P_ID_DENIAL_NODE_BINDING_INVALID",
+        )
+    denial_parent_refs = tuple(getattr(source_core_denial_node, "input_node_refs", ()))
+    denial_parent_nodes = tuple(
+        node for node in core_certificate.nodes
+        if getattr(node, "node_ref", None) in denial_parent_refs
+    )
+    if (
+        len(denial_parent_refs) != 1 or len(denial_parent_nodes) != 1
+        or getattr(denial_parent_nodes[0], "output_structure", {}).get("effect")
+            != "ECOLOGICAL_PROOF_REFERENCE:" + baseline.binding.proof_ref + ":PROVEN"
+        or getattr(denial_parent_nodes[0], "output_digest", "")
+            != digest(denial_parent_nodes[0].output_structure)
+        or getattr(denial_parent_nodes[0], "node_ref", "")
+            != getattr(baseline.binding, "certificate_node_ref", "")
+    ):
+        return result(
+            EcologicalRelationSemanticStatus.REJECTED,
+            "ECOLOGICAL_R02_SOURCE_CORE_DENIAL_NOT_BOUND_TO_GAMMA0_RECEIPT",
+        )
+    category_core_reference_nodes = tuple(
+        node for node in category_certificate.nodes
+        if isinstance(getattr(node, "output_structure", None), Mapping)
+        and node.output_structure.get("effect")
+            == "ECOLOGICAL_PROOF_REFERENCE:" + source_breakage_refs[0] + ":PROVEN"
+    )
+    if len(category_core_reference_nodes) != 1:
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_R02_CATEGORY_PROOF_CORE_DEPENDENCY_NODE_MISSING",
+        )
+    category_core_assignment = category_core_reference_nodes[0].output_structure.get(
+        "assignment", {},
+    )
+    if (
+        not isinstance(category_core_assignment, Mapping)
+        or category_core_assignment.get("source_kind") != "LOCAL_PROOF_CERTIFICATE"
+        or category_core_assignment.get("semantic_role") != "R02_SOURCE_CORE_BREAKAGE"
+        or category_core_assignment.get("subject_ref") != source_ref
+        or category_core_assignment.get("semantic_fact_digest")
+            != frame.source_transition_result.core_breakage_fact_digest
+    ):
+        return result(
+            EcologicalRelationSemanticStatus.REJECTED,
+            "ECOLOGICAL_R02_CATEGORY_PROOF_CORE_DEPENDENCY_BINDING_MISMATCH",
+        )
+    nested_core_edges = tuple(
+        item for item in attestations
+        if getattr(item, "parent_proof_ref", "") == source_alienation_refs[0]
+        and getattr(getattr(item, "binding", None), "proof_ref", None)
+            == source_breakage_refs[0]
+    )
+    if len(nested_core_edges) != 1:
+        return result(
+            EcologicalRelationSemanticStatus.INCONCLUSIVE,
+            "ECOLOGICAL_R02_CATEGORY_PROOF_CORE_ATTESTATION_EDGE_MISSING",
+        )
+
     current_universe = tuple(sorted(entry.object_ref for entry in scope_snapshot.object_domain.entries))
     if not set(successors).issubset(set(participant_identity_evidence)):
         return result(EcologicalRelationSemanticStatus.INCONCLUSIVE,
@@ -3256,12 +3400,82 @@ def _environment_evolution_semantics(
             })
         elif kind == "SOURCE_CATEGORICAL_ALIENATION":
             transition = frame.source_transition_result
+            witness_json = facts.get("source_category_witness_json")
+            if not isinstance(witness_json, str) or not witness_json:
+                return result(
+                    EcologicalRelationSemanticStatus.INCONCLUSIVE,
+                    "ECOLOGICAL_R02_SOURCE_CATEGORY_TYPED_WITNESS_MISSING",
+                )
+            try:
+                witness_body = json.loads(witness_json)
+                category_witness = EcologicalSourceCategoryAlienationWitnessV1.from_body(
+                    witness_body,
+                )
+                canonical_witness_json = json.dumps(
+                    category_witness.body(), sort_keys=True, separators=(",", ":"),
+                    ensure_ascii=False, allow_nan=False,
+                )
+            except (TypeError, ValueError, json.JSONDecodeError):
+                return result(
+                    EcologicalRelationSemanticStatus.REJECTED,
+                    "ECOLOGICAL_R02_SOURCE_CATEGORY_TYPED_WITNESS_INVALID",
+                )
+            if (
+                canonical_witness_json != witness_json
+                or category_witness.content_digest
+                    != transition.source_category_transition_witness_digest
+                or category_witness.source_ref != source_ref
+                or category_witness.logic_layer_ref != boundary.logic_layer_ref
+                or category_witness.source_identity_before_digest != source_identity_digest
+                or category_witness.source_identity_receipt_ref
+                    != baseline.binding.source_receipt_ref
+                or category_witness.source_core_breakage_proof_ref
+                    != source_breakage_refs[0]
+                or category_witness.source_category_alienation_proof_ref
+                    != source_alienation_refs[0]
+                or category_witness.source_core_denial_node_output_digest
+                    != source_core_denial_node.output_digest
+                or category_witness.source_category_before_ref
+                    != transition.source_category_before_ref
+                or category_witness.source_category_after_ref
+                    != transition.source_category_after_ref
+                or category_witness.source_core_predicate_refs_digest
+                    != denial_assignment.get("counterfactual_selected_predicate_refs_digest")
+                or category_witness.denied_constraint_ref
+                    != denial_assignment.get("denied_constraint_ref")
+                or category_witness.denied_core_predicate_ref
+                    != denial_assignment.get("denied_core_predicate_ref")
+                or category_witness.counterfactual_contract_ref
+                    != denial_assignment.get("counterfactual_contract_ref")
+                or category_witness.counterfactual_contract_payload_digest
+                    != denial_assignment.get("counterfactual_contract_payload_digest")
+                or category_witness.counterfactual_scope_digest
+                    != denial_assignment.get("counterfactual_scope_digest")
+                or category_witness.counterfactual_evidence_snapshot_digest
+                    != denial_assignment.get("counterfactual_evidence_snapshot_digest")
+                or category_witness.counterfactual_projection_digest
+                    != denial_assignment.get("counterfactual_projection_digest")
+                or category_witness.counterfactual_truth_table_digest
+                    != denial_assignment.get("counterfactual_truth_table_digest")
+                or category_witness.denial_evidence_refs_digest
+                    != denial_assignment.get("denial_evidence_refs_digest")
+                or category_witness.environment_parameter_boundary_digest
+                    != denial_assignment.get("environment_parameter_boundary_digest")
+                or category_witness.environment_parameter_boundary_digest
+                    != boundary.boundary_digest
+            ):
+                return result(
+                    EcologicalRelationSemanticStatus.REJECTED,
+                    "ECOLOGICAL_R02_SOURCE_CATEGORY_WITNESS_DENIAL_BINDING_MISMATCH",
+                )
             expected_facts.update({
                 "source_identity_before_digest": source_identity_digest,
                 "source_transition_result_digest": frame.source_transition_result_digest,
                 "source_category_before_ref": transition.source_category_before_ref,
                 "source_category_after_ref": transition.source_category_after_ref,
                 "source_category_transition_witness_digest": transition.source_category_transition_witness_digest,
+                "source_category_witness_json": canonical_witness_json,
+                "source_category_witness_digest": category_witness.content_digest,
                 "source_category_alienation_fact_digest": transition.category_alienation_fact_digest,
                 "transition_order_digest": frame.transition_order_digest,
             })
