@@ -8719,6 +8719,15 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             proof = source["proof"]
             contract = source["contract"]
             task = tasks[proof.proof_ref]
+            # Register the exact source-proof scope and contract in the existing
+            # V6 stores; the source builder adds both to the parent scope.
+            scope_provider = state["builder"].scope_snapshot_provider
+            source_scope_snapshot = source["scope_snapshot"]
+            scope_provider.snapshots[
+                "open-domain-scope-sha256:" + source_scope_snapshot.scope_digest
+            ] = source_scope_snapshot
+            contract_store = state["builder"].target_contract_store
+            contract_store.contracts[contract.contract_ref] = contract
             replay_bundle = state["builder"].build(
                 plan,
                 task,
