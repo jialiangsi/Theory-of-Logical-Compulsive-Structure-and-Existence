@@ -403,13 +403,23 @@ def ecological_proof_reference_output_v2(
             "proof_target_assignment_digest": binding.proof_target_assignment_digest,
             "participant_refs_digest": binding.participant_refs_digest,
             "participant_identity_bindings_digest": binding.participant_identity_bindings_digest,
-            "environment_derivation_binding_digest": binding.environment_derivation_binding_digest,
-            "environment_source_ref": binding.environment_source_ref,
-            "environment_target_refs_digest": binding.environment_target_refs_digest,
-            "environment_parameter_boundary_digest": binding.environment_parameter_boundary_digest,
             "relation_constraint_element_refs_digest": binding.relation_constraint_element_refs_digest,
             "relation_constraint_element_bindings_digest": binding.relation_constraint_element_bindings_digest,
         })
+        # R01's environment-derivation binding is a distinct schema variant.
+        # Schema/9 R02 carries the parameter-boundary digest instead; emitting
+        # empty R01 fields would turn an absent commitment into a malformed
+        # digest and blur the relation-kind discriminator.
+        if binding.environment_derivation_binding_digest:
+            assignment.update({
+                "environment_derivation_binding_digest": binding.environment_derivation_binding_digest,
+                "environment_source_ref": binding.environment_source_ref,
+                "environment_target_refs_digest": binding.environment_target_refs_digest,
+            })
+        if binding.environment_parameter_boundary_digest:
+            assignment["environment_parameter_boundary_digest"] = (
+                binding.environment_parameter_boundary_digest
+            )
         if binding.obligation_witness_manifest_digest:
             assignment["obligation_witness_manifest_digest"] = binding.obligation_witness_manifest_digest
         if binding.semantic_binding_digest:
