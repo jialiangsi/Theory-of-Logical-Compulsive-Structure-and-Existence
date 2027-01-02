@@ -7942,8 +7942,8 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
         parameter_anchor_claim = ClaimRecord(
             "claim:r02:environment-parameter-anchor",
-            boundary.parameter_ref,
-            source_claim.predicate_ref,
+            source_ref,
+            "environment-parameter-boundary",
             boundary.expanded_value_digest,
             frame_scope.scope_id,
             source_claim.semantics_version,
