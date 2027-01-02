@@ -8048,7 +8048,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         source_core_frame = EcologicalSourceCoreCounterfactualFrameV1.create(
             relation_ref=relation_ref,
             denied_target_ref=source_ref,
-            base_scope_digest=counterfactual_scope.to_local_scope().scope_digest,
+            base_scope_digest=frame_scope.scope_digest,
             scope_snapshot_ref=(
                 "open-domain-scope-sha256:" + counterfactual_scope.scope_digest
             ),
@@ -8071,6 +8071,15 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             source_core_semantic_fact_digest=source_core_semantic_fact_digest,
         )
         assert source_core_frame.validate() == ()
+        state["builder"].scope_snapshot_provider.snapshots[
+            source_core_frame.scope_snapshot_ref
+        ] = source_core_frame.scope_snapshot
+        state["builder"].evidence_store.counterfactual_snapshots[
+            (
+                source_core_frame.scope_snapshot.scope_id,
+                source_core_frame.scope_snapshot.claim_refs,
+            )
+        ] = source_core_frame.evidence_snapshot
         frame_payload = _jsonable(source_core_frame)
         roundtrip_frame = _hydrate(EcologicalCounterfactualFrameV1, frame_payload)
         assert isinstance(roundtrip_frame, EcologicalSourceCoreCounterfactualFrameV1)
@@ -8109,7 +8118,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         source_identity_certificate = state["baseline_p_id_certificate"]
         source_core_denial_certificate = build_p_id_counterfactual_denial_certificate_v2(
             proof_ref="proof:r02:source-core-denial",
-            scope_digest=source_core_frame.base_scope_digest,
+            scope_digest=frame_scope.scope_digest,
             source_identity_certificate=source_identity_certificate,
             relation_ref=relation_ref,
             denied_target_ref=source_ref,
