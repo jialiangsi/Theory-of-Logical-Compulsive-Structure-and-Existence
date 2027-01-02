@@ -7821,9 +7821,9 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 basis_scope, relation_constraints=existing_r02_constraints
             )
         else:
-            environment_parameter_proof_ref = (
-                state["relation_constraint"].environment_parameter_proof_ref
-            )
+            environment_parameter_proof_ref = state[
+                "environment_parameter_proof_ref"
+            ]
             partial_obligation_kinds = tuple(sorted((
                 "ENVIRONMENT_PARAMETER_ANCHORED",
                 "SOURCE_CORE_BREAKAGE",
@@ -7859,9 +7859,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 participant_refs=participant_refs,
                 relation_constraint_basis_digest=partial_basis_digest,
                 proof_target_assignment_digest=partial_assignment_digest,
-                proof_target_contract_ref=state[
-                    "relation_constraint"
-                ].proof_target_contract_ref,
+                proof_target_contract_ref=state["constraint"].proof_target_contract_ref,
                 proof_obligation_kinds=partial_obligation_kinds,
                 required_proof_refs=partial_required_proof_refs,
                 relation_constraint_element_bindings=(),
