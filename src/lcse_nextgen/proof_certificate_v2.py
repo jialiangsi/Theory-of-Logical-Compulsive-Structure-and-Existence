@@ -525,6 +525,7 @@ def build_p_id_counterfactual_denial_certificate_v2(
     counterfactual_relation_constraint_basis_digest: str = "",
     counterfactual_relation_basis_digest: str = "",
     source_core_frame: Any | None = None,
+    source_reference_node: ProofCertificateNodeV2 | None = None,
 ) -> ProofCertificateV2:
     """Build a counterfactual-denial root over an independently referenced P_id receipt."""
     source_issues = source_identity_certificate.validate()
@@ -722,6 +723,42 @@ def build_p_id_counterfactual_denial_certificate_v2(
         output_digest=digest(reference_output),
         node_kind=FINITE_RULE_NODE_KIND,
     )
+    if source_reference_node is not None:
+        supplied_assignment = (
+            source_reference_node.output_structure.get("assignment")
+            if isinstance(source_reference_node.output_structure, Mapping)
+            else None
+        )
+        if (
+            source_reference_node.validate()
+            or source_reference_node.node_kind != FINITE_RULE_NODE_KIND
+            or source_reference_node.rule_ref != "rule:lcse.ecological.proof_reference.p_id"
+            or source_reference_node.rule_version != "1.0.0"
+            or source_reference_node.rule_digest != p_id_reference_rule_digest
+            or source_reference_node.input_node_refs
+            or source_reference_node.input_slot_refs
+            or source_reference_node.claim_ref != identity_node.claim_ref
+            or source_reference_node.output_digest
+                != digest(source_reference_node.output_structure)
+            or not isinstance(source_reference_node.output_structure, Mapping)
+            or source_reference_node.output_structure.get("structure_ref")
+                != "structure:proof-reference"
+            or source_reference_node.output_structure.get("effect")
+                != reference_output["effect"]
+            or not isinstance(supplied_assignment, Mapping)
+            or any(
+                supplied_assignment.get(key) != value
+                for key, value in reference_assignment.items()
+            )
+        ):
+            raise ValueError(
+                "PROOF_CERTIFICATE_V2_COUNTERFACTUAL_SOURCE_REFERENCE_NODE_INVALID"
+            )
+        # Reuse the attested proof-reference node when the surrounding
+        # ecological proof already carries the exact Γ0 P_ID receipt edge.
+        # This prevents duplicate, semantically identical reference nodes in
+        # the shared proof-source closure graph.
+        reference_node = source_reference_node
     assignment = {
         "source_identity_proof_ref": identity_assignment["identity_proof_ref"],
         "source_identity_scope_digest": identity_assignment["scope_digest"],
