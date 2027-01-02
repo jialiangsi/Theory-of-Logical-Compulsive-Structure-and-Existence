@@ -7776,7 +7776,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             ClaimRecord, EvidenceRecord, EvidenceVerification,
         )
         from lcse_nextgen.evidence_store import EvidenceStoreSnapshot
-        from lcse_nextgen.open_domain_scope import EvidenceDomainSnapshot
+        from lcse_nextgen.open_domain_scope import EvidenceDomainSnapshot, SemanticBinding
         from lcse_nextgen.ps_identity import (
             PIdIdentityProofNodeVerifier, SnapshotPSReductionProjector,
         )
@@ -7798,6 +7798,36 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         # expanded base scope constraint-free, then place only the R02 scope
         # constraint in the counterfactual frame snapshot.
         basis_scope = replace(original_scope, relation_constraints=())
+        if not any(
+            item.semantic_ref == relation_ref and item.kind == "RELATION"
+            for item in basis_scope.semantic_domain.bindings
+        ):
+            relation_template = next(
+                item for item in basis_scope.semantic_domain.bindings
+                if item.kind == "RELATION"
+            )
+            r02_semantic_binding = SemanticBinding(
+                semantic_ref=relation_ref,
+                kind="RELATION",
+                version=relation_template.version,
+                signature_digest=digest({
+                    "schema": "lcse-r02-relation-semantic-binding/1",
+                    "relation_ref": relation_ref,
+                    "relation_kind": "ENVIRONMENT_EVOLUTION",
+                    "participant_refs": list(sorted(state["participants"])),
+                    "environment_parameter_boundary_digest": boundary.boundary_digest,
+                }),
+            )
+            basis_scope = replace(
+                basis_scope,
+                semantic_domain=replace(
+                    basis_scope.semantic_domain,
+                    bindings=tuple(sorted(
+                        (*basis_scope.semantic_domain.bindings, r02_semantic_binding),
+                        key=lambda item: item.semantic_ref,
+                    )),
+                ),
+            )
         base_rule_snapshot_digest = dict(basis_scope.parameter_digests)["rule_snapshot"]
         participant_refs = tuple(sorted(state["participants"]))
         participant_bindings = tuple(sorted(
