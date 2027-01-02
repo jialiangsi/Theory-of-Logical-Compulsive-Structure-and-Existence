@@ -8537,6 +8537,11 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             subject_ref=source_ref,
             semantic_fact_digest=baseline.projection_digest,
             certificate_node_ref="proof-node:000:r02-core-frame",
+            source_evidence_refs=tuple(sorted(set(
+                state["baseline_attestation"].identity_record.certificate_payload[
+                    "evidence_refs"
+                ]
+            ))),
             **relation_frame_binding_fields,
             expected_output_digest="0" * 64,
         )
