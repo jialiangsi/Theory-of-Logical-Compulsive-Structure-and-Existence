@@ -8712,6 +8712,12 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             ecological_proof_reference_attestations=attestations,
             ecological_counterfactual_frames=(source_core_frame,),
         )
+        category_verification_bundle = SimpleNamespace(
+            **{
+                **vars(verification_bundle),
+                "proof": category_source["proof"],
+            },
+        )
         assert state["profile"]._verify_local_proof_attestation(
             verification_bundle, core_attestation, state["NOW"],
         ) is True, state["profile"].last_local_proof_attestation_failure
@@ -8719,8 +8725,11 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             verification_bundle, baseline_attestation, state["NOW"],
         ) is True, state["profile"]._last_p_id_attestation_error
         assert state["profile"]._verify_local_proof_attestation(
-            verification_bundle, category_attestation, state["NOW"],
+            category_verification_bundle, category_attestation, state["NOW"],
         ) is True, state["profile"].last_local_proof_attestation_failure
+        assert state["profile"]._verify_p_id_attestation(
+            category_verification_bundle, category_baseline_attestation, state["NOW"],
+        ) is True, state["profile"]._last_p_id_attestation_error
 
         forged_baseline_record = replace(
             baseline_attestation.identity_record,
