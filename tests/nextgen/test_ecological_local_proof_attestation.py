@@ -8190,11 +8190,11 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
         assert denial_verification.status == "PROVEN", denial_verification
 
-        # Deliberately do not read the shared helper's expanded-A receipt here:
-        # it is R01 fixture scaffolding, not an R02 source identity or a
-        # substitute for a Γ1 counterfactual source-core denial proof. This
-        # digest is only a typed fixture observation used to exercise the
-        # nested Γ0 attestation edge; it is not an accepted breakage witness.
+        # Deliberately do not read the shared helper's expanded-A receipt:
+        # R02 source identity is fixed exclusively by the Γ0 P_ID receipt.
+        # The counterfactual Γ1 projection above is recomputed from the signed
+        # denial and environment-boundary evidence, then independently replayed
+        # by the P_ID denial verifier and the V6 subprocess checker.
         source_core_after_digest = digest({
             "schema": "lcse-r02-counterfactual-source-core-after/1",
             "source_ref": source_ref,
@@ -8456,6 +8456,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             evidence_snapshot=state["bundle_evidence_snapshot"],
             ecological_relation_artifacts=(),
             ecological_proof_reference_attestations=attestations,
+            ecological_counterfactual_frames=(source_core_frame,),
         )
         assert state["profile"]._verify_local_proof_attestation(
             verification_bundle, core_attestation, state["NOW"],
