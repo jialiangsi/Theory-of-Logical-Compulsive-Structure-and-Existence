@@ -8454,14 +8454,9 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             "participant_identity_bindings_digest": digest([
                 item.body() for item in participant_bindings
             ]),
-            "environment_derivation_binding_digest": digest({
-                "schema": "lcse-r02-source-environment-binding/1",
-                "source_ref": source_ref,
-                "successor_refs": list(successor_refs),
-                "parameter_boundary_digest": boundary.boundary_digest,
-            }),
-            "environment_source_ref": source_ref,
-            "environment_target_refs_digest": digest(list(successor_refs)),
+            # Schema/9 R02 binds the typed transition frame through the
+            # semantic-binding digest; R01's environment-derivation frame
+            # fields must remain absent on this discriminated path.
             "environment_parameter_boundary_digest": boundary.boundary_digest,
             "relation_constraint_element_refs_digest": digest([]),
             "relation_constraint_element_bindings_digest": digest([]),
