@@ -8336,8 +8336,12 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             created_at=state["NOW"].isoformat(),
             denied_constraint_ref=source_core_frame.denied_constraint_ref,
             source_core_frame=source_core_frame,
+            source_reference_node=baseline_reference_node,
         )
         assert source_core_denial_certificate.validate() == ()
+        assert source_core_denial_certificate.nodes[0].node_ref == (
+            baseline_reference_node.node_ref
+        )
         denial_assignment = source_core_denial_certificate.nodes[-1].output_structure[
             "assignment"
         ]
@@ -8494,7 +8498,6 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             semantic_role="PARTICIPANT_P_ID_IDENTITY",
             subject_ref=source_ref,
             semantic_fact_digest=baseline.projection_digest,
-            member_proof_refs=(state["baseline_binding"].proof_ref,),
             certificate_node_ref="proof-node:000:r02-core-frame",
             **relation_frame_binding_fields,
             expected_output_digest="0" * 64,
@@ -8816,9 +8819,15 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         assert transition.core_breakage_fact_digest == core_binding.semantic_fact_digest
         assert transition.category_alienation_fact_digest == category_binding.semantic_fact_digest
         assert core_source["certificate"].root_node_ref != baseline_reference_node.node_ref
-        assert any(
-            node.node_ref == baseline_binding.certificate_node_ref
-            for node in core_source["certificate"].nodes
+        assert core_source["certificate"].nodes[0].node_ref == baseline_reference_node.node_ref
+        assert core_source["certificate"].nodes[1].node_kind == "P_ID_COUNTERFACTUAL_DENIAL"
+        assert core_source["certificate"].nodes[-1].input_node_refs == (
+            baseline_reference_node.node_ref,
+            source_core_denial_certificate.nodes[-1].node_ref,
+        )
+        assert core_source["certificate"].nodes[-1].input_slot_refs == (
+            "slot:ecological-obligation:000",
+            "slot:ecological-obligation:001",
         )
         assert validate_proof_source_closure_graph(
             attestations,
