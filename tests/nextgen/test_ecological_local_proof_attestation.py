@@ -8567,32 +8567,25 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
         source_core_denial_certificate = build_p_id_counterfactual_denial_certificate_v2(
             proof_ref=core_proof_ref,
-            scope_digest=source_core_frame.base_scope_digest,
+            scope_digest=frame_scope.scope_digest,
             source_identity_certificate=source_identity_certificate,
             relation_ref=source_core_frame.relation_ref,
             denied_target_ref=source_ref,
-            counterfactual_contract_ref=source_core_witness_body[
-                "counterfactual_contract_ref"
-            ],
-            counterfactual_contract_payload={
-                "contract_ref": source_core_witness_body["counterfactual_contract_ref"],
-                "signature": "fixture-signature",
-            },
-            counterfactual_scope_digest=source_core_frame.scope_snapshot.scope_digest,
-            counterfactual_evidence_snapshot_digest=
-                source_core_frame.evidence_snapshot.snapshot_digest,
-            counterfactual_projection_digest=
-                source_core_frame.counterfactual_projection_digest,
-            candidate_language_digest=baseline.receipt.candidate_language_digest,
-            selected_predicate_refs=source_core_frame.selected_core_predicate_refs,
+            counterfactual_contract_ref=counterfactual_contract.contract_ref,
+            counterfactual_contract_payload=counterfactual_contract.to_payload(),
+            counterfactual_scope_digest=counterfactual_scope.scope_digest,
+            counterfactual_evidence_snapshot_digest=counterfactual_snapshot.snapshot_digest,
+            counterfactual_projection_digest=denial_projection.projection_digest,
+            candidate_language_digest=counterfactual_language_digest,
+            selected_predicate_refs=selected_core_predicate_refs,
             truth_table_digest=digest(truth_table),
-            denial_evidence_refs=source_core_frame.denial_evidence_refs,
+            denial_evidence_refs=(denial_evidence_ref,),
             evidence_refs=tuple(sorted(
                 set(source_identity_certificate.nodes[0].evidence_refs)
                 | set(source_core_frame.denial_evidence_refs)
             )),
             witness_body=source_core_witness_body,
-            checker_version="test-source-core-v1",
+            checker_version=baseline.receipt.checker_version,
             p_id_reference_rule_digest=state["rule_digests"][
                 "rule:lcse.ecological.proof_reference.p_id"
             ],
@@ -8603,6 +8596,9 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
         assert source_core_denial_certificate.validate() == ()
         assert source_core_denial_certificate.nodes[0] == baseline_reference_node
+        assert source_core_denial_certificate.nodes[-1].output_digest == (
+            initial_denial_node_output_digest
+        )
         final_denial_verification = PIdIdentityProofNodeVerifier(
             state["baseline_identity_service"],
         ).verify_counterfactual_denial_node(
