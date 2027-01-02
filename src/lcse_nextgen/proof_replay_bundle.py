@@ -1550,6 +1550,12 @@ class ProofReplayInputBundle:
                             obligation_witness_manifest_digest=assignment.get("obligation_witness_manifest_digest", ""),
                             semantic_fact_digest=assignment.get("semantic_fact_digest", ""),
                             semantic_binding_digest=assignment.get("semantic_binding_digest", ""),
+                            source_core_breakage_fact_digest=assignment.get(
+                                "source_core_breakage_fact_digest", "",
+                            ),
+                            source_category_alienation_fact_digest=assignment.get(
+                                "source_category_alienation_fact_digest", "",
+                            ),
                             source_root_output_digest=assignment.get("source_root_output_digest", ""),
                             source_evidence_refs=parent_node.evidence_refs,
                         )
