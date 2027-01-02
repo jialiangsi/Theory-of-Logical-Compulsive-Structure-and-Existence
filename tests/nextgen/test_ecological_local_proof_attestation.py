@@ -8328,20 +8328,51 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
         tasks = {item.proof_ref: item for item in plan.tasks}
 
-        def local_attestation(source, binding):
+        baseline_attestation = replace(
+            state["baseline_attestation"],
+            relation_ref=relation_ref,
+            parent_proof_ref=core_proof_ref,
+            binding=baseline_binding,
+            schema_version="lcse-ecological-proof-reference-attestation/4",
+        )
+
+        def local_attestation(
+            source, binding, *, nested_attestations=(), counterfactual_frames=(),
+        ):
             proof = source["proof"]
             contract = source["contract"]
             task = tasks[proof.proof_ref]
-            replay_digest = digest({
-                "proof_ref": proof.proof_ref,
-                "certificate_digest": proof.certificate_digest,
-                "source_scope_digest": proof.scope.scope_digest,
-                "target_contract_ref": contract.contract_ref,
-                "revalidation_plan_id": plan.plan_id,
-            })
+            replay_bundle = state["builder"].build(
+                plan,
+                task,
+                proof,
+                source["certificate"],
+                ecological_proof_reference_attestations=tuple(nested_attestations),
+                ecological_counterfactual_frames=tuple(counterfactual_frames),
+            )
+            decision = state["worker"].check_with_bundle(
+                plan,
+                task,
+                proof,
+                source["certificate"],
+                replay_bundle,
+                idempotency_key=task.task_id,
+                heartbeat=lambda: None,
+            )
+            if decision.status is not ProofRevalidationStatus.PASS:
+                from lcse_nextgen.proof_checker_worker import evaluate_bundle
+                diagnostic = evaluate_bundle(replay_bundle, state["pinned_profile"])
+                raise AssertionError(
+                    "R02_LOCAL_SOURCE_V6_REPLAY_FAILED|"
+                    + proof.proof_ref + "|"
+                    + getattr(state["pinned_profile"], "last_v6_failure_reason", "")
+                    + "|" + str(diagnostic)
+                )
+            assert decision.input_bundle_digest == replay_bundle.bundle_digest
+            replay_digest = replay_bundle.bundle_digest
             receipt = state["source_signer"].sign(
                 task,
-                status=ProofRevalidationStatus.PASS,
+                status=decision.status,
                 checker_version=state["source_checker_version"],
                 issued_at=(state["NOW"] - timedelta(minutes=1)).isoformat(),
                 expires_at=(state["NOW"] + timedelta(hours=1)).isoformat(),
@@ -8367,15 +8398,13 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 schema_version="lcse-ecological-proof-reference-attestation/4",
             )
 
-        core_attestation = local_attestation(core_source, core_binding)
-        category_attestation = local_attestation(category_source, category_binding)
-        baseline_attestation = replace(
-            state["baseline_attestation"],
-            relation_ref=relation_ref,
-            parent_proof_ref=core_proof_ref,
-            binding=baseline_binding,
-            schema_version="lcse-ecological-proof-reference-attestation/4",
+        core_attestation = local_attestation(
+            core_source,
+            core_binding,
+            nested_attestations=(baseline_attestation,),
+            counterfactual_frames=(source_core_frame,),
         )
+        category_attestation = local_attestation(category_source, category_binding)
         attestations = tuple(sorted(
             (baseline_attestation, core_attestation, category_attestation),
             key=lambda item: (
