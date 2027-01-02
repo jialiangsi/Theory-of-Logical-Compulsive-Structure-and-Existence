@@ -8376,19 +8376,83 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
         assert transition.validate() == ()
 
+        # This local source-proof frame is deliberately scoped to the R02
+        # source-core subunit. The complete schema/9 relation artifact later
+        # supplies the canonical R02 witness manifest and semantic binding.
+        successor_refs = tuple(ref for ref in participant_refs if ref != source_ref)
+        relation_frame_binding_fields = {
+            "relation_scope_basis_digest": frame_scope.relation_basis_digest,
+            "relation_evidence_snapshot_digest":
+                state["bundle_evidence_snapshot"].snapshot_digest,
+            "relation_rule_snapshot_digest": base_rule_snapshot_digest,
+            "relation_ref": relation_ref,
+            "relation_constraint_basis_digest":
+                r02_scope_constraint.relation_constraint_basis_digest,
+            "proof_target_assignment_digest":
+                r02_scope_constraint.proof_target_assignment_digest,
+            "participant_refs_digest": digest(list(participant_refs)),
+            "participant_identity_bindings_digest": digest([
+                item.body() for item in participant_bindings
+            ]),
+            "environment_derivation_binding_digest": digest({
+                "schema": "lcse-r02-source-environment-binding/1",
+                "source_ref": source_ref,
+                "successor_refs": list(successor_refs),
+                "parameter_boundary_digest": boundary.boundary_digest,
+            }),
+            "environment_source_ref": source_ref,
+            "environment_target_refs_digest": digest(list(successor_refs)),
+            "environment_parameter_boundary_digest": boundary.boundary_digest,
+            "relation_constraint_element_refs_digest": digest([]),
+            "relation_constraint_element_bindings_digest": digest([]),
+            "obligation_witness_manifest_digest": digest({
+                "schema": "lcse-r02-source-core-local-witness-manifest/1",
+                "relation_ref": relation_ref,
+                "source_ref": source_ref,
+                "source_core_semantic_fact_digest":
+                    source_core_frame.source_core_semantic_fact_digest,
+                "source_core_breakage_witness_digest":
+                    transition.source_core_breakage_witness_digest,
+                "source_category_transition_witness_digest":
+                    transition.source_category_transition_witness_digest,
+                "parameter_boundary_digest": boundary.boundary_digest,
+            }),
+            "semantic_binding_digest": digest({
+                "schema": "lcse-r02-source-core-local-semantic-binding/1",
+                "relation_ref": relation_ref,
+                "source_transition_result_digest": transition.content_digest,
+                "parameter_boundary_digest": boundary.boundary_digest,
+                "source_ref": source_ref,
+                "successor_refs": list(successor_refs),
+            }),
+        }
         # The exact Γ0 receipt is a typed child node of the R02 source-core
-        # proof. It is not the expanded-A receipt used by the shared R01 path.
+        # proof. Its reference node also carries the frozen relation-frame
+        # commitments consumed by the shared R02 obligation rule.
         baseline_binding_provisional = replace(
             state["baseline_binding"],
             semantic_role="PARTICIPANT_P_ID_IDENTITY",
             subject_ref=source_ref,
             semantic_fact_digest=baseline.projection_digest,
+            certificate_node_ref="proof-node:000:r02-core-frame",
+            **relation_frame_binding_fields,
             expected_output_digest="0" * 64,
         )
         baseline_binding = replace(
             baseline_binding_provisional,
             expected_output_digest=digest(_proof_reference_output(
                 baseline_binding_provisional,
+            )),
+        )
+        category_baseline_binding_provisional = replace(
+            baseline_binding,
+            certificate_node_ref="proof-node:000:r02-category-frame",
+            expected_output_digest="0" * 64,
+        )
+        category_baseline_binding = replace(
+            category_baseline_binding_provisional,
+            expected_output_digest=digest(_proof_reference_output(
+                category_baseline_binding_provisional,
             )),
         )
         baseline_reference_node = ProofCertificateNodeV2(
@@ -8429,7 +8493,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             semantic_fact_ref=relation_ref,
             semantic_fact_digest=transition.core_breakage_fact_digest,
         )
-        core_binding = _local_source_binding(
+        core_binding_provisional = _local_source_binding(
             core_source,
             "proof-node:two-pid-r02:relation-core-breakage",
             rule_digest=state["local_reference_digest"],
@@ -8437,6 +8501,30 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             semantic_role="R02_SOURCE_CORE_BREAKAGE",
             subject_ref=source_ref,
             semantic_fact_digest=transition.core_breakage_fact_digest,
+        )
+        core_binding_frame_provisional = replace(
+            core_binding_provisional,
+            **relation_frame_binding_fields,
+            expected_output_digest="0" * 64,
+        )
+        core_binding = replace(
+            core_binding_frame_provisional,
+            expected_output_digest=digest(_proof_reference_output(
+                core_binding_frame_provisional,
+            )),
+        )
+        category_baseline_reference_node = ProofCertificateNodeV2(
+            node_ref=category_baseline_binding.certificate_node_ref,
+            rule_ref=category_baseline_binding.rule_ref,
+            rule_version=category_baseline_binding.rule_version,
+            rule_digest=category_baseline_binding.rule_digest,
+            input_node_refs=(),
+            input_slot_refs=(),
+            claim_ref=state["scope"].claim_ref,
+            evidence_refs=category_baseline_binding.source_evidence_refs,
+            assumption_refs=(),
+            output_structure=_proof_reference_output(category_baseline_binding),
+            output_digest=category_baseline_binding.expected_output_digest,
         )
         category_source = _build_local_source(
             state["scope"],
@@ -8448,13 +8536,15 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             rule_digests=state["rule_digests"],
             claim_ref=state["scope"].claim_ref,
             root_rule_ref=state["r02_obligation_rule_refs"]["SOURCE_CATEGORICAL_ALIENATION"],
+            extra_nodes=(category_baseline_reference_node,),
+            evidence_refs=category_baseline_binding.source_evidence_refs,
             semantic_role="R02_SOURCE_CATEGORICAL_ALIENATION",
             subject_ref=source_ref,
             semantic_fact_kind="R02_SOURCE_CATEGORICAL_ALIENATION",
             semantic_fact_ref=relation_ref,
             semantic_fact_digest=transition.category_alienation_fact_digest,
         )
-        category_binding = _local_source_binding(
+        category_binding_provisional = _local_source_binding(
             category_source,
             "proof-node:two-pid-r02:relation-category-alienation",
             rule_digest=state["local_reference_digest"],
@@ -8462,6 +8552,17 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             semantic_role="R02_SOURCE_CATEGORICAL_ALIENATION",
             subject_ref=source_ref,
             semantic_fact_digest=transition.category_alienation_fact_digest,
+        )
+        category_binding_frame_provisional = replace(
+            category_binding_provisional,
+            **relation_frame_binding_fields,
+            expected_output_digest="0" * 64,
+        )
+        category_binding = replace(
+            category_binding_frame_provisional,
+            expected_output_digest=digest(_proof_reference_output(
+                category_binding_frame_provisional,
+            )),
         )
 
         historical = tuple(state["historical_proofs"])
