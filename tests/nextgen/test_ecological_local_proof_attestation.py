@@ -7732,7 +7732,9 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         EcologicalSourceCoreCounterfactualFrameV1,
         _hydrate, _jsonable,
     )
-    from lcse_nextgen.proof_certificate_v2 import ProofCertificateNodeV2
+    from lcse_nextgen.proof_certificate_v2 import (
+        ProofCertificateNodeV2, build_p_id_counterfactual_denial_certificate_v2,
+    )
     from lcse_nextgen.proof_revalidation import (
         ProofRevalidationStatus, build_proof_revalidation_plan,
     )
