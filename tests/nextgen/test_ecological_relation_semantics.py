@@ -1661,25 +1661,121 @@ def test_r01_role_subject_coverage_is_derived_from_typed_element_contract():
 
 
 
-def _r02_source_transition_result(source_ref, source_identity_digest, boundary, core_breakage_ref, category_alienation_ref):
+def _r02_source_category_witness_fixture(
+    source_ref, source_identity_digest, boundary, core_breakage_ref,
+    category_alienation_ref, source_identity_receipt_ref=None,
+):
+    from lcse_nextgen.relation_semantics import EcologicalSourceCategoryAlienationWitnessV1
+
+    receipt_ref = source_identity_receipt_ref or (
+        "p-id-receipt-sha256:" + digest({
+            "source_ref": source_ref,
+            "source_identity_digest": source_identity_digest,
+        })
+    )
+    source_identity_proof_ref = (
+        "proof:p-id:" + receipt_ref.removeprefix("p-id-receipt-sha256:")
+    )
+    contract_ref = "ps-identity-contract-sha256:" + digest({
+        "source_ref": source_ref,
+        "boundary_digest": boundary.boundary_digest,
+    })
+    assignment = {
+        "source_identity_proof_ref": source_identity_proof_ref,
+        "source_identity_receipt_ref": receipt_ref,
+        "source_identity_projection_digest": source_identity_digest,
+        "counterfactual_selected_predicate_refs_digest": digest((
+            "predicate:r02:source-core",
+            "predicate:r02:source-support",
+        )),
+        "denied_constraint_ref": "constraint:p-id-core:" + digest({
+            "source_ref": source_ref,
+        }),
+        "denied_core_predicate_ref": "predicate:r02:source-core",
+        "counterfactual_contract_ref": contract_ref,
+        "counterfactual_contract_payload_digest": digest({
+            "contract_ref": contract_ref,
+            "signature": "semantic-fixture-signature",
+        }),
+        "counterfactual_scope_digest": digest({
+            "schema": "r02-fixture-counterfactual-scope/1",
+            "source_ref": source_ref,
+        }),
+        "counterfactual_evidence_snapshot_digest":
+            boundary.expanded_evidence_snapshot_digest,
+        "counterfactual_projection_digest": digest({
+            "schema": "r02-fixture-counterfactual-projection/1",
+            "source_ref": source_ref,
+        }),
+        "counterfactual_truth_table_digest": digest({
+            "schema": "r02-fixture-counterfactual-truth-table/1",
+            "source_ref": source_ref,
+        }),
+        "denial_evidence_refs_digest": digest((
+            "evidence:r02:source-core-denial",
+        )),
+        "environment_parameter_boundary_digest": boundary.boundary_digest,
+    }
+    denial_output = {
+        "structure_ref": "structure:" + source_ref,
+        "assignment": assignment,
+        "effect": "P_ID_COUNTERFACTUAL_DENIAL_PROVEN",
+    }
+    witness = EcologicalSourceCategoryAlienationWitnessV1.create(
+        source_ref=source_ref,
+        logic_layer_ref=boundary.logic_layer_ref,
+        source_identity_before_digest=source_identity_digest,
+        source_identity_receipt_ref=receipt_ref,
+        source_core_predicate_refs_digest=
+            assignment["counterfactual_selected_predicate_refs_digest"],
+        denied_constraint_ref=assignment["denied_constraint_ref"],
+        denied_core_predicate_ref=assignment["denied_core_predicate_ref"],
+        counterfactual_contract_ref=contract_ref,
+        counterfactual_contract_payload_digest=
+            assignment["counterfactual_contract_payload_digest"],
+        counterfactual_scope_digest=assignment["counterfactual_scope_digest"],
+        counterfactual_evidence_snapshot_digest=
+            assignment["counterfactual_evidence_snapshot_digest"],
+        counterfactual_projection_digest=assignment["counterfactual_projection_digest"],
+        counterfactual_truth_table_digest=assignment["counterfactual_truth_table_digest"],
+        denial_evidence_refs_digest=assignment["denial_evidence_refs_digest"],
+        environment_parameter_boundary_digest=boundary.boundary_digest,
+        source_core_breakage_proof_ref=core_breakage_ref,
+        source_core_denial_node_output_digest=digest(denial_output),
+        source_category_alienation_proof_ref=category_alienation_ref,
+    )
+    return witness, denial_output, receipt_ref
+
+
+def _r02_source_transition_result(
+    source_ref, source_identity_digest, boundary, core_breakage_ref,
+    category_alienation_ref, source_identity_receipt_ref=None,
+):
+    witness, denial_output, _receipt_ref = _r02_source_category_witness_fixture(
+        source_ref, source_identity_digest, boundary, core_breakage_ref,
+        category_alienation_ref, source_identity_receipt_ref,
+    )
     return EcologicalEnvironmentEvolutionSourceTransitionResultV1(
         source_ref=source_ref,
         source_identity_before_digest=source_identity_digest,
         source_core_before_digest=source_identity_digest,
         source_core_after_digest=digest({
-            "source_ref": source_ref, "after_core": "broken",
-            "boundary": boundary.boundary_digest,
+            "schema": "lcse-r02-source-core-after/1",
+            "source_ref": source_ref,
+            "counterfactual_projection_digest":
+                denial_output["assignment"]["counterfactual_projection_digest"],
+            "denied_core_predicate_ref":
+                denial_output["assignment"]["denied_core_predicate_ref"],
         }),
-        source_category_before_ref="category:source:baseline",
-        source_category_after_ref="category:source:alienated",
+        source_category_before_ref=witness.source_category_before_ref,
+        source_category_after_ref=witness.source_category_after_ref,
         source_core_breakage_witness_digest=digest({
-            "source_ref": source_ref, "witness": "former-minimum-core-no-longer-complete",
-            "boundary": boundary.boundary_digest,
+            "schema": "lcse-r02-source-core-breakage-witness/1",
+            "source_ref": source_ref,
+            "denial_node_output_digest": witness.source_core_denial_node_output_digest,
+            "environment_parameter_boundary_digest": boundary.boundary_digest,
         }),
-        source_category_transition_witness_digest=digest({
-            "source_ref": source_ref, "witness": "category-identity-alienation",
-            "boundary": boundary.boundary_digest,
-        }),
+        source_category_transition_witness_digest=witness.content_digest,
         logic_layer_ref=boundary.logic_layer_ref,
         source_core_breakage_proof_ref=core_breakage_ref,
         source_category_alienation_proof_ref=category_alienation_ref,
