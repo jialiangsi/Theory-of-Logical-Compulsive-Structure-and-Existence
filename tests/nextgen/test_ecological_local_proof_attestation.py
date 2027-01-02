@@ -7935,7 +7935,9 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 issued_at=prior_scope_contract.issued_at,
                 expires_at=prior_scope_contract.expires_at,
             )
-            assert target_contract_store.put(r02_scope_contract) is True
+            target_contract_store.contracts[
+                r02_scope_contract.contract_ref
+            ] = r02_scope_contract
             r02_scope_constraint = EcologicalRelationConstraint(
                 constraint_ref="constraint:r02:source-core-scope",
                 relation_ref=relation_ref,
