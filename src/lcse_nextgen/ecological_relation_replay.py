@@ -141,6 +141,8 @@ class EcologicalProofReferenceBinding:
     source_root_output_digest: str = ""
     source_evidence_refs: tuple[str, ...] = ()
     semantic_binding_digest: str = ""
+    source_core_breakage_fact_digest: str = ""
+    source_category_alienation_fact_digest: str = ""
 
     def body(self) -> dict[str, Any]:
         body = {
@@ -191,6 +193,10 @@ class EcologicalProofReferenceBinding:
             relation_frame["obligation_witness_manifest_digest"] = self.obligation_witness_manifest_digest
         if self.semantic_binding_digest:
             relation_frame["semantic_binding_digest"] = self.semantic_binding_digest
+        if self.source_core_breakage_fact_digest:
+            relation_frame["source_core_breakage_fact_digest"] = self.source_core_breakage_fact_digest
+        if self.source_category_alienation_fact_digest:
+            relation_frame["source_category_alienation_fact_digest"] = self.source_category_alienation_fact_digest
         if any(relation_frame.values()):
             body.update(relation_frame)
         return body
@@ -241,6 +247,16 @@ class EcologicalProofReferenceBinding:
             issues.append("ECOLOGICAL_PROOF_REFERENCE_WITNESS_MANIFEST_DIGEST_INVALID")
         if self.semantic_binding_digest and not _sha(self.semantic_binding_digest):
             issues.append("ECOLOGICAL_PROOF_REFERENCE_SEMANTIC_BINDING_DIGEST_INVALID")
+        if (
+            self.source_core_breakage_fact_digest
+            and not _sha(self.source_core_breakage_fact_digest)
+        ):
+            issues.append("ECOLOGICAL_PROOF_REFERENCE_SOURCE_CORE_FACT_DIGEST_INVALID")
+        if (
+            self.source_category_alienation_fact_digest
+            and not _sha(self.source_category_alienation_fact_digest)
+        ):
+            issues.append("ECOLOGICAL_PROOF_REFERENCE_SOURCE_CATEGORY_FACT_DIGEST_INVALID")
         common_relation_frame = (
             self.relation_ref,
             self.relation_constraint_basis_digest,
@@ -259,6 +275,10 @@ class EcologicalProofReferenceBinding:
             self.semantic_binding_digest,
             self.obligation_witness_manifest_digest,
         )
+        r02_source_fact_frame = (
+            self.source_core_breakage_fact_digest,
+            self.source_category_alienation_fact_digest,
+        )
         if any(common_relation_frame) or any(r01_environment_frame) or self.semantic_binding_digest or self.environment_parameter_boundary_digest:
             r01_frame_present = any(r01_environment_frame)
             # Schema/8 R01 also carries a witness-manifest digest, but has no
@@ -271,6 +291,7 @@ class EcologicalProofReferenceBinding:
                 or (schema9_frame_present and (
                     not all(schema9_semantic_frame)
                     or not _sha(self.environment_parameter_boundary_digest)
+                    or not all(_sha(item) for item in r02_source_fact_frame)
                 ))
                 or (self.obligation_witness_manifest_digest and not (r01_frame_present or schema9_frame_present))
                 or (r01_frame_present and schema9_frame_present)
@@ -424,6 +445,10 @@ def ecological_proof_reference_output_v2(
             assignment["obligation_witness_manifest_digest"] = binding.obligation_witness_manifest_digest
         if binding.semantic_binding_digest:
             assignment["semantic_binding_digest"] = binding.semantic_binding_digest
+        if binding.source_core_breakage_fact_digest:
+            assignment["source_core_breakage_fact_digest"] = binding.source_core_breakage_fact_digest
+        if binding.source_category_alienation_fact_digest:
+            assignment["source_category_alienation_fact_digest"] = binding.source_category_alienation_fact_digest
     return {
         "structure_ref": "structure:proof-reference",
         "assignment": assignment,
