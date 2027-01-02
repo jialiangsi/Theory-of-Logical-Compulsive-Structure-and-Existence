@@ -1545,7 +1545,7 @@ class ProofReplayInputBundle:
                             semantic_fact_digest=assignment.get("semantic_fact_digest", ""),
                             semantic_binding_digest=assignment.get("semantic_binding_digest", ""),
                             source_root_output_digest=assignment.get("source_root_output_digest", ""),
-                            source_evidence_refs=tuple(assignment.get("source_evidence_refs", ())),
+                            source_evidence_refs=parent_node.evidence_refs,
                         )
                     except (KeyError, TypeError, ValueError):
                         issues.append("PROOF_REPLAY_BUNDLE_COUNTERFACTUAL_SOURCE_BINDING_INVALID")
