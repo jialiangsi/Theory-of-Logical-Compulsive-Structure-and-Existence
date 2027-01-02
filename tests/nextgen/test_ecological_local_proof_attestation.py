@@ -9204,6 +9204,14 @@ def test_shared_v6_fixture_registers_r02_evolution_profile_without_parallel_engi
         published_refs = {"rule:" + rule.rule_id for rule in state["rule_snapshot"].rules}
         assert set(state["r02_obligation_rule_refs"].values()).issubset(published_refs)
         assert state["r02_root_rule_ref"] in published_refs
+        assert set(state["r02_local_source_root_rule_refs"].values()).issubset(published_refs)
+        assert set(state["r02_local_source_root_rule_refs"].values()).isdisjoint(
+            set(state["r02_obligation_rule_refs"].values())
+        )
+        assert all(
+            state["published_expression_by_rule"][rule_ref].effect == "LOCAL_PROOF:PROVEN"
+            for rule_ref in state["r02_local_source_root_rule_refs"].values()
+        )
         assert set(state["r02_obligation_kinds"]) == set(
             state["profile"].ecological_rule_profiles["ENVIRONMENT_EVOLUTION"]
         )
