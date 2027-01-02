@@ -2291,6 +2291,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             input_slot_overrides=(
                 {
                     1: {
+                        "required_effects": ("P_ID_COUNTERFACTUAL_DENIAL_PROVEN",),
                         "required_proof_reference_source_kinds": (),
                         "required_structure_refs": ("structure:object:a",),
                         "optional": False,
@@ -8964,6 +8965,15 @@ def test_shared_v6_fixture_registers_r02_evolution_profile_without_parallel_engi
         assert state["r02_root_expression"].effect == (
             "ECOLOGICAL_RELATION:ENVIRONMENT_EVOLUTION:PROVEN"
         )
+        source_core_expression = state["r02_obligation_expressions"][
+            state["r02_obligation_rule_refs"]["SOURCE_CORE_BREAKAGE"]
+        ]
+        source_core_slot = source_core_expression.input_slots[1]
+        assert source_core_slot.required_effects == (
+            "P_ID_COUNTERFACTUAL_DENIAL_PROVEN",
+        )
+        assert source_core_slot.required_proof_reference_source_kinds == ()
+        assert source_core_slot.required_structure_refs == ("structure:object:a",)
         return True
 
     _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
