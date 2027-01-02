@@ -2705,7 +2705,7 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
             successor_ref: (contracts[successor_ref], records[successor_ref]),
         },
         "artifact": artifact,
-        "proof_reference_attestations": (baseline_attestation,),
+        "proof_reference_attestations": attestations,
         "verified_proof_refs": local_refs,
         "verified_p_id_receipt_refs": tuple(sorted((
             records[source_ref].receipt.receipt_ref,
@@ -2922,7 +2922,7 @@ def test_r02_admission_reads_source_p_id_at_gamma0_and_successor_at_gamma1():
         expanded_scope,
         expanded_scope.tenant_ref,
         NOW,
-        proof_reference_attestations=attestations,
+        proof_reference_attestations=(baseline_attestation,),
     )
     expected_refs = tuple(sorted(item.proof_ref for item in identity_bindings))
     assert verified == expected_refs
