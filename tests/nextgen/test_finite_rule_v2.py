@@ -403,3 +403,70 @@ def test_finite_rule_v3_rejects_untrusted_source_kind_and_malformed_member_refs(
     assert evaluate_finite_rule_v3(document, {"slot:source": valid}).status is CheckStatus.PASS
     malformed = {**valid, "assignment": {**valid["assignment"], "member_proof_refs": ["not-a-proof-ref"]}}
     assert evaluate_finite_rule_v3(document, {"slot:source": malformed}).status is CheckStatus.FAIL
+
+
+def test_finite_rule_v3_unions_optional_member_refs_from_typed_proof_leaves():
+    from lcse_nextgen.finite_rule_v2 import (
+        FiniteRuleExpressionV3, FiniteRuleInputSlotV3, FiniteRuleOutputBindingV3,
+        evaluate_finite_rule_v3,
+    )
+    document = FiniteRuleExpressionV3(
+        "finite-rule/3",
+        (
+            FiniteRuleInputSlotV3(
+                "slot:identity",
+                required_proof_reference_source_kinds=("P_ID_RECEIPT",),
+                required_structure_refs=("structure:object:a",),
+            ),
+            FiniteRuleInputSlotV3(
+                "slot:denial",
+                required_effects=("P_ID_COUNTERFACTUAL_DENIAL_PROVEN",),
+                required_structure_refs=("structure:object:a",),
+            ),
+        ),
+        (("condition_gate", (True,)),),
+        {"op": "const", "value": "structure:relation:source-core"},
+        (
+            FiniteRuleOutputBindingV3(
+                "condition_gate", "boolean", {"op": "const", "value": True},
+            ),
+            FiniteRuleOutputBindingV3(
+                "member_proof_refs", "string_list",
+                {"op": "union", "path": "assignment.member_proof_refs"},
+            ),
+        ),
+        {"op": "eq", "field": "condition_gate", "value": True},
+        "ECOLOGICAL_OBLIGATION:SOURCE_CORE_BREAKAGE:PROVEN",
+    )
+    inputs = {
+        "slot:identity": {
+            "structure_ref": "structure:object:a",
+            "assignment": {
+                "proof_ref": "proof:gamma0:source-a",
+                "source_kind": "P_ID_RECEIPT",
+                "member_proof_refs": ["proof:gamma0:source-a"],
+            },
+            "effect": "ECOLOGICAL_PROOF_REFERENCE:proof:gamma0:source-a:PROVEN",
+        },
+        "slot:denial": {
+            "structure_ref": "structure:object:a",
+            "assignment": {
+                "denial_mode": "SOURCE_CORE_BREAKAGE",
+                "denied_target_ref": "object:a",
+            },
+            "effect": "P_ID_COUNTERFACTUAL_DENIAL_PROVEN",
+        },
+    }
+    result = evaluate_finite_rule_v3(document, inputs)
+    assert result.status is CheckStatus.PASS
+    assert result.output["assignment"]["member_proof_refs"] == [
+        "proof:gamma0:source-a",
+    ]
+    malformed = {
+        **inputs,
+        "slot:denial": {
+            **inputs["slot:denial"],
+            "assignment": {"member_proof_refs": ["not-a-proof-ref"]},
+        },
+    }
+    assert evaluate_finite_rule_v3(document, malformed).status is CheckStatus.FAIL
