@@ -7780,6 +7780,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
         from lcse_nextgen.ps_identity_sources import (
             EvidenceBackedPSReductionSourceResolver,
+            InMemoryPSIdentityTargetContractStore,
         )
         from test_ecological_environment_derivation import _contract_for
 
