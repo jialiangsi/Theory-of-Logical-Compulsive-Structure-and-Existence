@@ -897,6 +897,16 @@ class HMACReferenceTrustProfile:
                     and relation_matches
                     and identity_targets_match
                 )
+        semantic_fact_bound = (
+            attestation.binding.semantic_role not in {
+                "R02_SOURCE_CORE_BREAKAGE",
+                "R02_SOURCE_CATEGORICAL_ALIENATION",
+            }
+            or (
+                assignment.get("semantic_fact_digest")
+                == attestation.binding.semantic_fact_digest
+            )
+        )
         if (
             contract.tenant_ref != proof.scope.tenant_ref
             or contract.scope_id != proof.scope.scope_id
@@ -906,6 +916,7 @@ class HMACReferenceTrustProfile:
             or contract.expected_effect != root.output_structure.get("effect")
             or contract.expected_assignment_digest != digest(assignment)
             or (bool(attestation.binding.semantic_role) and not role_subject_bound)
+            or not semantic_fact_bound
             or tuple(contract.required_assumption_refs) != tuple(certificate.assumption_refs)
             or not self.target_contract_verifier.verify(contract, now=now)
         ):
