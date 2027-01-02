@@ -990,7 +990,8 @@ class FiniteRuleCompositionalCertificateChecker:
                     "relation_constraint_element_bindings_digest",
                     "obligation_witness_manifest_digest",
                     "semantic_role", "subject_ref", "semantic_fact_digest",
-                    "source_root_output_digest", "source_evidence_refs",
+                    "semantic_binding_digest", "source_root_output_digest",
+                    "source_evidence_refs",
                     "member_proof_refs",
                 }
                 optional_digest_fields = {
@@ -1005,7 +1006,7 @@ class FiniteRuleCompositionalCertificateChecker:
                     "environment_parameter_boundary_digest",
                     "relation_constraint_element_refs_digest",
                     "relation_constraint_element_bindings_digest",
-                    "obligation_witness_manifest_digest",
+                    "obligation_witness_manifest_digest", "semantic_binding_digest",
                 }
                 digest_fields = {
                     "source_scope_digest", "source_certificate_digest",
