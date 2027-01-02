@@ -8823,14 +8823,14 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             state["NOW"],
             rule_digests=state["rule_digests"],
             claim_ref=base_scope.claim_ref,
-            root_rule_ref=state["r02_obligation_rule_refs"]["SOURCE_CORE_BREAKAGE"],
+            root_rule_ref=state["r02_local_source_root_rule_refs"]["SOURCE_CORE_BREAKAGE"],
             extra_nodes=source_core_denial_certificate.nodes,
             input_slot_refs=(
                 "slot:ecological-obligation:000",
                 "slot:ecological-obligation:001",
             ),
-            root_expression=state["r02_obligation_expressions"][
-                state["r02_obligation_rule_refs"]["SOURCE_CORE_BREAKAGE"]
+            root_expression=state["r02_local_source_root_expressions"][
+                "SOURCE_CORE_BREAKAGE"
             ],
             evidence_refs=tuple(sorted(
                 set(baseline_binding.source_evidence_refs)
@@ -8871,10 +8871,10 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             state["NOW"],
             rule_digests=state["rule_digests"],
             claim_ref=base_scope.claim_ref,
-            root_rule_ref=state["r02_obligation_rule_refs"]["SOURCE_CATEGORICAL_ALIENATION"],
+            root_rule_ref=state["r02_local_source_root_rule_refs"]["SOURCE_CATEGORICAL_ALIENATION"],
             input_slot_refs=("slot:ecological-obligation:000",),
-            root_expression=state["r02_obligation_expressions"][
-                state["r02_obligation_rule_refs"]["SOURCE_CATEGORICAL_ALIENATION"]
+            root_expression=state["r02_local_source_root_expressions"][
+                "SOURCE_CATEGORICAL_ALIENATION"
             ],
             evidence_refs=tuple(sorted(set(core_source["proof"].evidence_refs))),
             semantic_role="R02_SOURCE_CATEGORICAL_ALIENATION",
