@@ -916,8 +916,17 @@ class FiniteRuleCompositionalCertificateChecker:
             )
             if len(source_core_frames) == 1:
                 source_core_frame = source_core_frames[0]
+                try:
+                    source_base_scope = self.scope_snapshot_provider.get_scope_snapshot_by_ref(
+                        plan.new_scope.open_domain_scope_snapshot_ref,
+                    )
+                except Exception:
+                    source_base_scope = None
+                if source_base_scope is None or source_base_scope.validate():
+                    self.last_failure_reason = "R02_SOURCE_CORE_BASE_SCOPE_UNAVAILABLE"
+                    return self._decision(proof, certificate, ProofRevalidationStatus.INCONCLUSIVE)
                 scoped_constraints = tuple(
-                    item for item in source_core_frame.scope_snapshot.relation_constraints
+                    item for item in source_base_scope.relation_constraints
                     if isinstance(item, EcologicalRelationConstraint)
                     and item.relation_ref == source_core_frame.relation_ref
                 )
@@ -933,7 +942,7 @@ class FiniteRuleCompositionalCertificateChecker:
                     "proof_target_assignment_digest":
                         scoped_constraint.proof_target_assignment_digest,
                     "relation_scope_basis_digest":
-                        source_core_frame.scope_snapshot.relation_basis_digest,
+                        source_base_scope.relation_basis_digest,
                     "relation_evidence_snapshot_digest": source_snapshot.snapshot_digest,
                     "relation_rule_snapshot_digest": dict(
                         plan.new_scope.parameter_digests
