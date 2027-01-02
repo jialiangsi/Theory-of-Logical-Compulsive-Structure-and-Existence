@@ -8804,6 +8804,12 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             # Register the exact source-proof scope and contract in the existing
             # V6 stores; the source builder adds both to the parent scope.
             scope_provider = state["builder"].scope_snapshot_provider
+            # Register both committed scope boundaries: the original
+            # relation scope used by the replay plan and the narrower
+            # local-proof scope carrying its signed source contract.
+            scope_provider.snapshots[
+                "open-domain-scope-sha256:" + base_scope.scope_digest
+            ] = base_scope
             source_scope_snapshot = source["scope_snapshot"]
             scope_provider.snapshots[
                 "open-domain-scope-sha256:" + source_scope_snapshot.scope_digest
