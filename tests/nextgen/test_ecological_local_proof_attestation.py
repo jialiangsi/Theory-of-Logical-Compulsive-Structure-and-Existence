@@ -8584,6 +8584,13 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             binding=baseline_binding,
             schema_version="lcse-ecological-proof-reference-attestation/4",
         )
+        category_baseline_attestation = replace(
+            state["baseline_attestation"],
+            relation_ref=relation_ref,
+            parent_proof_ref=category_proof_ref,
+            binding=category_baseline_binding,
+            schema_version="lcse-ecological-proof-reference-attestation/4",
+        )
 
         def local_attestation(
             source, binding, *, nested_attestations=(), counterfactual_frames=(),
@@ -8653,9 +8660,17 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             nested_attestations=(baseline_attestation,),
             counterfactual_frames=(source_core_frame,),
         )
-        category_attestation = local_attestation(category_source, category_binding)
+        category_attestation = local_attestation(
+            category_source,
+            category_binding,
+            nested_attestations=(category_baseline_attestation,),
+            counterfactual_frames=(source_core_frame,),
+        )
         attestations = tuple(sorted(
-            (baseline_attestation, core_attestation, category_attestation),
+            (
+                baseline_attestation, category_baseline_attestation,
+                core_attestation, category_attestation,
+            ),
             key=lambda item: (
                 item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
             ),
