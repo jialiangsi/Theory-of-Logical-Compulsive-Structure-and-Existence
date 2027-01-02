@@ -414,13 +414,13 @@ def test_finite_rule_v3_unions_optional_member_refs_from_typed_proof_leaves():
         "finite-rule/3",
         (
             FiniteRuleInputSlotV3(
-                "slot:identity",
-                required_proof_reference_source_kinds=("P_ID_RECEIPT",),
+                "slot:denial",
+                required_effects=("P_ID_COUNTERFACTUAL_DENIAL_PROVEN",),
                 required_structure_refs=("structure:object:a",),
             ),
             FiniteRuleInputSlotV3(
-                "slot:denial",
-                required_effects=("P_ID_COUNTERFACTUAL_DENIAL_PROVEN",),
+                "slot:identity",
+                required_proof_reference_source_kinds=("P_ID_RECEIPT",),
                 required_structure_refs=("structure:object:a",),
             ),
         ),
