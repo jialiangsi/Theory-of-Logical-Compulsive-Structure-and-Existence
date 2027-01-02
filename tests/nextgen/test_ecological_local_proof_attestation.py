@@ -2276,6 +2276,16 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             include_witness_manifest=True,
             witness_subject_from_first_input=True,
             include_semantic_binding_digest=True,
+            input_slot_overrides=(
+                {
+                    1: {
+                        "required_proof_reference_source_kinds": (),
+                        "required_structure_refs": ("structure:object:a",),
+                        "optional": False,
+                    },
+                }
+                if kind == "SOURCE_CORE_BREAKAGE" else None
+            ),
         )
         for kind, rule_ref in r02_obligation_rule_refs.items()
     }
