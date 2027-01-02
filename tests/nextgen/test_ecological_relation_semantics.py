@@ -2503,6 +2503,24 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
         nodes=(root_node,),
         validate=lambda: (),
     )
+    baseline_reference_node_ref = "proof-node:semantic-r02-baseline-reference"
+    baseline_reference_output = {
+        "structure_ref": "structure:proof-reference",
+        "assignment": {
+            "proof_ref": source_proof_ref,
+            "source_kind": "P_ID_RECEIPT",
+            "participant_ref": source_ref,
+            "source_receipt_ref": category_source_receipt_ref,
+        },
+        "effect": "ECOLOGICAL_PROOF_REFERENCE:" + source_proof_ref + ":PROVEN",
+    }
+    baseline_reference_node = SimpleNamespace(
+        node_ref=baseline_reference_node_ref,
+        node_kind="FINITE_RULE",
+        input_node_refs=(),
+        output_structure=baseline_reference_output,
+        output_digest=digest(baseline_reference_output),
+    )
     baseline_attestation = SimpleNamespace(
         relation_ref=relation_ref,
         parent_proof_ref=refs["source_breakage"],
@@ -2512,12 +2530,168 @@ def test_r02_semantic_evaluator_proves_typed_manifest_from_gamma0_and_gamma1_p_i
             semantic_role="PARTICIPANT_P_ID_IDENTITY",
             subject_ref=source_ref,
             proof_ref=source_proof_ref,
+            source_receipt_ref=category_source_receipt_ref,
+            certificate_node_ref=baseline_reference_node_ref,
         ),
         source_scope_snapshot=baseline_scope,
         source_evidence_snapshot=evidence_snapshot,
         identity_contract=contracts[source_ref],
         identity_record=records[source_ref],
         validate=lambda: (),
+    )
+
+    core_root_output = {
+        "assignment": {
+            "semantic_role": "R02_SOURCE_CORE_BREAKAGE",
+            "semantic_fact_digest":
+                frame.source_transition_result.core_breakage_fact_digest,
+        },
+        "effect": "LOCAL_PROOF:PROVEN",
+    }
+    core_root_node = SimpleNamespace(
+        node_ref="proof-node:semantic-r02-core-root",
+        node_kind="FINITE_RULE",
+        input_node_refs=(baseline_reference_node_ref, "proof-node:semantic-r02-denial"),
+        output_structure=core_root_output,
+        output_digest=digest(core_root_output),
+    )
+    source_core_denial_node = SimpleNamespace(
+        node_ref="proof-node:semantic-r02-denial",
+        node_kind="P_ID_COUNTERFACTUAL_DENIAL",
+        input_node_refs=(baseline_reference_node_ref,),
+        output_structure=category_denial_output,
+        output_digest=digest(category_denial_output),
+    )
+    core_certificate_digest = digest({
+        "proof_ref": refs["source_breakage"],
+        "node_output_digests": (
+            baseline_reference_node.output_digest,
+            source_core_denial_node.output_digest,
+            core_root_node.output_digest,
+        ),
+    })
+    core_certificate = SimpleNamespace(
+        proof_ref=refs["source_breakage"],
+        nodes=(baseline_reference_node, source_core_denial_node, core_root_node),
+        root_node_ref=core_root_node.node_ref,
+        certificate_digest=core_certificate_digest,
+        validate=lambda: (),
+    )
+    category_core_reference_node_ref = "proof-node:semantic-r02-category-core-reference"
+    core_attestation_binding = SimpleNamespace(
+        proof_ref=refs["source_breakage"],
+        source_kind="LOCAL_PROOF_CERTIFICATE",
+        semantic_role="R02_SOURCE_CORE_BREAKAGE",
+        subject_ref=source_ref,
+        semantic_fact_digest=frame.source_transition_result.core_breakage_fact_digest,
+        source_certificate_digest=core_certificate_digest,
+        source_root_output_digest=core_root_node.output_digest,
+        certificate_node_ref=category_core_reference_node_ref,
+    )
+    core_source_proof = SimpleNamespace(
+        proof_ref=refs["source_breakage"],
+        dependency_refs=(),
+        certificate_digest=core_certificate_digest,
+    )
+    core_attestation = SimpleNamespace(
+        relation_ref=relation_ref,
+        parent_proof_ref="",
+        binding=core_attestation_binding,
+        source_proof=core_source_proof,
+        source_certificate=core_certificate,
+        source_target_contract=SimpleNamespace(required_proof_refs=()),
+        validate=lambda: (),
+    )
+    nested_core_attestation = SimpleNamespace(
+        relation_ref=relation_ref,
+        parent_proof_ref=refs["source_alienation"],
+        binding=core_attestation_binding,
+        source_proof=core_source_proof,
+        source_certificate=core_certificate,
+        source_target_contract=SimpleNamespace(required_proof_refs=()),
+        validate=lambda: (),
+    )
+    category_core_reference_output = {
+        "structure_ref": "structure:proof-reference",
+        "assignment": {
+            "proof_ref": refs["source_breakage"],
+            "source_kind": "LOCAL_PROOF_CERTIFICATE",
+            "semantic_role": "R02_SOURCE_CORE_BREAKAGE",
+            "subject_ref": source_ref,
+            "semantic_fact_digest":
+                frame.source_transition_result.core_breakage_fact_digest,
+            "source_certificate_digest": core_certificate_digest,
+            "source_root_output_digest": core_root_node.output_digest,
+        },
+        "effect": "ECOLOGICAL_PROOF_REFERENCE:"
+            + refs["source_breakage"] + ":PROVEN",
+    }
+    category_core_reference_node = SimpleNamespace(
+        node_ref=category_core_reference_node_ref,
+        node_kind="FINITE_RULE",
+        input_node_refs=(),
+        output_structure=category_core_reference_output,
+        output_digest=digest(category_core_reference_output),
+    )
+    category_root_output = {
+        "assignment": {
+            "semantic_role": "R02_SOURCE_CATEGORICAL_ALIENATION",
+            "semantic_fact_digest":
+                frame.source_transition_result.category_alienation_fact_digest,
+        },
+        "effect": "LOCAL_PROOF:PROVEN",
+    }
+    category_root_node = SimpleNamespace(
+        node_ref="proof-node:semantic-r02-category-root",
+        node_kind="FINITE_RULE",
+        input_node_refs=(category_core_reference_node_ref,),
+        output_structure=category_root_output,
+        output_digest=digest(category_root_output),
+    )
+    category_certificate_digest = digest({
+        "proof_ref": refs["source_alienation"],
+        "node_output_digests": (
+            category_core_reference_node.output_digest,
+            category_root_node.output_digest,
+        ),
+    })
+    category_certificate = SimpleNamespace(
+        proof_ref=refs["source_alienation"],
+        nodes=(category_core_reference_node, category_root_node),
+        root_node_ref=category_root_node.node_ref,
+        certificate_digest=category_certificate_digest,
+        validate=lambda: (),
+    )
+    category_attestation = SimpleNamespace(
+        relation_ref=relation_ref,
+        parent_proof_ref="",
+        binding=SimpleNamespace(
+            proof_ref=refs["source_alienation"],
+            source_kind="LOCAL_PROOF_CERTIFICATE",
+            semantic_role="R02_SOURCE_CATEGORICAL_ALIENATION",
+            subject_ref=source_ref,
+            semantic_fact_digest=
+                frame.source_transition_result.category_alienation_fact_digest,
+            source_certificate_digest=category_certificate_digest,
+            source_root_output_digest=category_root_node.output_digest,
+            certificate_node_ref="proof-node:semantic-r02-category-binding",
+        ),
+        source_proof=SimpleNamespace(
+            proof_ref=refs["source_alienation"],
+            dependency_refs=(refs["source_breakage"],),
+            certificate_digest=category_certificate_digest,
+        ),
+        source_certificate=category_certificate,
+        source_target_contract=SimpleNamespace(
+            required_proof_refs=(refs["source_breakage"],),
+        ),
+        validate=lambda: (),
+    )
+    attestations = (
+        baseline_attestation,
+        core_attestation,
+        nested_core_attestation,
+        category_attestation,
     )
 
     # This is a semantic-unit fixture: the relation-local refs/root are
@@ -2748,7 +2922,7 @@ def test_r02_admission_reads_source_p_id_at_gamma0_and_successor_at_gamma1():
         expanded_scope,
         expanded_scope.tenant_ref,
         NOW,
-        proof_reference_attestations=(baseline_attestation,),
+        proof_reference_attestations=attestations,
     )
     expected_refs = tuple(sorted(item.proof_ref for item in identity_bindings))
     assert verified == expected_refs
