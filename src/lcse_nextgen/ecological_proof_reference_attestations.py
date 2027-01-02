@@ -441,13 +441,20 @@ def validate_nested_proof_source_edge(
     issues = []
     if node.evidence_refs != child_binding.source_evidence_refs:
         issues.append("PROOF_SOURCE_CHILD_EVIDENCE_BINDING_MISMATCH")
-    if (
-        node.rule_ref != child_binding.rule_ref
-        or node.rule_version != child_binding.rule_version
-        or node.rule_digest != child_binding.rule_digest
-        or node.output_digest != child_binding.expected_output_digest
-    ):
-        issues.append("PROOF_SOURCE_CHILD_NODE_BINDING_MISMATCH")
+    node_binding_mismatches = tuple(
+        name for name, actual, expected in (
+            ("RULE_REF", node.rule_ref, child_binding.rule_ref),
+            ("RULE_VERSION", node.rule_version, child_binding.rule_version),
+            ("RULE_DIGEST", node.rule_digest, child_binding.rule_digest),
+            ("OUTPUT_DIGEST", node.output_digest, child_binding.expected_output_digest),
+        )
+        if actual != expected
+    )
+    if node_binding_mismatches:
+        issues.append(
+            "PROOF_SOURCE_CHILD_NODE_BINDING_MISMATCH:"
+            + ",".join(node_binding_mismatches)
+        )
     else:
         assignment = (
             node.output_structure.get("assignment", {})
