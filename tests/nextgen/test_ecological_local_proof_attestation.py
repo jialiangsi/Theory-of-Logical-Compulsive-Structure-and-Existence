@@ -533,6 +533,7 @@ def test_local_source_attestation_binds_open_domain_snapshot_and_projected_scope
         semantic_role="R02_SOURCE_CORE_BREAKAGE",
         subject_ref="object:source-A",
         semantic_fact_digest=r02_semantic_fact_digest,
+        source_root_output_digest=digest(r02_output),
     )
     r02_attestation = replace(
         attestation,
