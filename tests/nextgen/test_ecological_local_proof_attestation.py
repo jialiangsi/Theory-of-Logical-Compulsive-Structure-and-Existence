@@ -7929,6 +7929,13 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 basis_scope,
                 relation_constraints=(r02_scope_constraint,),
             )
+        # The scoped R02 relation constraint owns the target contract for
+        # this source-proof scope. Keep the snapshot and signed contract's
+        # relation-assignment commitment on the same immutable boundary.
+        frame_scope = replace(
+            frame_scope,
+            target_contract_ref=r02_scope_constraint.proof_target_contract_ref,
+        )
         base_scope = frame_scope
         assert base_scope.validate() == ()
         state["builder"].scope_snapshot_provider.snapshots[
