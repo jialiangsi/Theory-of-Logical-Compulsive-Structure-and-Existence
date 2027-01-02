@@ -7749,6 +7749,8 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
     def inspect_r02_source_edge(state):
         relation_ref = state["r02_relation_ref"]
         source_ref = "object:a"
+        core_proof_ref = "proof:two-pid-r02:source-core-breakage"
+        category_proof_ref = "proof:two-pid-r02:source-category-alienation"
         from lcse_nextgen.ecological_relation_semantics import _participant_projection
 
         baseline = state["baseline_record"]
@@ -7784,9 +7786,99 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
         from test_ecological_environment_derivation import _contract_for
         from lcse_nextgen.eag_ps import generate_finite_candidates
+        from lcse_nextgen.relation_semantics import (
+            EcologicalRelationConstraint, EcologicalRelationKind,
+            ecological_relation_precondition_basis_digest,
+            ecological_relation_assignment_digest,
+        )
 
-        frame_scope = state["relation_scope"]
         boundary = state["environment_parameter_boundary"]
+        original_scope = state["relation_scope"]
+        base_rule_snapshot_digest = dict(original_scope.parameter_digests)["rule_snapshot"]
+        participant_refs = tuple(sorted(state["participants"]))
+        participant_bindings = tuple(sorted(
+            state["participant_identity_bindings"],
+            key=lambda item: item.participant_ref,
+        ))
+        participant_binding_by_ref = {
+            item.participant_ref: item for item in participant_bindings
+        }
+        participant_p_id_proof_refs = tuple(
+            participant_binding_by_ref[ref].proof_ref for ref in participant_refs
+        )
+        existing_r02_constraints = tuple(
+            item for item in original_scope.relation_constraints
+            if item.relation_ref == relation_ref
+        )
+        if existing_r02_constraints:
+            assert len(existing_r02_constraints) == 1
+            r02_scope_constraint = existing_r02_constraints[0]
+            frame_scope = original_scope
+        else:
+            environment_parameter_proof_ref = (
+                state["relation_constraint"].environment_parameter_proof_ref
+            )
+            partial_obligation_kinds = tuple(sorted((
+                "ENVIRONMENT_PARAMETER_ANCHORED",
+                "SOURCE_CORE_BREAKAGE",
+            )))
+            partial_required_proof_refs = tuple(sorted((
+                environment_parameter_proof_ref,
+                core_proof_ref,
+            )))
+            partial_basis_digest = ecological_relation_precondition_basis_digest(
+                participant_refs=participant_refs,
+                participant_p_id_proof_refs=participant_p_id_proof_refs,
+                scope_digest=original_scope.scope_digest,
+                evidence_snapshot_digest=state["bundle_evidence_snapshot"].snapshot_digest,
+                domain_rule_snapshot_digest=base_rule_snapshot_digest,
+                parameter_boundary_digest=boundary.boundary_digest,
+            )
+            partial_assignment_digest = ecological_relation_assignment_digest(
+                EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+                partial_basis_digest,
+                partial_obligation_kinds,
+                partial_required_proof_refs,
+                (),
+                boundary.parameter_ref,
+                environment_parameter_proof_ref,
+                boundary.boundary_digest,
+                boundary,
+                None,
+            )
+            r02_scope_constraint = EcologicalRelationConstraint(
+                constraint_ref="constraint:r02:source-core-scope",
+                relation_ref=relation_ref,
+                relation_kind=EcologicalRelationKind.ENVIRONMENT_EVOLUTION,
+                participant_refs=participant_refs,
+                relation_constraint_basis_digest=partial_basis_digest,
+                proof_target_assignment_digest=partial_assignment_digest,
+                proof_target_contract_ref=state[
+                    "relation_constraint"
+                ].proof_target_contract_ref,
+                proof_obligation_kinds=partial_obligation_kinds,
+                required_proof_refs=partial_required_proof_refs,
+                relation_constraint_element_bindings=(),
+                environment_parameter_ref=boundary.parameter_ref,
+                environment_parameter_proof_ref=environment_parameter_proof_ref,
+                parameter_boundary_digest=boundary.boundary_digest,
+                environment_parameter_boundary=boundary,
+                environment_evolution_transition_frame=None,
+            )
+            frame_scope = replace(
+                original_scope,
+                relation_constraints=tuple(sorted(
+                    (*original_scope.relation_constraints, r02_scope_constraint),
+                    key=lambda item: item.constraint_ref,
+                )),
+            )
+        assert frame_scope.validate() == ()
+        state["builder"].scope_snapshot_provider.snapshots[
+            "open-domain-scope-sha256:" + frame_scope.scope_digest
+        ] = frame_scope
+        state["builder"].evidence_store.scoped_snapshots[
+            (frame_scope.scope_id, frame_scope.claim_refs)
+        ] = state["bundle_evidence_snapshot"]
         selected_core_predicate_refs = tuple(sorted(set(
             baseline.certificate_payload["selected"]
         )))
