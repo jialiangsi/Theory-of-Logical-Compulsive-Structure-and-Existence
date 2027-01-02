@@ -2305,10 +2305,51 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     r01_schema8_root_expression = build_ecological_relation_root_expression_v3(
         include_witness_manifest=True,
     )
+    r02_local_source_root_assignments = {
+        "SOURCE_CORE_BREAKAGE": {
+            "proof_ref": "proof:two-pid-r02:source-core-breakage",
+            "dependency_refs_digest": digest([]),
+            "semantic_role": "R02_SOURCE_CORE_BREAKAGE",
+            "semantic_fact_kind": "R02_SOURCE_CORE_BREAKAGE",
+            "semantic_fact_ref": "relation:environment-evolution:two-pid-artifact",
+        },
+        "SOURCE_CATEGORICAL_ALIENATION": {
+            "proof_ref": "proof:two-pid-r02:source-category-alienation",
+            "dependency_refs_digest": digest([
+                "proof:two-pid-r02:source-core-breakage",
+            ]),
+            "semantic_role": "R02_SOURCE_CATEGORICAL_ALIENATION",
+            "semantic_fact_kind": "R02_SOURCE_CATEGORICAL_ALIENATION",
+            "semantic_fact_ref": "relation:environment-evolution:two-pid-artifact",
+        },
+    }
+    r02_local_source_root_input_bindings = {
+        "SOURCE_CORE_BREAKAGE": {
+            "subject_ref": {
+                "slot_ref": "slot:ecological-obligation:000",
+                "path": "assignment.participant_ref",
+            },
+            "semantic_fact_digest": {
+                "slot_ref": "slot:ecological-obligation:001",
+                "path": "assignment.source_core_semantic_fact_digest",
+            },
+        },
+        "SOURCE_CATEGORICAL_ALIENATION": {
+            "subject_ref": {
+                "slot_ref": "slot:ecological-obligation:000",
+                "path": "assignment.subject_ref",
+            },
+            "semantic_fact_digest": {
+                "slot_ref": "slot:ecological-obligation:000",
+                "path": "assignment.obligation_witness_manifest_digest",
+            },
+        },
+    }
     r02_obligation_expressions = {
         rule_ref: build_ecological_relation_obligation_expression_v3(
             obligation_kind=kind,
-            witness_assignment={},
+            witness_assignment=r02_local_source_root_assignments.get(kind, {}),
+            witness_input_bindings=r02_local_source_root_input_bindings.get(kind, {}),
             frame_from_first_input=True,
             include_witness_manifest=True,
             witness_subject_from_first_input=True,
@@ -2328,7 +2369,16 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                         "optional": False,
                     },
                 }
-                if kind == "SOURCE_CORE_BREAKAGE" else None
+                if kind == "SOURCE_CORE_BREAKAGE" else (
+                    {
+                        0: {
+                            "required_proof_reference_source_kinds": ("LOCAL_PROOF_CERTIFICATE",),
+                            "required_structure_refs": ("structure:proof-reference",),
+                            "optional": False,
+                        },
+                    }
+                    if kind == "SOURCE_CATEGORICAL_ALIENATION" else None
+                )
             ),
         )
         for kind, rule_ref in r02_obligation_rule_refs.items()
