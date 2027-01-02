@@ -7861,7 +7861,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             ),
         }
         source_core_witness_body["witness_digest"] = digest(source_core_witness_body)
-        source_identity_certificate = state["baseline_attestation"].source_certificate
+        source_identity_certificate = state["baseline_p_id_certificate"]
         source_core_denial_certificate = build_p_id_counterfactual_denial_certificate_v2(
             proof_ref="proof:r02:source-core-frame-fixture",
             scope_digest=source_core_frame.base_scope_digest,

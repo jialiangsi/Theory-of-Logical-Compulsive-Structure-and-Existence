@@ -1145,7 +1145,7 @@ def test_compositional_checker_dispatches_typed_p_id_counterfactual_denial():
             self, node, source_reference_node, *,
             scope_snapshot, evidence_snapshot, claim, denied_constraint_ref="",
             counterfactual_relation_constraint_basis_digest="",
-            counterfactual_relation_basis_digest="", now,
+            counterfactual_relation_basis_digest="", counterfactual_frame=None, now,
         ):
             self.calls.append((
                 node.node_kind, source_reference_node.node_kind, claim.subject_ref,
