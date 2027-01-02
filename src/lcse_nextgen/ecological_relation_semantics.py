@@ -3125,6 +3125,11 @@ def _environment_evolution_semantics(
         not isinstance(denial_assignment, Mapping)
         or denial_output.get("effect") != "P_ID_COUNTERFACTUAL_DENIAL_PROVEN"
         or denial_output.get("structure_ref") != "structure:" + source_ref
+        or denial_assignment.get("source_identity_proof_ref") != baseline.binding.proof_ref
+        or denial_assignment.get("source_identity_receipt_ref")
+            != baseline.binding.source_receipt_ref
+        or denial_assignment.get("source_identity_projection_digest")
+            != source_identity_digest
         or source_core_denial_node.output_digest != digest(denial_output)
     ):
         return result(
@@ -3170,6 +3175,12 @@ def _environment_evolution_semantics(
         or category_core_assignment.get("subject_ref") != source_ref
         or category_core_assignment.get("semantic_fact_digest")
             != frame.source_transition_result.core_breakage_fact_digest
+        or category_core_assignment.get("source_certificate_digest")
+            != source_core_attestation.binding.source_certificate_digest
+        or category_core_assignment.get("source_root_output_digest")
+            != source_core_attestation.binding.source_root_output_digest
+        or category_core_reference_nodes[0].node_ref
+            != source_core_attestation.binding.certificate_node_ref
     ):
         return result(
             EcologicalRelationSemanticStatus.REJECTED,
@@ -3181,7 +3192,14 @@ def _environment_evolution_semantics(
         and getattr(getattr(item, "binding", None), "proof_ref", None)
             == source_breakage_refs[0]
     )
-    if len(nested_core_edges) != 1:
+    if (
+        len(nested_core_edges) != 1
+        or getattr(nested_core_edges[0], "source_certificate", None) is None
+        or nested_core_edges[0].source_certificate.certificate_digest
+            != core_certificate.certificate_digest
+        or nested_core_edges[0].source_proof.certificate_digest
+            != source_core_attestation.source_proof.certificate_digest
+    ):
         return result(
             EcologicalRelationSemanticStatus.INCONCLUSIVE,
             "ECOLOGICAL_R02_CATEGORY_PROOF_CORE_ATTESTATION_EDGE_MISSING",
@@ -3429,6 +3447,8 @@ def _environment_evolution_semantics(
                 or category_witness.source_identity_before_digest != source_identity_digest
                 or category_witness.source_identity_receipt_ref
                     != baseline.binding.source_receipt_ref
+                or category_witness.source_identity_receipt_ref
+                    != denial_assignment.get("source_identity_receipt_ref")
                 or category_witness.source_core_breakage_proof_ref
                     != source_breakage_refs[0]
                 or category_witness.source_category_alienation_proof_ref
