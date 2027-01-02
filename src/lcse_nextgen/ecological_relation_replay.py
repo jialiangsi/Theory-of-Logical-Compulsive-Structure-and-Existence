@@ -540,7 +540,9 @@ def build_ecological_relation_obligation_expression_v3(
                     not _ref(field)
                     or not isinstance(source, Mapping)
                     or set(source) != {"slot_ref", "path"}
-                    or not _ref(source.get("slot_ref"), "slot:")
+                    or not isinstance(source.get("slot_ref"), str)
+                    or not source["slot_ref"].startswith("slot:")
+                    or not _ref(source["slot_ref"])
                     or not isinstance(source.get("path"), str)
                     or not source["path"].startswith("assignment.")
                     or not _ref(source["path"].removeprefix("assignment."))
