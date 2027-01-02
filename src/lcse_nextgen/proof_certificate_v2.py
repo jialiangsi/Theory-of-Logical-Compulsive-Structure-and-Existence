@@ -703,7 +703,7 @@ def build_p_id_counterfactual_denial_certificate_v2(
         "input_node_refs": [],
         "input_slot_refs": [],
         "claim_ref": identity_node.claim_ref,
-        "evidence_refs": list(identity_node.evidence_refs),
+        "evidence_refs": list(identity_node.evidence_refs) if source_core_mode else [],
         "assumption_refs": [],
         "output_structure": _json_value(reference_output),
         "node_kind": FINITE_RULE_NODE_KIND,
@@ -717,7 +717,7 @@ def build_p_id_counterfactual_denial_certificate_v2(
         input_node_refs=(),
         input_slot_refs=(),
         claim_ref=identity_node.claim_ref,
-        evidence_refs=identity_node.evidence_refs,
+        evidence_refs=identity_node.evidence_refs if source_core_mode else (),
         assumption_refs=(),
         output_structure=reference_output,
         output_digest=digest(reference_output),
@@ -820,9 +820,10 @@ def build_p_id_counterfactual_denial_certificate_v2(
     # The certificate evidence set is the exact union of its node evidence.
     # Keep evidence already committed by a reused Γ0 reference node there, and
     # place the remaining anchored parameter/denial evidence on this denial node.
-    denial_node_evidence_refs = tuple(sorted(
-        set(evidence_refs) - set(reference_node.evidence_refs)
-    ))
+    denial_node_evidence_refs = (
+        tuple(sorted(set(evidence_refs) - set(reference_node.evidence_refs)))
+        if source_core_mode else denial_evidence_refs
+    )
     if not set(denial_evidence_refs).issubset(denial_node_evidence_refs):
         raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_DENIAL_EVIDENCE_CLOSURE_INVALID")
     node_material = {
@@ -865,7 +866,9 @@ def build_p_id_counterfactual_denial_certificate_v2(
         scope_digest=scope_digest,
         root_node_ref=node_ref,
         nodes=nodes,
-        evidence_refs=tuple(sorted(set(evidence_refs))),
+        evidence_refs=tuple(sorted(
+            set(reference_node.evidence_refs) | set(denial_node_evidence_refs)
+        )),
         assumption_refs=(),
         created_at=created_at,
         rule_protocol_digest=rule_protocol_digest_v2(nodes),
