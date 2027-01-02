@@ -1836,6 +1836,17 @@ class PIdIdentityProofNodeVerifier:
                         != counterfactual_frame.source_identity_projection_digest
                     or record.payload.get("source_core_semantic_fact_digest")
                         != counterfactual_frame.source_core_semantic_fact_digest
+                    or any(key in record.payload for key in (
+                        "counterfactual_core_basis_digest",
+                        "counterfactual_scope_digest",
+                        "counterfactual_evidence_snapshot_digest",
+                        "counterfactual_projection_digest",
+                        "counterfactual_truth_table_digest",
+                        "counterfactual_contract_ref",
+                        "counterfactual_contract_payload",
+                        "witness_digest",
+                        "environment_denial_witness_digest",
+                    ))
                     or not set(getattr(record, "provenance_refs", ()))
                         or not set(getattr(record, "provenance_refs", ())).issubset(
                             target_evidence_refs
@@ -2003,12 +2014,64 @@ class PIdIdentityProofNodeVerifier:
                     record.payload.get("denied_core_field_ref") != denied_candidate.field
                     or getattr(claims.get(record.claim_id), "predicate_ref", None)
                         != denied_candidate.field
+                    or any(key in record.payload for key in (
+                        "counterfactual_core_basis_digest",
+                        "counterfactual_scope_digest",
+                        "counterfactual_evidence_snapshot_digest",
+                        "counterfactual_projection_digest",
+                        "counterfactual_truth_table_digest",
+                        "counterfactual_contract_ref",
+                        "counterfactual_contract_payload",
+                        "witness_digest",
+                        "environment_denial_witness_digest",
+                    ))
                     for record in denial_records
                 )
             ):
                 return result(
                     "REJECTED",
                     "P_ID_COUNTERFACTUAL_SOURCE_CORE_CANDIDATE_FIELD_BINDING_MISMATCH",
+                    projection=projection, language_digest=language_digest,
+                )
+            denial_evidence_facts = [
+                {
+                    "evidence_ref": record.evidence_id,
+                    "field_ref": denied_candidate.field,
+                    "object_ref": claims[record.claim_id].object_ref,
+                }
+                for record in sorted(denial_records, key=lambda item: item.evidence_id)
+            ]
+            expected_source_core_semantic_fact_digest = digest({
+                "schema": "lcse-r02-source-core-semantic-fact/1",
+                "relation_ref": expected_relation_ref,
+                "source_ref": source_ref,
+                "source_identity_receipt_ref":
+                    counterfactual_frame.source_identity_receipt_ref,
+                "source_identity_projection_digest":
+                    counterfactual_frame.source_identity_projection_digest,
+                "denied_core_predicate_ref":
+                    counterfactual_frame.denied_core_predicate_ref,
+                "denied_core_field_ref": denied_candidate.field,
+                "environment_parameter_boundary_digest":
+                    counterfactual_frame.environment_parameter_boundary_digest,
+                "baseline_value_digest":
+                    counterfactual_frame.environment_parameter_boundary.baseline_value_digest,
+                "expanded_value_digest":
+                    counterfactual_frame.environment_parameter_boundary.expanded_value_digest,
+                "denial_evidence_facts": denial_evidence_facts,
+            })
+            if (
+                expected_source_core_semantic_fact_digest
+                    != counterfactual_frame.source_core_semantic_fact_digest
+                or any(
+                    record.payload.get("source_core_semantic_fact_digest")
+                        != expected_source_core_semantic_fact_digest
+                    for record in denial_records
+                )
+            ):
+                return result(
+                    "REJECTED",
+                    "P_ID_COUNTERFACTUAL_SOURCE_CORE_SEMANTIC_FACT_DIGEST_MISMATCH",
                     projection=projection, language_digest=language_digest,
                 )
         if any(
