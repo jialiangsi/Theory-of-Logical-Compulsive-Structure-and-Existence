@@ -930,17 +930,147 @@ class HMACReferenceTrustProfile:
                 and bundle_certificate_digest is not None
                 and bundle_certificate_digest != artifact_certificate_digest
             ):
-                if (
-                    bundle.ecological_proof_reference_attestations
-                    and not (
-                        bundle.source_proof_target_contract is not None
-                        and any(
-                            node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
-                            for node in bundle.certificate.nodes
-                        )
+                if bundle.ecological_proof_reference_attestations:
+                    if bundle.source_proof_target_contract is None:
+                        return False
+                    has_counterfactual_denial = any(
+                        node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+                        for node in bundle.certificate.nodes
                     )
-                ):
-                    return False
+                    if not has_counterfactual_denial:
+                        # A local-proof source task is rooted at its own proof
+                        # ref. Authenticate its exact dependency closure with
+                        # the same bounded attestation graph and trust-profile
+                        # verifiers used by relation-root replay.
+                        direct_attestations = tuple(
+                            item for item in bundle.ecological_proof_reference_attestations
+                            if item.parent_proof_ref == bundle.proof.proof_ref
+                        )
+                        if (
+                            not direct_attestations
+                            or any(
+                                item.binding.source_kind != "LOCAL_PROOF_CERTIFICATE"
+                                for item in direct_attestations
+                            )
+                            or tuple(sorted(
+                                item.binding.proof_ref for item in direct_attestations
+                            )) != bundle.proof.dependency_refs
+                            or any(
+                                item.relation_ref != artifact.relation_ref
+                                for item in bundle.ecological_proof_reference_attestations
+                            )
+                        ):
+                            return False
+                        direct_bindings = {
+                            item.binding.proof_ref: item.binding
+                            for item in direct_attestations
+                        }
+                        reference_nodes = {
+                            node.node_ref for node in bundle.certificate.nodes
+                            if isinstance(node.output_structure, Mapping)
+                            and isinstance(node.output_structure.get("effect"), str)
+                            and node.output_structure["effect"].startswith(
+                                "ECOLOGICAL_PROOF_REFERENCE:"
+                            )
+                        }
+                        if reference_nodes != {
+                            item.certificate_node_ref for item in direct_bindings.values()
+                        }:
+                            return False
+                        for item in direct_attestations:
+                            if validate_nested_proof_source_edge(
+                                bundle.certificate, item.binding,
+                            ):
+                                return False
+                        closure_issues = validate_proof_source_closure_graph(
+                            bundle.ecological_proof_reference_attestations,
+                            direct_bindings,
+                            artifact.relation_ref,
+                            root_proof_ref=bundle.proof.proof_ref,
+                            max_nodes=512,
+                            max_depth=MAX_PROOF_SOURCE_CLOSURE_DEPTH,
+                        )
+                        if closure_issues:
+                            return False
+                        relation_kind = getattr(
+                            artifact.relation_kind, "value", artifact.relation_kind,
+                        )
+                        proof_rule_profile = self.ecological_proof_reference_rules.get(
+                            relation_kind, {},
+                        )
+                        attestation_by_edge = {
+                            (item.parent_proof_ref, item.binding.proof_ref): item
+                            for item in bundle.ecological_proof_reference_attestations
+                        }
+                        children_by_parent = {}
+                        for item in bundle.ecological_proof_reference_attestations:
+                            if item.parent_proof_ref:
+                                children_by_parent.setdefault(
+                                    item.parent_proof_ref, [],
+                                ).append(item)
+                        visited_edges = set()
+                        visiting = set()
+
+                        def verify_local_source(edge, depth):
+                            nonlocal inconclusive
+                            if depth > MAX_PROOF_SOURCE_CLOSURE_DEPTH:
+                                return False
+                            attestation = attestation_by_edge.get(edge)
+                            if attestation is None:
+                                return False
+                            proof_ref = attestation.binding.proof_ref
+                            if proof_ref in visiting:
+                                return False
+                            if edge in visited_edges:
+                                return True
+                            visited_edges.add(edge)
+                            visiting.add(proof_ref)
+                            binding = attestation.binding
+                            allowed = proof_rule_profile.get(binding.source_kind)
+                            if not allowed:
+                                inconclusive_reasons.append(
+                                    "ECOLOGICAL_PROOF_REFERENCE_RULE_KIND_MISSING:"
+                                    + binding.source_kind
+                                )
+                                inconclusive = True
+                            elif (
+                                binding.rule_ref, binding.rule_version, binding.rule_digest
+                            ) not in allowed:
+                                return False
+                            if binding.source_kind == "P_ID_RECEIPT":
+                                verified = self._verify_p_id_attestation(
+                                    bundle, attestation, self.now(),
+                                )
+                            elif binding.source_kind == "LOCAL_PROOF_CERTIFICATE":
+                                verified = self._verify_local_proof_attestation(
+                                    bundle, attestation, self.now(),
+                                )
+                            else:
+                                return False
+                            if verified is False:
+                                return False
+                            if verified is None:
+                                inconclusive = True
+                                inconclusive_reasons.append(
+                                    "ECOLOGICAL_PROOF_REFERENCE_VERIFICATION_INCONCLUSIVE:"
+                                    + proof_ref
+                                )
+                            for child in children_by_parent.get(proof_ref, []):
+                                if not verify_local_source(
+                                    (proof_ref, child.binding.proof_ref), depth + 1,
+                                ):
+                                    return False
+                            visiting.remove(proof_ref)
+                            return True
+
+                        for root in sorted(
+                            key for key in attestation_by_edge
+                            if key[0] == bundle.proof.proof_ref
+                        ):
+                            if not verify_local_source(root, 1):
+                                return False
+                        if visited_edges != set(attestation_by_edge):
+                            return False
                 # Source-proof tasks replay their own typed source certificate;
                 # their parent relation artifact is not evaluated as a root here.
                 continue
