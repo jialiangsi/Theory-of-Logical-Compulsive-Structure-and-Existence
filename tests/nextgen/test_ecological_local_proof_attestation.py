@@ -7740,51 +7740,53 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         from lcse_nextgen.ecological_relation_semantics import _participant_projection
 
         baseline = state["baseline_record"]
-        expanded_source = state["participant_records"][source_ref]
         baseline_scope = state["baseline_scope"]
         expanded_scope = state["scope"]
         baseline_universe = tuple(sorted(
             entry.object_ref for entry in baseline_scope.object_domain.entries
-        ))
-        expanded_universe = tuple(sorted(
-            entry.object_ref for entry in expanded_scope.object_domain.entries
         ))
         baseline_projection = _participant_projection(
             source_ref, state["baseline_attestation"].identity_contract,
             baseline, baseline_scope, baseline_universe,
             state["baseline_attestation"].source_evidence_snapshot.snapshot_digest,
         )
-        expanded_source_projection = _participant_projection(
-            source_ref, state["participant_contracts"][source_ref],
-            expanded_source, expanded_scope, expanded_universe,
-            state["evidence_snapshot"].snapshot_digest,
-        )
         assert baseline_projection is not None
-        assert expanded_source_projection is not None
         baseline_projection_digest = baseline.projection_digest
-        expanded_source_projection_digest = expanded_source.projection_digest
         assert isinstance(baseline_projection_digest, str) and len(baseline_projection_digest) == 64
-        assert isinstance(expanded_source_projection_digest, str) and len(expanded_source_projection_digest) == 64
-        assert baseline_projection_digest != expanded_source_projection_digest
 
+        # Deliberately do not read the shared helper's expanded-A receipt here:
+        # it is R01 fixture scaffolding, not an R02 source identity or a
+        # substitute for a Γ1 counterfactual source-core denial proof. This
+        # digest is only a typed fixture observation used to exercise the
+        # nested Γ0 attestation edge; it is not an accepted breakage witness.
+        source_core_after_digest = digest({
+            "schema": "lcse-r02-fixture-counterfactual-source-core-observation/1",
+            "source_ref": source_ref,
+            "gamma0_projection_digest": baseline_projection_digest,
+            "expanded_scope_basis_digest": expanded_scope.relation_basis_digest,
+            "expanded_object_domain_digest": expanded_scope.object_domain.snapshot_digest,
+            "expanded_evidence_snapshot_digest": state["evidence_snapshot"].snapshot_digest,
+            "expanded_rule_snapshot_digest": dict(expanded_scope.parameter_digests)["rule_snapshot"],
+            "environment_parameter_ref": state["environment_parameter_ref"],
+            "baseline_environment_value_digest": state["baseline_environment_value_digest"],
+            "expanded_environment_value_digest": state["expanded_environment_value_digest"],
+        })
         core_proof_ref = "proof:two-pid-r02:source-core-breakage"
         category_proof_ref = "proof:two-pid-r02:source-category-alienation"
+        category_before_ref = "category:fixture-ps-core:" + digest(baseline_projection_digest)
+        category_after_ref = "category:fixture-ps-core:" + digest(source_core_after_digest)
         transition = EcologicalEnvironmentEvolutionSourceTransitionResultV1(
             source_ref=source_ref,
             source_identity_before_digest=baseline_projection_digest,
             source_core_before_digest=baseline_projection_digest,
-            source_core_after_digest=expanded_source_projection_digest,
-            source_category_before_ref="category:ps-core:" + digest(
-                baseline_projection_digest,
-            ),
-            source_category_after_ref="category:ps-core:" + digest(
-                expanded_source_projection_digest,
-            ),
+            source_core_after_digest=source_core_after_digest,
+            source_category_before_ref=category_before_ref,
+            source_category_after_ref=category_after_ref,
             source_core_breakage_witness_digest=digest({
-                "schema": "lcse-r02-fixture-core-breakage-witness/2",
+                "schema": "lcse-r02-fixture-core-breakage-witness/3",
                 "source_ref": source_ref,
                 "gamma0_projection_digest": baseline_projection_digest,
-                "gamma1_projection_digest": expanded_source_projection_digest,
+                "counterfactual_source_core_observation_digest": source_core_after_digest,
                 "baseline_scope_digest": baseline_scope.scope_digest,
                 "expanded_scope_digest": expanded_scope.scope_digest,
                 "environment_parameter_ref": state["environment_parameter_ref"],
@@ -7792,14 +7794,10 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 "expanded_environment_value_digest": state["expanded_environment_value_digest"],
             }),
             source_category_transition_witness_digest=digest({
-                "schema": "lcse-r02-fixture-category-alienation-witness/2",
+                "schema": "lcse-r02-fixture-category-alienation-witness/3",
                 "source_ref": source_ref,
-                "gamma0_category_ref": "category:ps-core:" + digest(
-                    baseline_projection_digest,
-                ),
-                "gamma1_category_ref": "category:ps-core:" + digest(
-                    expanded_source_projection_digest,
-                ),
+                "gamma0_category_ref": category_before_ref,
+                "gamma1_category_ref": category_after_ref,
                 "relation_ref": relation_ref,
             }),
             logic_layer_ref=state["scope"].logic_layer_ref,
