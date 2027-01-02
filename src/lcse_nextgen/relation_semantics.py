@@ -1149,7 +1149,7 @@ class EcologicalSourceCategoryAlienationWitnessV1:
             ("IDENTITY_RECEIPT", self.source_identity_receipt_ref, "p-id-receipt-sha256:"),
             ("DENIED_CONSTRAINT", self.denied_constraint_ref, "constraint:"),
             ("DENIED_PREDICATE", self.denied_core_predicate_ref, "predicate:"),
-            ("COUNTERFACTUAL_CONTRACT", self.counterfactual_contract_ref, "ps-identity-contract-sha256:"),
+            ("COUNTERFACTUAL_CONTRACT", self.counterfactual_contract_ref, ""),
             ("CORE_BREAKAGE_PROOF", self.source_core_breakage_proof_ref, "proof:"),
             ("CATEGORY_PROOF", self.source_category_alienation_proof_ref, "proof:"),
             ("CATEGORY_BEFORE", self.source_category_before_ref, "category:"),
