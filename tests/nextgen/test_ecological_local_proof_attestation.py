@@ -8186,16 +8186,12 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         # digest is only a typed fixture observation used to exercise the
         # nested Γ0 attestation edge; it is not an accepted breakage witness.
         source_core_after_digest = digest({
-            "schema": "lcse-r02-fixture-counterfactual-source-core-observation/1",
+            "schema": "lcse-r02-counterfactual-source-core-after/1",
             "source_ref": source_ref,
-            "gamma0_projection_digest": baseline_projection_digest,
-            "expanded_scope_basis_digest": expanded_scope.relation_basis_digest,
-            "expanded_object_domain_digest": expanded_scope.object_domain.snapshot_digest,
-            "expanded_evidence_snapshot_digest": state["evidence_snapshot"].snapshot_digest,
-            "expanded_rule_snapshot_digest": dict(expanded_scope.parameter_digests)["rule_snapshot"],
-            "environment_parameter_ref": state["environment_parameter_ref"],
-            "baseline_environment_value_digest": state["baseline_environment_value_digest"],
-            "expanded_environment_value_digest": state["expanded_environment_value_digest"],
+            "counterfactual_projection_digest": source_core_frame.counterfactual_projection_digest,
+            "counterfactual_truth_table_digest":
+                source_core_frame.counterfactual_truth_table_digest,
+            "false_predicate_refs": list(denial_verification.false_predicate_refs),
         })
         core_proof_ref = "proof:two-pid-r02:source-core-breakage"
         category_proof_ref = "proof:two-pid-r02:source-category-alienation"
@@ -8209,15 +8205,15 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             source_category_before_ref=category_before_ref,
             source_category_after_ref=category_after_ref,
             source_core_breakage_witness_digest=digest({
-                "schema": "lcse-r02-fixture-core-breakage-witness/3",
-                "source_ref": source_ref,
-                "gamma0_projection_digest": baseline_projection_digest,
-                "counterfactual_source_core_observation_digest": source_core_after_digest,
-                "baseline_scope_digest": baseline_scope.scope_digest,
-                "expanded_scope_digest": expanded_scope.scope_digest,
-                "environment_parameter_ref": state["environment_parameter_ref"],
-                "baseline_environment_value_digest": state["baseline_environment_value_digest"],
-                "expanded_environment_value_digest": state["expanded_environment_value_digest"],
+                "schema": "lcse-r02-source-core-breakage-witness/1",
+                "source_core_frame_basis_digest":
+                    source_core_frame.counterfactual_core_basis_digest,
+                "denial_certificate_digest":
+                    source_core_denial_certificate.certificate_digest,
+                "denial_node_ref": source_core_denial_certificate.nodes[-1].node_ref,
+                "denial_verification_status": denial_verification.status,
+                "false_predicate_refs": list(denial_verification.false_predicate_refs),
+                "source_core_after_digest": source_core_after_digest,
             }),
             source_category_transition_witness_digest=digest({
                 "schema": "lcse-r02-fixture-category-alienation-witness/3",
@@ -8271,7 +8267,14 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             rule_digests=state["rule_digests"],
             claim_ref=state["scope"].claim_ref,
             root_rule_ref=state["r02_obligation_rule_refs"]["SOURCE_CORE_BREAKAGE"],
-            extra_nodes=(baseline_reference_node,),
+            extra_nodes=(
+                baseline_reference_node,
+                *source_core_denial_certificate.nodes,
+            ),
+            evidence_refs=tuple(sorted(
+                set(baseline_binding.source_evidence_refs)
+                | {parameter_anchor_evidence_ref, denial_evidence_ref}
+            )),
             semantic_role="R02_SOURCE_CORE_BREAKAGE",
             subject_ref=source_ref,
             semantic_fact_kind="R02_SOURCE_CORE_BREAKAGE",
