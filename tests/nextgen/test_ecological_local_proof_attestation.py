@@ -2291,6 +2291,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             include_witness_manifest=True,
             witness_subject_from_first_input=True,
             include_semantic_binding_digest=True,
+            include_environment_derivation_binding=False,
             input_slot_overrides=(
                 {
                     0: {
