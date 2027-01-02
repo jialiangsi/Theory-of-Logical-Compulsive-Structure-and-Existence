@@ -231,6 +231,8 @@ def _hydrate(annotation: Any, value: Any) -> Any:
             value.setdefault("relation_constraint_element_bindings_digest", "")
             value.setdefault("obligation_witness_manifest_digest", "")
             value.setdefault("semantic_binding_digest", "")
+            value.setdefault("source_core_breakage_fact_digest", "")
+            value.setdefault("source_category_alienation_fact_digest", "")
         if annotation.__name__ == "EcologicalRelationConstraintElementProofInputV2":
             # Schema/2 element contracts predate the explicit participant
             # subject map introduced in schema/3.
