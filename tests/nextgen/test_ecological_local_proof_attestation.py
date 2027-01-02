@@ -4824,7 +4824,9 @@ def _run_v6_worker_replays_element_counterfactual_denial_from_bound_frame(tmp_pa
         # existing R01 source-A proof: these assertions validate the reusable
         # temporal identity mechanism only, not R02's source-core-breakage proof
         # or positive-artifact acceptance.
-        from lcse_nextgen.ecological_relation_semantics import _participant_projection
+        from lcse_nextgen.ecological_relation_semantics import (
+            _participant_projection, _projection_digest,
+        )
 
         baseline = state["baseline_attestation"]
         assert baseline.validate() == ()
@@ -7759,28 +7761,30 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
         assert baseline_projection is not None
         assert expanded_source_projection is not None
-        assert baseline_projection.projection_digest == baseline.projection_digest
-        assert expanded_source_projection.projection_digest == expanded_source.projection_digest
-        assert baseline.projection_digest != expanded_source.projection_digest
+        baseline_projection_digest = _projection_digest(baseline_projection)
+        expanded_source_projection_digest = _projection_digest(expanded_source_projection)
+        assert baseline_projection_digest == baseline.projection_digest
+        assert expanded_source_projection_digest == expanded_source.projection_digest
+        assert baseline_projection_digest != expanded_source_projection_digest
 
         core_proof_ref = "proof:two-pid-r02:source-core-breakage"
         category_proof_ref = "proof:two-pid-r02:source-category-alienation"
         transition = EcologicalEnvironmentEvolutionSourceTransitionResultV1(
             source_ref=source_ref,
-            source_identity_before_digest=baseline_projection.projection_digest,
-            source_core_before_digest=baseline_projection.projection_digest,
-            source_core_after_digest=expanded_source_projection.projection_digest,
+            source_identity_before_digest=baseline_projection_digest,
+            source_core_before_digest=baseline_projection_digest,
+            source_core_after_digest=expanded_source_projection_digest,
             source_category_before_ref="category:ps-core:" + digest(
-                baseline_projection.projection_digest,
+                baseline_projection_digest,
             ),
             source_category_after_ref="category:ps-core:" + digest(
-                expanded_source_projection.projection_digest,
+                expanded_source_projection_digest,
             ),
             source_core_breakage_witness_digest=digest({
                 "schema": "lcse-r02-fixture-core-breakage-witness/2",
                 "source_ref": source_ref,
-                "gamma0_projection_digest": baseline_projection.projection_digest,
-                "gamma1_projection_digest": expanded_source_projection.projection_digest,
+                "gamma0_projection_digest": baseline_projection_digest,
+                "gamma1_projection_digest": expanded_source_projection_digest,
                 "baseline_scope_digest": baseline_scope.scope_digest,
                 "expanded_scope_digest": expanded_scope.scope_digest,
                 "environment_parameter_ref": state["environment_parameter_ref"],
@@ -7791,10 +7795,10 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 "schema": "lcse-r02-fixture-category-alienation-witness/2",
                 "source_ref": source_ref,
                 "gamma0_category_ref": "category:ps-core:" + digest(
-                    baseline_projection.projection_digest,
+                    baseline_projection_digest,
                 ),
                 "gamma1_category_ref": "category:ps-core:" + digest(
-                    expanded_source_projection.projection_digest,
+                    expanded_source_projection_digest,
                 ),
                 "relation_ref": relation_ref,
             }),
@@ -7842,7 +7846,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             state["NOW"],
             rule_digests=state["rule_digests"],
             claim_ref=state["scope"].claim_ref,
-            root_rule_ref=state["source_root_rule_refs"]["A"],
+            root_rule_ref=state["r02_obligation_rule_refs"]["SOURCE_CORE_BREAKAGE"],
             extra_nodes=(baseline_reference_node,),
             semantic_role="R02_SOURCE_CORE_BREAKAGE",
             subject_ref=source_ref,
@@ -7868,7 +7872,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             state["NOW"],
             rule_digests=state["rule_digests"],
             claim_ref=state["scope"].claim_ref,
-            root_rule_ref=state["source_root_rule_refs"]["C"],
+            root_rule_ref=state["r02_obligation_rule_refs"]["SOURCE_CATEGORICAL_ALIENATION"],
             semantic_role="R02_SOURCE_CATEGORICAL_ALIENATION",
             subject_ref=source_ref,
             semantic_fact_kind="R02_SOURCE_CATEGORICAL_ALIENATION",
@@ -7995,6 +7999,31 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         assert state["profile"]._verify_local_proof_attestation(
             verification_bundle, category_attestation, state["NOW"],
         ) is True, state["profile"].last_local_proof_attestation_failure
+
+        expanded_receipt_substitution = replace(
+            baseline_attestation,
+            identity_contract=state["participant_contracts"][source_ref],
+            identity_record=expanded_source,
+        )
+        assert state["profile"]._verify_p_id_attestation(
+            verification_bundle, expanded_receipt_substitution, state["NOW"],
+        ) is False
+        wrong_parent = replace(
+            baseline_attestation,
+            parent_proof_ref=state["source_a"]["proof"].proof_ref,
+        )
+        wrong_parent_bundle = SimpleNamespace(
+            **{
+                **vars(verification_bundle),
+                "ecological_proof_reference_attestations": tuple(
+                    wrong_parent if item is baseline_attestation else item
+                    for item in attestations
+                ),
+            },
+        )
+        assert state["profile"]._verify_p_id_attestation(
+            wrong_parent_bundle, wrong_parent, state["NOW"],
+        ) is False
 
     _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
         tmp_path,
