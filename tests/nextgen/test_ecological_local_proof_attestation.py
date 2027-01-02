@@ -8574,9 +8574,8 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                     source_core_frame.evidence_snapshot.snapshot_digest,
                 counterfactual_relation_constraint_basis_digest="",
                 counterfactual_relation_basis_digest="",
-                counterfactual_frame=source_core_frame,
-                now=state["NOW"],
-            )
+            counterfactual_frame=source_core_frame,
+            now=state["NOW"],
         )
         assert final_denial_verification.status == denial_verification.status == "PROVEN"
         assert final_denial_verification.false_predicate_refs == (
