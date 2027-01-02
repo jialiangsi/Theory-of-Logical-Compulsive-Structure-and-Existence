@@ -473,6 +473,7 @@ def build_ecological_relation_obligation_expression_v3(
     *,
     obligation_kind: str,
     witness_assignment: Mapping[str, Any],
+    witness_input_bindings: Mapping[str, Mapping[str, str]] | None = None,
     max_input_slots: int = 128,
     frame_from_first_input: bool = False,
     include_witness_manifest: bool = False,
@@ -495,6 +496,23 @@ def build_ecological_relation_obligation_expression_v3(
     if (
         not _ref(obligation_kind)
         or not isinstance(witness_assignment, Mapping)
+        or (
+            witness_input_bindings is not None
+            and (
+                not isinstance(witness_input_bindings, Mapping)
+                or set(witness_input_bindings).intersection(witness_assignment)
+                or any(
+                    not _ref(field)
+                    or not isinstance(source, Mapping)
+                    or set(source) != {"slot_ref", "path"}
+                    or not _ref(source.get("slot_ref"), "slot:")
+                    or not isinstance(source.get("path"), str)
+                    or not source["path"].startswith("assignment.")
+                    or not _ref(source["path"].removeprefix("assignment."))
+                    for field, source in witness_input_bindings.items()
+                )
+            )
+        )
         or type(max_input_slots) is not int
         or not 0 <= max_input_slots <= 128
         or type(frame_from_first_input) is not bool
@@ -646,6 +664,13 @@ def build_ecological_relation_obligation_expression_v3(
             field, value_type(value), {"op": "const", "value": value},
         )
         for field, value in witness_assignment.items()
+    )
+    output_bindings.extend(
+        FiniteRuleOutputBindingV3(
+            field, "string",
+            {"op": "input", "slot_ref": source["slot_ref"], "path": source["path"]},
+        )
+        for field, source in (witness_input_bindings or {}).items()
     )
     if frame_from_first_input:
         first_slot = slots[0].slot_ref
