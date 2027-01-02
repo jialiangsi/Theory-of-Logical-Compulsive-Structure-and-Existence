@@ -8026,7 +8026,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         expanded_receipt_substitution = replace(
             baseline_attestation,
             identity_contract=state["participant_contracts"][source_ref],
-            identity_record=expanded_source,
+            identity_record=state["participant_records"][source_ref],
         )
         assert state["profile"]._verify_p_id_attestation(
             verification_bundle, expanded_receipt_substitution, state["NOW"],
