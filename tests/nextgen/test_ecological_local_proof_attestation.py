@@ -8468,7 +8468,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         new_proofs = (core_source["proof"], category_source["proof"])
         plan = build_proof_revalidation_plan(
             (*historical, *new_proofs),
-            ScopeExpansionDelta(state["relation_scope"].to_local_scope()),
+            ScopeExpansionDelta(frame_scope.to_local_scope()),
             now=state["NOW"],
             force_revalidate_refs=tuple(sorted(
                 item.proof_ref for item in (*historical, *new_proofs)
@@ -8590,7 +8590,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         verification_bundle = SimpleNamespace(
             proof=core_source["proof"],
             plan=plan,
-            new_scope_snapshot=state["relation_scope"],
+            new_scope_snapshot=frame_scope,
             evidence_snapshot=state["bundle_evidence_snapshot"],
             ecological_relation_artifacts=(),
             ecological_proof_reference_attestations=attestations,
