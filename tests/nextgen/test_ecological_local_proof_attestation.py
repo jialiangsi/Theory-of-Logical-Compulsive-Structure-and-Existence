@@ -7922,12 +7922,10 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 target_ref=prior_scope_contract.target_ref,
                 semantic_version=prior_scope_contract.semantic_version,
                 expected_structure_ref=prior_scope_contract.expected_structure_ref,
-                expected_effect=prior_scope_contract.expected_effect,
+                expected_effect="LOCAL_PROOF:PROVEN",
                 expected_assignment_digest=prior_scope_contract.expected_assignment_digest,
                 relation_constraint_assignment_digest=partial_assignment_digest,
-                ecological_relation_artifact_digest=(
-                    prior_scope_contract.ecological_relation_artifact_digest
-                ),
+                ecological_relation_artifact_digest="",
                 required_assumption_refs=prior_scope_contract.required_assumption_refs,
                 required_proof_refs=prior_scope_contract.required_proof_refs,
                 required_identity_target_refs=prior_scope_contract.required_identity_target_refs,
