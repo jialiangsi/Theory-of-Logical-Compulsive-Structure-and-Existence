@@ -269,10 +269,21 @@ class ProofCertificateNodeV2:
                     "counterfactual_relation_constraint_basis_digest",
                     "counterfactual_relation_basis_digest",
                 }
+                source_core_frame_fields = {
+                    "denial_mode", "denied_constraint_ref",
+                    "denied_core_predicate_ref", "source_identity_projection_digest",
+                    "environment_parameter_boundary_digest",
+                    "counterfactual_core_basis_digest",
+                    "source_core_semantic_fact_digest",
+                    "revoked_source_identity_evidence_refs_digest",
+                }
+                assignment_keys = frozenset(assignment) if isinstance(assignment, Mapping) else frozenset()
                 if (
                     not isinstance(assignment, Mapping)
-                    or frozenset(assignment) not in {
-                        frozenset(required), frozenset(required | element_frame_fields)
+                    or assignment_keys not in {
+                        frozenset(required),
+                        frozenset(required | element_frame_fields),
+                        frozenset(required | source_core_frame_fields),
                     }
                     or self.output_structure.get("effect") != "P_ID_COUNTERFACTUAL_DENIAL_PROVEN"
                     or (
@@ -304,11 +315,27 @@ class ProofCertificateNodeV2:
                     or not _sha256(assignment.get("witness_digest"))
                     or not _ref(assignment.get("checker_version"))
                     or (
-                        frozenset(assignment) == frozenset(required | element_frame_fields)
+                        assignment_keys == frozenset(required | element_frame_fields)
                         and (
                             not _ref(assignment.get("denied_constraint_ref"), "constraint:")
                             or not _sha256(assignment.get("counterfactual_relation_constraint_basis_digest"))
                             or not _sha256(assignment.get("counterfactual_relation_basis_digest"))
+                        )
+                    )
+                    or (
+                        assignment_keys == frozenset(required | source_core_frame_fields)
+                        and (
+                            assignment.get("denial_mode") != "SOURCE_CORE_BREAKAGE"
+                            or not str(assignment.get("denied_constraint_ref", "")).startswith(
+                                "constraint:p-id-core:"
+                            )
+                            or not isinstance(assignment.get("denied_core_predicate_ref"), str)
+                            or not assignment.get("denied_core_predicate_ref").strip()
+                            or not _sha256(assignment.get("source_identity_projection_digest"))
+                            or not _sha256(assignment.get("environment_parameter_boundary_digest"))
+                            or not _sha256(assignment.get("counterfactual_core_basis_digest"))
+                            or not _sha256(assignment.get("source_core_semantic_fact_digest"))
+                            or not _sha256(assignment.get("revoked_source_identity_evidence_refs_digest"))
                         )
                     )
                 ):
@@ -497,6 +524,7 @@ def build_p_id_counterfactual_denial_certificate_v2(
     denied_constraint_ref: str = "",
     counterfactual_relation_constraint_basis_digest: str = "",
     counterfactual_relation_basis_digest: str = "",
+    source_core_frame: Any | None = None,
 ) -> ProofCertificateV2:
     """Build a counterfactual-denial root over an independently referenced P_id receipt."""
     source_issues = source_identity_certificate.validate()
@@ -512,6 +540,43 @@ def build_p_id_counterfactual_denial_certificate_v2(
         raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_SOURCE_IDENTITY_NODE_REQUIRED")
     identity_node = source_identity_certificate.nodes[0]
     identity_assignment = identity_node.output_structure["assignment"]
+    source_core_mode = source_core_frame is not None
+    if source_core_mode:
+        frame_issues = source_core_frame.validate()
+        if (
+            frame_issues
+            or getattr(source_core_frame, "denial_mode", "") != "SOURCE_CORE_BREAKAGE"
+            or source_core_frame.relation_ref != relation_ref
+            or source_core_frame.denied_target_ref != denied_target_ref
+            or source_core_frame.source_identity_proof_ref
+                != identity_assignment.get("identity_proof_ref")
+            or source_core_frame.source_identity_scope_digest
+                != identity_assignment.get("scope_digest")
+            or source_core_frame.source_identity_certificate_digest
+                != identity_assignment.get("certificate_digest")
+            or source_core_frame.source_identity_contract_ref
+                != identity_assignment.get("identity_contract_ref")
+            or source_core_frame.source_identity_receipt_ref
+                != identity_assignment.get("receipt_ref")
+            or source_core_frame.source_identity_projection_digest
+                != identity_assignment.get("projection_digest")
+            or source_core_frame.selected_core_predicate_refs != selected_predicate_refs
+            or source_core_frame.counterfactual_projection_digest
+                != counterfactual_projection_digest
+            or source_core_frame.counterfactual_truth_table_digest != truth_table_digest
+            or source_core_frame.denial_evidence_refs != denial_evidence_refs
+            or not set(source_core_frame.revoked_source_identity_evidence_refs).issubset(
+                set(identity_node.evidence_refs)
+            )
+            or denied_constraint_ref not in ("", source_core_frame.denied_constraint_ref)
+            or counterfactual_relation_constraint_basis_digest
+            or counterfactual_relation_basis_digest
+        ):
+            raise ValueError(
+                "PROOF_CERTIFICATE_V2_SOURCE_CORE_FRAME_BINDING_INVALID|"
+                + "|".join(frame_issues)
+            )
+        denied_constraint_ref = source_core_frame.denied_constraint_ref
     if "selected_predicate_refs_digest" not in identity_assignment:
         raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_SOURCE_SELECTION_DIGEST_REQUIRED")
     if (
@@ -547,13 +612,34 @@ def build_p_id_counterfactual_denial_certificate_v2(
         or tuple(witness_body.get("selected_predicate_refs", ())) != selected_predicate_refs
         or tuple(witness_body.get("denial_evidence_refs", ())) != denial_evidence_refs
         or digest(witness_body.get("truth_table", ())) != truth_table_digest
+        or (
+            source_core_mode
+            and (
+                witness_body.get("denial_mode") != source_core_frame.denial_mode
+                or witness_body.get("denied_core_predicate_ref")
+                    != source_core_frame.denied_core_predicate_ref
+                or witness_body.get("source_identity_projection_digest")
+                    != source_core_frame.source_identity_projection_digest
+                or witness_body.get("environment_parameter_boundary_digest")
+                    != source_core_frame.environment_parameter_boundary_digest
+                or witness_body.get("counterfactual_core_basis_digest")
+                    != source_core_frame.counterfactual_core_basis_digest
+                or witness_body.get("source_core_semantic_fact_digest")
+                    != source_core_frame.source_core_semantic_fact_digest
+                or tuple(witness_body.get("revoked_source_identity_evidence_refs", ()))
+                    != source_core_frame.revoked_source_identity_evidence_refs
+            )
+        )
     ):
         raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_WITNESS_BINDING_INVALID")
     source_ref = identity_assignment["target_structure_ref"]
     selected_digest = identity_assignment["selected_predicate_refs_digest"]
     if denied_constraint_ref and not _ref(denied_constraint_ref, "constraint:"):
         raise ValueError("PROOF_CERTIFICATE_V2_COUNTERFACTUAL_DENIED_CONSTRAINT_REF_INVALID")
-    if denied_constraint_ref and (
+    if source_core_mode:
+        if not denied_constraint_ref.startswith("constraint:p-id-core:"):
+            raise ValueError("PROOF_CERTIFICATE_V2_SOURCE_CORE_DENIED_CONSTRAINT_REF_INVALID")
+    elif denied_constraint_ref and (
         not _sha256(counterfactual_relation_constraint_basis_digest)
         or not _sha256(counterfactual_relation_basis_digest)
     ):
@@ -649,7 +735,23 @@ def build_p_id_counterfactual_denial_certificate_v2(
         "witness_digest": witness_body["witness_digest"],
         "checker_version": checker_version,
     }
-    if denied_constraint_ref:
+    if source_core_mode:
+        assignment.update({
+            "denial_mode": source_core_frame.denial_mode,
+            "denied_constraint_ref": source_core_frame.denied_constraint_ref,
+            "denied_core_predicate_ref": source_core_frame.denied_core_predicate_ref,
+            "source_identity_projection_digest":
+                source_core_frame.source_identity_projection_digest,
+            "environment_parameter_boundary_digest":
+                source_core_frame.environment_parameter_boundary_digest,
+            "counterfactual_core_basis_digest":
+                source_core_frame.counterfactual_core_basis_digest,
+            "source_core_semantic_fact_digest":
+                source_core_frame.source_core_semantic_fact_digest,
+            "revoked_source_identity_evidence_refs_digest":
+                digest(source_core_frame.revoked_source_identity_evidence_refs),
+        })
+    elif denied_constraint_ref:
         assignment["denied_constraint_ref"] = denied_constraint_ref
         assignment["counterfactual_relation_constraint_basis_digest"] = (
             counterfactual_relation_constraint_basis_digest
