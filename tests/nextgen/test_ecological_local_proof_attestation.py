@@ -2011,10 +2011,17 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         "rule:lcse.ecological.environment_evolution.r02.root"
         if include_r02_relation_profile else ""
     )
+    r02_local_source_root_rule_refs = ({
+        "SOURCE_CORE_BREAKAGE":
+            "rule:lcse.ecological.environment_evolution.r02.local_source.source_core_breakage",
+        "SOURCE_CATEGORICAL_ALIENATION":
+            "rule:lcse.ecological.environment_evolution.r02.local_source.source_categorical_alienation",
+    } if include_r02_relation_profile else {})
     rule_refs = tuple(sorted(set((
         *rule_refs, *r01_obligation_rule_refs.values(), r01_root_rule_ref,
         *r01_schema8_obligation_rule_refs.values(), r01_schema8_root_rule_ref,
         *r02_obligation_rule_refs.values(),
+        *r02_local_source_root_rule_refs.values(),
         *((r02_root_rule_ref,) if r02_root_rule_ref else ()),
     ))))
     source_root_specs = {
@@ -2305,6 +2312,34 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
     r01_schema8_root_expression = build_ecological_relation_root_expression_v3(
         include_witness_manifest=True,
     )
+    r02_obligation_expressions = {
+        rule_ref: build_ecological_relation_obligation_expression_v3(
+            obligation_kind=kind,
+            witness_assignment={},
+            frame_from_first_input=True,
+            include_witness_manifest=True,
+            witness_subject_from_first_input=True,
+            include_semantic_binding_digest=True,
+            include_environment_derivation_binding=False,
+            input_slot_overrides=(
+                {
+                    0: {
+                        "required_proof_reference_source_kinds": ("P_ID_RECEIPT",),
+                        "required_structure_refs": ("structure:proof-reference",),
+                        "optional": False,
+                    },
+                    1: {
+                        "required_effects": ("P_ID_COUNTERFACTUAL_DENIAL_PROVEN",),
+                        "required_proof_reference_source_kinds": (),
+                        "required_structure_refs": ("structure:object:a",),
+                        "optional": False,
+                    },
+                }
+                if kind == "SOURCE_CORE_BREAKAGE" else None
+            ),
+        )
+        for kind, rule_ref in r02_obligation_rule_refs.items()
+    }
     r02_local_source_root_assignments = {
         "SOURCE_CORE_BREAKAGE": {
             "proof_ref": "proof:two-pid-r02:source-core-breakage",
@@ -2345,16 +2380,22 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             },
         },
     }
-    r02_obligation_expressions = {
-        rule_ref: build_ecological_relation_obligation_expression_v3(
+    r02_local_source_root_expressions = {
+        kind: build_ecological_relation_obligation_expression_v3(
             obligation_kind=kind,
-            witness_assignment=r02_local_source_root_assignments.get(kind, {}),
-            witness_input_bindings=r02_local_source_root_input_bindings.get(kind, {}),
+            witness_assignment=r02_local_source_root_assignments[kind],
+            witness_input_bindings=r02_local_source_root_input_bindings[kind],
             frame_from_first_input=True,
             include_witness_manifest=True,
             witness_subject_from_first_input=True,
             include_semantic_binding_digest=True,
             include_environment_derivation_binding=False,
+            output_effect="LOCAL_PROOF:PROVEN",
+            output_structure_ref=(
+                "structure:"
+                + r02_local_source_root_assignments[kind]["proof_ref"]
+                    .removeprefix("proof:").replace(":", "-")
+            ),
             input_slot_overrides=(
                 {
                     0: {
@@ -2369,19 +2410,16 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                         "optional": False,
                     },
                 }
-                if kind == "SOURCE_CORE_BREAKAGE" else (
-                    {
-                        0: {
-                            "required_proof_reference_source_kinds": ("LOCAL_PROOF_CERTIFICATE",),
-                            "required_structure_refs": ("structure:proof-reference",),
-                            "optional": False,
-                        },
-                    }
-                    if kind == "SOURCE_CATEGORICAL_ALIENATION" else None
-                )
+                if kind == "SOURCE_CORE_BREAKAGE" else {
+                    0: {
+                        "required_proof_reference_source_kinds": ("LOCAL_PROOF_CERTIFICATE",),
+                        "required_structure_refs": ("structure:proof-reference",),
+                        "optional": False,
+                    },
+                }
             ),
         )
-        for kind, rule_ref in r02_obligation_rule_refs.items()
+        for kind in r02_local_source_root_rule_refs
     }
     r02_root_expression = (
         build_ecological_relation_root_expression_v4(
@@ -2395,6 +2433,10 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         **r01_obligation_expressions,
         **r01_schema8_obligation_expressions,
         **r02_obligation_expressions,
+        **{
+            r02_local_source_root_rule_refs[kind]: expression
+            for kind, expression in r02_local_source_root_expressions.items()
+        },
         r01_root_rule_ref: r01_root_expression,
         r01_schema8_root_rule_ref: r01_schema8_root_expression,
         **({r02_root_rule_ref: r02_root_expression} if r02_root_rule_ref else {}),
