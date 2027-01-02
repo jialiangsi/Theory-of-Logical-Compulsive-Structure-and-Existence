@@ -683,10 +683,26 @@ class EcologicalSourceCoreCounterfactualFrameV1(EcologicalCounterfactualFrameV1)
             if len(matching_constraints) != 1:
                 issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_RELATION_CONSTRAINT_MISSING")
             else:
-                boundary = getattr(matching_constraints[0], "environment_parameter_boundary", None)
+                constraint = matching_constraints[0]
+                boundary = getattr(constraint, "environment_parameter_boundary", None)
+                constraint_parameter_ref = getattr(
+                    constraint, "environment_parameter_ref", "",
+                )
+                constraint_boundary_digest = getattr(
+                    constraint, "parameter_boundary_digest", "",
+                )
                 if (
-                    not isinstance(boundary, EcologicalEnvironmentParameterBoundaryV1)
-                    or boundary.body() != self.environment_parameter_boundary.body()
+                    isinstance(boundary, EcologicalEnvironmentParameterBoundaryV1)
+                    and boundary.body() != self.environment_parameter_boundary.body()
+                ) or (
+                    boundary is not None
+                    and not isinstance(boundary, EcologicalEnvironmentParameterBoundaryV1)
+                ) or (
+                    constraint_parameter_ref
+                    and constraint_parameter_ref != self.environment_parameter_boundary.parameter_ref
+                ) or (
+                    constraint_boundary_digest
+                    and constraint_boundary_digest != self.environment_parameter_boundary.boundary_digest
                 ):
                     issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_BOUNDARY_MISMATCH")
             if scope.logic_layer_ref != self.environment_parameter_boundary.logic_layer_ref:
