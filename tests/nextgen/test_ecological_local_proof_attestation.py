@@ -8561,9 +8561,9 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
         assert source_core_denial_certificate.validate() == ()
         assert source_core_denial_certificate.nodes[0] == baseline_reference_node
-        final_denial_verification = (
-            state["baseline_identity_service"].proof_node_verifier
-            .verify_counterfactual_denial_node(
+        final_denial_verification = PIdIdentityProofNodeVerifier(
+            state["baseline_identity_service"],
+        ).verify_counterfactual_denial_node(
                 certificate=source_core_denial_certificate,
                 node_ref=source_core_denial_certificate.nodes[-1].node_ref,
                 source_identity_proof_ref=baseline_binding.proof_ref,
