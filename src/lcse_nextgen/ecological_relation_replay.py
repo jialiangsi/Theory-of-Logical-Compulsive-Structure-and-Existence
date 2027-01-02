@@ -291,7 +291,17 @@ class EcologicalProofReferenceBinding:
                 or (schema9_frame_present and (
                     not all(schema9_semantic_frame)
                     or not _sha(self.environment_parameter_boundary_digest)
-                    or not all(_sha(item) for item in r02_source_fact_frame)
+                    or (
+                        bool(any(r02_source_fact_frame))
+                        and not all(_sha(item) for item in r02_source_fact_frame)
+                    )
+                    or (
+                        self.semantic_role in {
+                            "R02_SOURCE_CORE_BREAKAGE",
+                            "R02_SOURCE_CATEGORICAL_ALIENATION",
+                        }
+                        and not all(_sha(item) for item in r02_source_fact_frame)
+                    )
                 ))
                 or (self.obligation_witness_manifest_digest and not (r01_frame_present or schema9_frame_present))
                 or (r01_frame_present and schema9_frame_present)
