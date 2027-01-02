@@ -1145,9 +1145,9 @@ class EcologicalSourceCategoryAlienationWitnessV1:
             issues.append("ECOLOGICAL_R02_SOURCE_CATEGORY_WITNESS_SCHEMA_UNSUPPORTED")
         for name, value, prefix in (
             ("SOURCE", self.source_ref, ""),
-            ("LOGIC_LAYER", self.logic_layer_ref, "logic-layer:"),
+            ("LOGIC_LAYER", self.logic_layer_ref, ""),
             ("IDENTITY_RECEIPT", self.source_identity_receipt_ref, "p-id-receipt-sha256:"),
-            ("DENIED_CONSTRAINT", self.denied_constraint_ref, "constraint:p-id-core:"),
+            ("DENIED_CONSTRAINT", self.denied_constraint_ref, "constraint:"),
             ("DENIED_PREDICATE", self.denied_core_predicate_ref, "predicate:"),
             ("COUNTERFACTUAL_CONTRACT", self.counterfactual_contract_ref, "ps-identity-contract-sha256:"),
             ("CORE_BREAKAGE_PROOF", self.source_core_breakage_proof_ref, "proof:"),
