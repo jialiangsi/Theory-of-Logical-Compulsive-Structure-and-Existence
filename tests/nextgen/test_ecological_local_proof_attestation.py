@@ -687,6 +687,9 @@ def _build_local_source(
         expected_structure_ref=output["structure_ref"],
         expected_effect=output["effect"],
         expected_assignment_digest=digest(assignment),
+        relation_constraint_assignment_digest=(
+            base_scope.to_local_scope().relation_constraints_digest
+        ),
         required_assumption_refs=(),
         required_proof_refs=tuple(sorted(dependencies)),
         issued_at=(now - timedelta(minutes=1)).isoformat(),
@@ -8149,9 +8152,9 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         counterfactual_scope = replace(
             frame_scope,
             identity_lock_required=True,
-            identity_target_refs=tuple(sorted(set(
-                frame_scope.identity_target_refs + (source_ref,)
-            ))),
+            identity_target_refs=tuple(
+                ref for ref in frame_scope.identity_target_refs if ref != source_ref
+            ),
             related_claim_refs=tuple(sorted(set(
                 frame_scope.related_claim_refs
                 + (parameter_anchor_claim.claim_id, denied_core_claim.claim_id)
@@ -8559,7 +8562,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             input_node_refs=(),
             input_slot_refs=(),
             claim_ref=state["scope"].claim_ref,
-            evidence_refs=(),
+            evidence_refs=baseline_binding.source_evidence_refs,
             assumption_refs=(),
             output_structure=_proof_reference_output(baseline_binding),
             output_digest=baseline_binding.expected_output_digest,
