@@ -7446,7 +7446,9 @@ def test_r01_relation_root_node_v3_requires_all_twelve_canonical_obligations():
         build_ecological_relation_root_expression_v3,
         build_ecological_relation_root_node_v3,
     )
-    from lcse_nextgen.proof_certificate_v2 import ProofCertificateNodeV2
+    from lcse_nextgen.proof_certificate_v2 import (
+        ProofCertificateNodeV2, build_p_id_counterfactual_denial_certificate_v2,
+    )
     from lcse_nextgen.relation_semantics import (
         EcologicalRelationKind, ecological_relation_proof_obligation_kinds,
     )
@@ -7810,6 +7812,89 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         roundtrip_frame = _hydrate(EcologicalCounterfactualFrameV1, frame_payload)
         assert isinstance(roundtrip_frame, EcologicalSourceCoreCounterfactualFrameV1)
         assert roundtrip_frame.validate() == ()
+
+        truth_table = {
+            "schema": "lcse-r02-fixture-counterfactual-truth-table/1",
+            "denied_predicate_ref": source_core_frame.denied_core_predicate_ref,
+        }
+        source_core_witness_body = {
+            "schema": "lcse-r02-source-core-denial-witness/1",
+            "source_ref": source_ref,
+            "target_ref": source_ref,
+            "denied_constraint_ref": source_core_frame.denied_constraint_ref,
+            "counterfactual_relation_constraint_basis_digest": "",
+            "counterfactual_relation_basis_digest": "",
+            "counterfactual_contract_ref": (
+                "ps-identity-contract-sha256:" + "f" * 64
+            ),
+            "counterfactual_scope_digest": source_core_frame.scope_snapshot.scope_digest,
+            "counterfactual_evidence_snapshot_digest":
+                source_core_frame.evidence_snapshot.snapshot_digest,
+            "counterfactual_projection_digest":
+                source_core_frame.counterfactual_projection_digest,
+            "candidate_language_digest": baseline.receipt.candidate_language_digest,
+            "selected_predicate_refs": list(
+                source_core_frame.selected_core_predicate_refs
+            ),
+            "denial_evidence_refs": list(source_core_frame.denial_evidence_refs),
+            "truth_table": truth_table,
+            "denial_mode": source_core_frame.denial_mode,
+            "denied_core_predicate_ref": source_core_frame.denied_core_predicate_ref,
+            "source_identity_projection_digest":
+                source_core_frame.source_identity_projection_digest,
+            "environment_parameter_boundary_digest":
+                source_core_frame.environment_parameter_boundary_digest,
+            "counterfactual_core_basis_digest":
+                source_core_frame.counterfactual_core_basis_digest,
+            "source_core_semantic_fact_digest":
+                source_core_frame.source_core_semantic_fact_digest,
+            "revoked_source_identity_evidence_refs": list(
+                source_core_frame.revoked_source_identity_evidence_refs
+            ),
+        }
+        source_core_witness_body["witness_digest"] = digest(source_core_witness_body)
+        source_identity_certificate = state["baseline_attestation"].source_certificate
+        source_core_denial_certificate = build_p_id_counterfactual_denial_certificate_v2(
+            proof_ref="proof:r02:source-core-frame-fixture",
+            scope_digest=source_core_frame.base_scope_digest,
+            source_identity_certificate=source_identity_certificate,
+            relation_ref=source_core_frame.relation_ref,
+            denied_target_ref=source_ref,
+            counterfactual_contract_ref=source_core_witness_body[
+                "counterfactual_contract_ref"
+            ],
+            counterfactual_contract_payload={
+                "contract_ref": source_core_witness_body["counterfactual_contract_ref"],
+                "signature": "fixture-signature",
+            },
+            counterfactual_scope_digest=source_core_frame.scope_snapshot.scope_digest,
+            counterfactual_evidence_snapshot_digest=
+                source_core_frame.evidence_snapshot.snapshot_digest,
+            counterfactual_projection_digest=
+                source_core_frame.counterfactual_projection_digest,
+            candidate_language_digest=baseline.receipt.candidate_language_digest,
+            selected_predicate_refs=source_core_frame.selected_core_predicate_refs,
+            truth_table_digest=digest(truth_table),
+            denial_evidence_refs=source_core_frame.denial_evidence_refs,
+            evidence_refs=tuple(sorted(
+                set(source_identity_certificate.nodes[0].evidence_refs)
+                | set(source_core_frame.denial_evidence_refs)
+            )),
+            witness_body=source_core_witness_body,
+            checker_version="test-source-core-v1",
+            p_id_reference_rule_digest="a" * 64,
+            created_at=state["NOW"].isoformat(),
+            denied_constraint_ref=source_core_frame.denied_constraint_ref,
+            source_core_frame=source_core_frame,
+        )
+        assert source_core_denial_certificate.validate() == ()
+        denial_assignment = source_core_denial_certificate.nodes[-1].output_structure[
+            "assignment"
+        ]
+        assert denial_assignment["denial_mode"] == "SOURCE_CORE_BREAKAGE"
+        assert denial_assignment["source_core_semantic_fact_digest"] == (
+            source_core_frame.source_core_semantic_fact_digest
+        )
 
         # Deliberately do not read the shared helper's expanded-A receipt here:
         # it is R01 fixture scaffolding, not an R02 source identity or a
