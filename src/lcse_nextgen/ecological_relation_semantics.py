@@ -3175,6 +3175,10 @@ def _environment_evolution_semantics(
         or category_core_assignment.get("subject_ref") != source_ref
         or category_core_assignment.get("semantic_fact_digest")
             != frame.source_transition_result.core_breakage_fact_digest
+        or category_core_assignment.get("source_core_breakage_fact_digest")
+            != frame.source_transition_result.core_breakage_fact_digest
+        or category_core_assignment.get("source_category_alienation_fact_digest")
+            != frame.source_transition_result.category_alienation_fact_digest
         or category_core_assignment.get("source_certificate_digest")
             != source_core_attestation.binding.source_certificate_digest
         or category_core_assignment.get("source_root_output_digest")
