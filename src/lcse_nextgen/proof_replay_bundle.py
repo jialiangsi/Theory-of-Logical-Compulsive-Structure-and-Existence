@@ -1150,6 +1150,15 @@ class ProofReplayInputBundle:
                 relation_refs = {
                     item.relation_ref for item in self.ecological_relation_artifacts
                 }
+                denial_relation_refs = {
+                    node.output_structure.get("assignment", {}).get("relation_ref", "")
+                    for node in self.certificate.nodes
+                    if (
+                        isinstance(node, ProofCertificateNodeV2)
+                        and node.node_kind == P_ID_COUNTERFACTUAL_DENIAL_NODE_KIND
+                        and isinstance(node.output_structure, Mapping)
+                    )
+                }
                 for frame in frames:
                     frame_scope = frame.scope_snapshot
                     element_frame = isinstance(
@@ -1157,6 +1166,13 @@ class ProofReplayInputBundle:
                     )
                     source_core_frame = isinstance(
                         frame, EcologicalSourceCoreCounterfactualFrameV1,
+                    )
+                    frame_relation_anchored = (
+                        frame.relation_ref in relation_refs
+                        or (
+                            source_core_frame
+                            and frame.relation_ref in denial_relation_refs
+                        )
                     )
                     # R02 source-core denial is not target-removal: A remains
                     # present as the Γ0 source participant while one predicate
@@ -1208,7 +1224,7 @@ class ProofReplayInputBundle:
                                 "open-domain-scope-sha256:"
                             )
                     if (
-                        frame.relation_ref not in relation_refs
+                        not frame_relation_anchored
                         or len(source_attestations) > 1
                         or frame.base_scope_digest != expected_frame_base_digest
                         or frame_scope.tenant_ref != base.tenant_ref
