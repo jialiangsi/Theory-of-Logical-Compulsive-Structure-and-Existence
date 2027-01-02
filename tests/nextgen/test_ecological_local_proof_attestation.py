@@ -658,6 +658,7 @@ def _build_local_source(
     rule_digests=None, claim_ref=None, evidence_refs=(),
     certificate_evidence_refs=None,
     root_rule_ref="rule:source-proof:root", extra_nodes=(),
+    input_slot_refs=None,
     semantic_role="", subject_ref="", semantic_fact_kind="", semantic_fact_ref="",
     semantic_fact_digest="",
 ):
@@ -730,16 +731,27 @@ def _build_local_source(
     child_nodes = sorted(child_nodes, key=lambda item: item.node_ref)
     if len({item.node_ref for item in child_nodes}) != len(child_nodes):
         raise ValueError("LOCAL_SOURCE_DUPLICATE_CERTIFICATE_NODE_REF")
+    if input_slot_refs is None:
+        resolved_input_slot_refs = tuple(
+            "slot:source-proof-dependency:" + str(index)
+            for index, _item in enumerate(child_nodes)
+        )
+    else:
+        resolved_input_slot_refs = input_slot_refs
+        if (
+            not isinstance(resolved_input_slot_refs, tuple)
+            or len(resolved_input_slot_refs) != len(child_nodes)
+            or any(not isinstance(item, str) or not item for item in resolved_input_slot_refs)
+            or len(set(resolved_input_slot_refs)) != len(resolved_input_slot_refs)
+        ):
+            raise ValueError("LOCAL_SOURCE_INPUT_SLOT_REFERENCES_INVALID")
     root = ProofCertificateNodeV2(
         node_ref="proof-node:" + proof_ref.removeprefix("proof:").replace(":", "-") + ":root",
         rule_ref=root_rule_ref,
         rule_version="1.0.0",
         rule_digest=rule_digests.get(root_rule_ref, "5" * 64),
         input_node_refs=tuple(item.node_ref for item in child_nodes),
-        input_slot_refs=tuple(
-            "slot:source-proof-dependency:" + str(index)
-            for index, _item in enumerate(child_nodes)
-        ),
+        input_slot_refs=resolved_input_slot_refs,
         claim_ref=certificate_claim_ref,
         evidence_refs=tuple(evidence_refs),
         assumption_refs=(),
@@ -8593,6 +8605,10 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             claim_ref=base_scope.claim_ref,
             root_rule_ref=state["r02_obligation_rule_refs"]["SOURCE_CORE_BREAKAGE"],
             extra_nodes=source_core_denial_certificate.nodes,
+            input_slot_refs=(
+                "slot:ecological-obligation:000",
+                "slot:ecological-obligation:001",
+            ),
             evidence_refs=tuple(sorted(
                 set(baseline_binding.source_evidence_refs)
                 | {parameter_anchor_evidence_ref, denial_evidence_ref}
@@ -8648,6 +8664,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             claim_ref=base_scope.claim_ref,
             root_rule_ref=state["r02_obligation_rule_refs"]["SOURCE_CATEGORICAL_ALIENATION"],
             extra_nodes=(category_baseline_reference_node,),
+            input_slot_refs=("slot:ecological-obligation:000",),
             evidence_refs=category_baseline_binding.source_evidence_refs,
             semantic_role="R02_SOURCE_CATEGORICAL_ALIENATION",
             subject_ref=source_ref,
