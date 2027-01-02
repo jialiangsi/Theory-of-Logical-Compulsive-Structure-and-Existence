@@ -499,10 +499,22 @@ def build_ecological_relation_obligation_expression_v3(
                     or not 0 <= index < max_input_slots
                     or not isinstance(override, Mapping)
                     or set(override) - {
+                        "required_effects",
                         "required_proof_reference_source_kinds",
                         "required_structure_refs",
                         "optional",
                     }
+                    or (
+                        "required_effects" in override
+                        and (
+                            not isinstance(override["required_effects"], tuple)
+                            or any(
+                                not _ref(item) for item in override["required_effects"]
+                            )
+                            or override["required_effects"]
+                                != tuple(sorted(set(override["required_effects"])))
+                        )
+                    )
                     or (
                         "required_proof_reference_source_kinds" in override
                         and (
@@ -569,6 +581,7 @@ def build_ecological_relation_obligation_expression_v3(
     slots = tuple(
         FiniteRuleInputSlotV3(
             slot_ref="slot:ecological-obligation:" + f"{index:03d}",
+            required_effects=slot_overrides.get(index, {}).get("required_effects", ()),
             required_proof_reference_source_kinds=slot_overrides.get(
                 index, {}
             ).get(
