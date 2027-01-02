@@ -2330,8 +2330,8 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                 "path": "assignment.participant_ref",
             },
             "semantic_fact_digest": {
-                "slot_ref": "slot:ecological-obligation:001",
-                "path": "assignment.source_core_semantic_fact_digest",
+                "slot_ref": "slot:ecological-obligation:000",
+                "path": "assignment.source_core_breakage_fact_digest",
             },
         },
         "SOURCE_CATEGORICAL_ALIENATION": {
@@ -2341,7 +2341,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
             },
             "semantic_fact_digest": {
                 "slot_ref": "slot:ecological-obligation:000",
-                "path": "assignment.obligation_witness_manifest_digest",
+                "path": "assignment.source_category_alienation_fact_digest",
             },
         },
     }
@@ -8658,6 +8658,8 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             "environment_parameter_boundary_digest": boundary.boundary_digest,
             "relation_constraint_element_refs_digest": digest([]),
             "relation_constraint_element_bindings_digest": digest([]),
+            "source_core_breakage_fact_digest": transition.core_breakage_fact_digest,
+            "source_category_alienation_fact_digest": transition.category_alienation_fact_digest,
             "obligation_witness_manifest_digest": digest({
                 "schema": "lcse-r02-source-core-local-witness-manifest/1",
                 "relation_ref": relation_ref,
@@ -8796,7 +8798,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             subject_ref=source_ref,
             semantic_fact_kind="R02_SOURCE_CORE_BREAKAGE",
             semantic_fact_ref=relation_ref,
-            semantic_fact_digest=source_core_frame.source_core_semantic_fact_digest,
+            semantic_fact_digest=transition.core_breakage_fact_digest,
         )
         core_binding_provisional = _local_source_binding(
             core_source,
@@ -8805,7 +8807,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             rule_ref=state["local_reference_rule"],
             semantic_role="R02_SOURCE_CORE_BREAKAGE",
             subject_ref=source_ref,
-            semantic_fact_digest=source_core_frame.source_core_semantic_fact_digest,
+            semantic_fact_digest=transition.core_breakage_fact_digest,
         )
         core_binding_frame_provisional = replace(
             core_binding_provisional,
@@ -8837,9 +8839,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             subject_ref=source_ref,
             semantic_fact_kind="R02_SOURCE_CATEGORICAL_ALIENATION",
             semantic_fact_ref=relation_ref,
-            semantic_fact_digest=relation_frame_binding_fields[
-                "obligation_witness_manifest_digest"
-            ],
+            semantic_fact_digest=transition.category_alienation_fact_digest,
         )
         category_binding_provisional = _local_source_binding(
             category_source,
@@ -8848,9 +8848,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             rule_ref=state["local_reference_rule"],
             semantic_role="R02_SOURCE_CATEGORICAL_ALIENATION",
             subject_ref=source_ref,
-            semantic_fact_digest=relation_frame_binding_fields[
-                "obligation_witness_manifest_digest"
-            ],
+            semantic_fact_digest=transition.category_alienation_fact_digest,
         )
         category_binding_frame_provisional = replace(
             category_binding_provisional,
