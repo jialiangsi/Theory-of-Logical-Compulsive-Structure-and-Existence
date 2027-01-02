@@ -7779,7 +7779,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             evidence_snapshot=state["bundle_evidence_snapshot"],
             source_ref=source_ref,
             denied_core_predicate_ref=selected_core_predicate_refs[0],
-            source_identity_receipt_ref=baseline.identity_record.receipt.receipt_ref,
+            source_identity_receipt_ref=baseline.receipt.receipt_ref,
             source_identity_projection_digest=baseline_projection_digest,
             selected_core_predicate_refs=selected_core_predicate_refs,
             environment_parameter_boundary=state["environment_parameter_boundary"],
