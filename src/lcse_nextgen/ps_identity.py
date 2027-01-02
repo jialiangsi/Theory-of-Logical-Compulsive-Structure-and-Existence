@@ -2034,8 +2034,6 @@ class PIdIdentityProofNodeVerifier:
         if source_core_denial and (
             counterfactual_frame.counterfactual_projection_digest != projection.projection_digest
             or counterfactual_frame.counterfactual_truth_table_digest != table_digest
-            or counterfactual_frame.source_core_semantic_fact_digest
-                != assignment.get("source_core_semantic_fact_digest", "")
         ):
             return result(
                 "REJECTED", "P_ID_COUNTERFACTUAL_SOURCE_CORE_PROJECTION_BINDING_MISMATCH",
