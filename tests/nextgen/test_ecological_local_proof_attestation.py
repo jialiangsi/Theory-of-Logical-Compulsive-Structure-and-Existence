@@ -7735,28 +7735,67 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
     def inspect_r02_source_edge(state):
         relation_ref = state["r02_relation_ref"]
         source_ref = "object:a"
+        from lcse_nextgen.ecological_relation_semantics import _participant_projection
+
         baseline = state["baseline_record"]
+        expanded_source = state["participant_records"][source_ref]
+        baseline_scope = state["baseline_scope"]
+        expanded_scope = state["scope"]
+        baseline_universe = tuple(sorted(
+            entry.object_ref for entry in baseline_scope.object_domain.entries
+        ))
+        expanded_universe = tuple(sorted(
+            entry.object_ref for entry in expanded_scope.object_domain.entries
+        ))
+        baseline_projection = _participant_projection(
+            source_ref, state["baseline_attestation"].identity_contract,
+            baseline, baseline_scope, baseline_universe,
+            state["baseline_attestation"].source_evidence_snapshot.snapshot_digest,
+        )
+        expanded_source_projection = _participant_projection(
+            source_ref, state["participant_contracts"][source_ref],
+            expanded_source, expanded_scope, expanded_universe,
+            state["evidence_snapshot"].snapshot_digest,
+        )
+        assert baseline_projection is not None
+        assert expanded_source_projection is not None
+        assert baseline_projection.projection_digest == baseline.projection_digest
+        assert expanded_source_projection.projection_digest == expanded_source.projection_digest
+        assert baseline.projection_digest != expanded_source.projection_digest
+
         core_proof_ref = "proof:two-pid-r02:source-core-breakage"
         category_proof_ref = "proof:two-pid-r02:source-category-alienation"
         transition = EcologicalEnvironmentEvolutionSourceTransitionResultV1(
             source_ref=source_ref,
-            source_identity_before_digest=baseline.projection_digest,
-            source_core_before_digest=baseline.projection_digest,
-            source_core_after_digest=digest({
-                "schema": "lcse-r02-fixture-source-core-after/1",
-                "source_ref": source_ref,
-                "relation_ref": relation_ref,
-            }),
-            source_category_before_ref="category:source-a:gamma0",
-            source_category_after_ref="category:source-a:gamma1-alienated",
+            source_identity_before_digest=baseline_projection.projection_digest,
+            source_core_before_digest=baseline_projection.projection_digest,
+            source_core_after_digest=expanded_source_projection.projection_digest,
+            source_category_before_ref="category:ps-core:" + digest(
+                baseline_projection.projection_digest,
+            ),
+            source_category_after_ref="category:ps-core:" + digest(
+                expanded_source_projection.projection_digest,
+            ),
             source_core_breakage_witness_digest=digest({
-                "schema": "lcse-r02-fixture-core-breakage-witness/1",
-                "source_identity_before_digest": baseline.projection_digest,
-                "relation_ref": relation_ref,
+                "schema": "lcse-r02-fixture-core-breakage-witness/2",
+                "source_ref": source_ref,
+                "gamma0_projection_digest": baseline_projection.projection_digest,
+                "gamma1_projection_digest": expanded_source_projection.projection_digest,
+                "baseline_scope_digest": baseline_scope.scope_digest,
+                "expanded_scope_digest": expanded_scope.scope_digest,
+                "environment_parameter_ref": state["environment_parameter_ref"],
+                "baseline_environment_value_digest": state["baseline_environment_value_digest"],
+                "expanded_environment_value_digest": state["expanded_environment_value_digest"],
             }),
             source_category_transition_witness_digest=digest({
-                "schema": "lcse-r02-fixture-category-alienation-witness/1",
+                "schema": "lcse-r02-fixture-category-alienation-witness/2",
                 "source_ref": source_ref,
+                "gamma0_category_ref": "category:ps-core:" + digest(
+                    baseline_projection.projection_digest,
+                ),
+                "gamma1_category_ref": "category:ps-core:" + digest(
+                    expanded_source_projection.projection_digest,
+                ),
                 "relation_ref": relation_ref,
             }),
             logic_layer_ref=state["scope"].logic_layer_ref,
@@ -7814,8 +7853,8 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         core_binding = _local_source_binding(
             core_source,
             "proof-node:two-pid-r02:relation-core-breakage",
-            rule_digest=state["rule_digests"][state["source_root_rule_refs"]["A"]],
-            rule_ref=state["source_root_rule_refs"]["A"],
+            rule_digest=state["local_reference_digest"],
+            rule_ref=state["local_reference_rule"],
             semantic_role="R02_SOURCE_CORE_BREAKAGE",
             subject_ref=source_ref,
             semantic_fact_digest=transition.core_breakage_fact_digest,
@@ -7839,8 +7878,8 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         category_binding = _local_source_binding(
             category_source,
             "proof-node:two-pid-r02:relation-category-alienation",
-            rule_digest=state["rule_digests"][state["source_root_rule_refs"]["C"]],
-            rule_ref=state["source_root_rule_refs"]["C"],
+            rule_digest=state["local_reference_digest"],
+            rule_ref=state["local_reference_rule"],
             semantic_role="R02_SOURCE_CATEGORICAL_ALIENATION",
             subject_ref=source_ref,
             semantic_fact_digest=transition.category_alienation_fact_digest,
@@ -7935,6 +7974,27 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             },
             relation_ref,
         ) == ()
+
+        # Verify the signed Γ0 identity and both role-bound local source
+        # certificates through the same trust-profile verifiers used by V6.
+        # This closes the earlier gap where shape-valid, fixture-signed
+        # attestations were only checked structurally.
+        verification_bundle = SimpleNamespace(
+            plan=plan,
+            new_scope_snapshot=state["relation_scope"],
+            evidence_snapshot=state["bundle_evidence_snapshot"],
+            ecological_relation_artifacts=(),
+            ecological_proof_reference_attestations=attestations,
+        )
+        assert state["profile"]._verify_local_proof_attestation(
+            verification_bundle, core_attestation, state["NOW"],
+        ) is True, state["profile"].last_local_proof_attestation_failure
+        assert state["profile"]._verify_p_id_attestation(
+            verification_bundle, baseline_attestation, state["NOW"],
+        ) is True, state["profile"]._last_p_id_attestation_error
+        assert state["profile"]._verify_local_proof_attestation(
+            verification_bundle, category_attestation, state["NOW"],
+        ) is True, state["profile"].last_local_proof_attestation_failure
 
     _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_target_binding(
         tmp_path,
