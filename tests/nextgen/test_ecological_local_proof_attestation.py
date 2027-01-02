@@ -7761,10 +7761,6 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         # binding denial to a selected Γ0 core predicate and the frozen
         # environment-parameter boundary.
         counterfactual_scope = state["relation_scope"]
-        frame_relation_constraint = next(
-            item for item in counterfactual_scope.relation_constraints
-            if item.relation_ref == state["constraint"].relation_ref
-        )
         source_core_frame = EcologicalSourceCoreCounterfactualFrameV1.create(
             relation_ref=state["constraint"].relation_ref,
             denied_target_ref=source_ref,
@@ -7781,7 +7777,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             ),
             source_identity_projection_digest=baseline_projection_digest,
             selected_core_predicate_refs=("predicate:fixture:source-core",),
-            environment_parameter_boundary=frame_relation_constraint.environment_parameter_boundary,
+            environment_parameter_boundary=state["environment_parameter_boundary"],
         )
         assert source_core_frame.validate() == ()
 
