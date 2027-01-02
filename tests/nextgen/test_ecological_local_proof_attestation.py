@@ -7797,7 +7797,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         base_rule_snapshot_digest = dict(original_scope.parameter_digests)["rule_snapshot"]
         participant_refs = tuple(sorted(state["participants"]))
         participant_bindings = tuple(sorted(
-            state["participant_identity_bindings"],
+            state["participant_bindings"],
             key=lambda item: item.participant_ref,
         ))
         participant_binding_by_ref = {
