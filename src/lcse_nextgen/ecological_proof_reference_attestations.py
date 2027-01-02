@@ -492,6 +492,10 @@ def validate_nested_proof_source_edge(
             expected_assignment["obligation_witness_manifest_digest"] = (
                 child_binding.obligation_witness_manifest_digest
             )
+        if child_binding.relation_ref and child_binding.semantic_binding_digest:
+            expected_assignment["semantic_binding_digest"] = (
+                child_binding.semantic_binding_digest
+            )
         if (
             node.node_kind != "FINITE_RULE"
             or node.output_structure.get("effect") != child_binding.expected_effect
