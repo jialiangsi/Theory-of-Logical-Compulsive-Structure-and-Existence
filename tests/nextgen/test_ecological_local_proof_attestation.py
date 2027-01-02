@@ -9140,6 +9140,23 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         assert state["profile"]._verify_local_proof_attestation(
             verification_bundle, forged_core_attestation, state["NOW"],
         ) is False
+        forged_core_fact_binding = replace(
+            core_attestation.binding,
+            semantic_fact_digest="f" * 64,
+            expected_output_digest="0" * 64,
+        )
+        forged_core_fact_binding = replace(
+            forged_core_fact_binding,
+            expected_output_digest=digest(_proof_reference_output(
+                forged_core_fact_binding,
+            )),
+        )
+        forged_core_fact_attestation = replace(
+            core_attestation, binding=forged_core_fact_binding,
+        )
+        assert state["profile"]._verify_local_proof_attestation(
+            verification_bundle, forged_core_fact_attestation, state["NOW"],
+        ) is False
 
         expanded_receipt_substitution = replace(
             baseline_attestation,
