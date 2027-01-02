@@ -7726,7 +7726,9 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         EcologicalProofReferenceAttestation, validate_proof_source_closure_graph,
     )
     from lcse_nextgen.proof_replay_bundle import (
+        EcologicalCounterfactualFrameV1,
         EcologicalSourceCoreCounterfactualFrameV1,
+        _hydrate, _jsonable,
     )
     from lcse_nextgen.proof_certificate_v2 import ProofCertificateNodeV2
     from lcse_nextgen.proof_revalidation import (
@@ -7757,29 +7759,36 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         baseline_projection_digest = baseline.projection_digest
         assert isinstance(baseline_projection_digest, str) and len(baseline_projection_digest) == 64
 
-        # The V6 source-core frame preserves the source and relation while
-        # binding denial to a selected Γ0 core predicate and the frozen
-        # environment-parameter boundary.
-        counterfactual_scope = state["relation_scope"]
+        # Structural frame/serialization check only: this scope is the
+        # shared fixture's relation scope, not the final Γ1 counterfactual
+        # evidence scope. The actual source-core denial remains a separate
+        # required V6 proof task.
+        frame_scope = state["relation_scope"]
+        selected_core_predicate_refs = tuple(sorted(set(
+            baseline.certificate_payload["selected"]
+        )))
+        assert selected_core_predicate_refs
         source_core_frame = EcologicalSourceCoreCounterfactualFrameV1.create(
             relation_ref=state["constraint"].relation_ref,
             denied_target_ref=source_ref,
-            base_scope_digest=counterfactual_scope.to_local_scope().scope_digest,
+            base_scope_digest=frame_scope.to_local_scope().scope_digest,
             scope_snapshot_ref=(
-                "open-domain-scope-sha256:" + counterfactual_scope.scope_digest
+                "open-domain-scope-sha256:" + frame_scope.scope_digest
             ),
-            scope_snapshot=counterfactual_scope,
+            scope_snapshot=frame_scope,
             evidence_snapshot=state["bundle_evidence_snapshot"],
             source_ref=source_ref,
-            denied_core_predicate_ref="predicate:fixture:source-core",
-            source_identity_receipt_ref=(
-                state["baseline_attestation"].identity_record.receipt.receipt_ref
-            ),
+            denied_core_predicate_ref=selected_core_predicate_refs[0],
+            source_identity_receipt_ref=baseline.identity_record.receipt.receipt_ref,
             source_identity_projection_digest=baseline_projection_digest,
-            selected_core_predicate_refs=("predicate:fixture:source-core",),
+            selected_core_predicate_refs=selected_core_predicate_refs,
             environment_parameter_boundary=state["environment_parameter_boundary"],
         )
         assert source_core_frame.validate() == ()
+        frame_payload = _jsonable(source_core_frame)
+        roundtrip_frame = _hydrate(frame_payload, EcologicalCounterfactualFrameV1)
+        assert isinstance(roundtrip_frame, EcologicalSourceCoreCounterfactualFrameV1)
+        assert roundtrip_frame.validate() == ()
 
         # Deliberately do not read the shared helper's expanded-A receipt here:
         # it is R01 fixture scaffolding, not an R02 source identity or a
