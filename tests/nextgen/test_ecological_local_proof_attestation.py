@@ -8385,12 +8385,17 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             source_category_before_ref=category_before_ref,
             source_category_after_ref=category_after_ref,
             source_core_breakage_witness_digest=digest({
-                "schema": "lcse-r02-source-core-breakage-witness/1",
+                "schema": "lcse-r02-source-core-breakage-witness/2",
                 "source_core_frame_basis_digest":
                     source_core_frame.counterfactual_core_basis_digest,
-                "denial_certificate_digest":
-                    source_core_denial_certificate.certificate_digest,
-                "denial_node_ref": source_core_denial_certificate.nodes[-1].node_ref,
+                "source_identity_receipt_ref":
+                    source_core_frame.source_identity_receipt_ref,
+                "source_core_semantic_fact_digest":
+                    source_core_frame.source_core_semantic_fact_digest,
+                "environment_parameter_boundary_digest":
+                    source_core_frame.environment_parameter_boundary_digest,
+                "denial_node_output_digest":
+                    source_core_denial_certificate.nodes[-1].output_digest,
                 "denial_verification_status": denial_verification.status,
                 "false_predicate_refs": list(denial_verification.false_predicate_refs),
                 "source_core_after_digest": source_core_after_digest,
@@ -8500,6 +8505,71 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             output_structure=_proof_reference_output(baseline_binding),
             output_digest=baseline_binding.expected_output_digest,
         )
+        initial_denial_node_output_digest = (
+            source_core_denial_certificate.nodes[-1].output_digest
+        )
+        source_core_denial_certificate = build_p_id_counterfactual_denial_certificate_v2(
+            proof_ref=core_proof_ref,
+            scope_digest=source_core_frame.base_scope_digest,
+            source_identity_certificate=source_identity_certificate,
+            relation_ref=source_core_frame.relation_ref,
+            denied_target_ref=source_ref,
+            counterfactual_contract_ref=source_core_witness_body[
+                "counterfactual_contract_ref"
+            ],
+            counterfactual_contract_payload={
+                "contract_ref": source_core_witness_body["counterfactual_contract_ref"],
+                "signature": "fixture-signature",
+            },
+            counterfactual_scope_digest=source_core_frame.scope_snapshot.scope_digest,
+            counterfactual_evidence_snapshot_digest=
+                source_core_frame.evidence_snapshot.snapshot_digest,
+            counterfactual_projection_digest=
+                source_core_frame.counterfactual_projection_digest,
+            candidate_language_digest=baseline.receipt.candidate_language_digest,
+            selected_predicate_refs=source_core_frame.selected_core_predicate_refs,
+            truth_table_digest=digest(truth_table),
+            denial_evidence_refs=source_core_frame.denial_evidence_refs,
+            evidence_refs=tuple(sorted(
+                set(source_identity_certificate.nodes[0].evidence_refs)
+                | set(source_core_frame.denial_evidence_refs)
+            )),
+            witness_body=source_core_witness_body,
+            checker_version="test-source-core-v1",
+            p_id_reference_rule_digest=state["rule_digests"][
+                "rule:lcse.ecological.proof_reference.p_id"
+            ],
+            created_at=state["NOW"].isoformat(),
+            denied_constraint_ref=source_core_frame.denied_constraint_ref,
+            source_core_frame=source_core_frame,
+            source_reference_node=baseline_reference_node,
+        )
+        assert source_core_denial_certificate.validate() == ()
+        assert source_core_denial_certificate.nodes[0] == baseline_reference_node
+        assert source_core_denial_certificate.nodes[-1].output_digest == (
+            initial_denial_node_output_digest
+        )
+        final_denial_verification = (
+            state["baseline_identity_service"].proof_node_verifier
+            .verify_counterfactual_denial_node(
+                certificate=source_core_denial_certificate,
+                node_ref=source_core_denial_certificate.nodes[-1].node_ref,
+                source_identity_proof_ref=baseline_binding.proof_ref,
+                expected_relation_ref=relation_ref,
+                expected_target_ref=source_ref,
+                expected_scope_digest=source_core_frame.scope_snapshot.scope_digest,
+                expected_evidence_snapshot_digest=
+                    source_core_frame.evidence_snapshot.snapshot_digest,
+                counterfactual_relation_constraint_basis_digest="",
+                counterfactual_relation_basis_digest="",
+                counterfactual_frame=source_core_frame,
+                now=state["NOW"],
+            )
+        )
+        assert final_denial_verification.status == denial_verification.status == "PROVEN"
+        assert final_denial_verification.false_predicate_refs == (
+            denial_verification.false_predicate_refs
+        )
 
         core_source = _build_local_source(
             base_scope.to_local_scope(),
@@ -8511,10 +8581,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             rule_digests=state["rule_digests"],
             claim_ref=base_scope.claim_ref,
             root_rule_ref=state["r02_obligation_rule_refs"]["SOURCE_CORE_BREAKAGE"],
-            extra_nodes=(
-                baseline_reference_node,
-                *source_core_denial_certificate.nodes,
-            ),
+            extra_nodes=source_core_denial_certificate.nodes,
             evidence_refs=tuple(sorted(
                 set(baseline_binding.source_evidence_refs)
                 | {parameter_anchor_evidence_ref, denial_evidence_ref}
