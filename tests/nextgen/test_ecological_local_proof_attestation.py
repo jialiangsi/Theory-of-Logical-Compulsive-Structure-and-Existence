@@ -8541,17 +8541,6 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 baseline_binding_provisional,
             )),
         )
-        category_baseline_binding_provisional = replace(
-            baseline_binding,
-            certificate_node_ref="proof-node:000:r02-category-frame",
-            expected_output_digest="0" * 64,
-        )
-        category_baseline_binding = replace(
-            category_baseline_binding_provisional,
-            expected_output_digest=digest(_proof_reference_output(
-                category_baseline_binding_provisional,
-            )),
-        )
         baseline_reference_node = ProofCertificateNodeV2(
             node_ref=baseline_binding.certificate_node_ref,
             rule_ref=baseline_binding.rule_ref,
@@ -8661,32 +8650,18 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 core_binding_frame_provisional,
             )),
         )
-        category_baseline_reference_node = ProofCertificateNodeV2(
-            node_ref=category_baseline_binding.certificate_node_ref,
-            rule_ref=category_baseline_binding.rule_ref,
-            rule_version=category_baseline_binding.rule_version,
-            rule_digest=category_baseline_binding.rule_digest,
-            input_node_refs=(),
-            input_slot_refs=(),
-            claim_ref=state["scope"].claim_ref,
-            evidence_refs=(),
-            assumption_refs=(),
-            output_structure=_proof_reference_output(category_baseline_binding),
-            output_digest=category_baseline_binding.expected_output_digest,
-        )
         category_source = _build_local_source(
             base_scope.to_local_scope(),
             category_proof_ref,
-            (),
-            (),
+            (core_proof_ref,),
+            (core_binding,),
             state["local_authority"],
             state["NOW"],
             rule_digests=state["rule_digests"],
             claim_ref=base_scope.claim_ref,
             root_rule_ref=state["r02_obligation_rule_refs"]["SOURCE_CATEGORICAL_ALIENATION"],
-            extra_nodes=(category_baseline_reference_node,),
             input_slot_refs=("slot:ecological-obligation:000",),
-            evidence_refs=category_baseline_binding.source_evidence_refs,
+            evidence_refs=tuple(sorted(set(core_source["proof"].evidence_refs))),
             semantic_role="R02_SOURCE_CATEGORICAL_ALIENATION",
             subject_ref=source_ref,
             semantic_fact_kind="R02_SOURCE_CATEGORICAL_ALIENATION",
@@ -8733,14 +8708,6 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             binding=baseline_binding,
             schema_version="lcse-ecological-proof-reference-attestation/4",
         )
-        category_baseline_attestation = replace(
-            state["baseline_attestation"],
-            relation_ref=relation_ref,
-            parent_proof_ref=category_proof_ref,
-            binding=category_baseline_binding,
-            schema_version="lcse-ecological-proof-reference-attestation/4",
-        )
-
         def local_attestation(
             source, binding, *, nested_attestations=(), counterfactual_frames=(),
         ):
@@ -8809,16 +8776,25 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             nested_attestations=(baseline_attestation,),
             counterfactual_frames=(source_core_frame,),
         )
+        nested_core_attestation = replace(
+            core_attestation,
+            parent_proof_ref=category_proof_ref,
+        )
         category_attestation = local_attestation(
             category_source,
             category_binding,
-            nested_attestations=(category_baseline_attestation,),
+            nested_attestations=tuple(sorted(
+                (nested_core_attestation, baseline_attestation),
+                key=lambda item: (
+                    item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
+                ),
+            )),
             counterfactual_frames=(source_core_frame,),
         )
         attestations = tuple(sorted(
             (
-                baseline_attestation, category_baseline_attestation,
-                core_attestation, category_attestation,
+                baseline_attestation, core_attestation,
+                nested_core_attestation, category_attestation,
             ),
             key=lambda item: (
                 item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
@@ -8882,8 +8858,11 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         assert state["profile"]._verify_local_proof_attestation(
             category_verification_bundle, category_attestation, state["NOW"],
         ) is True, state["profile"].last_local_proof_attestation_failure
+        assert state["profile"]._verify_local_proof_attestation(
+            category_verification_bundle, nested_core_attestation, state["NOW"],
+        ) is True, state["profile"].last_local_proof_attestation_failure
         assert state["profile"]._verify_p_id_attestation(
-            category_verification_bundle, category_baseline_attestation, state["NOW"],
+            category_verification_bundle, baseline_attestation, state["NOW"],
         ) is True, state["profile"]._last_p_id_attestation_error
 
         forged_baseline_record = replace(
