@@ -35,7 +35,10 @@ from .proof_certificate_v2 import (
 from .ecological_relation_replay import (
     EcologicalRelationProofArtifact, EcologicalProofReferenceBinding,
 )
-from .relation_semantics import ecological_relation_precondition_basis_digest
+from .relation_semantics import (
+    EcologicalEnvironmentParameterBoundaryV1,
+    ecological_relation_precondition_basis_digest,
+)
 from .ecological_proof_reference_attestations import (
     EcologicalProofReferenceAttestation, validate_proof_source_closure_graph,
     validate_nested_proof_source_edge,
@@ -164,6 +167,11 @@ def _hydrate(annotation: Any, value: Any) -> Any:
         # for V6 backward compatibility. Dispatch the additive R(S_n)
         # extension by its exact typed fields before enforcing dataclass shape.
         if (
+            annotation.__name__ == "EcologicalCounterfactualFrameV1"
+            and "denied_core_predicate_ref" in value
+        ):
+            annotation = EcologicalSourceCoreCounterfactualFrameV1
+        elif (
             annotation.__name__ == "EcologicalCounterfactualFrameV1"
             and "denied_constraint_ref" in value
         ):
@@ -544,6 +552,147 @@ class EcologicalRelationElementCounterfactualFrameV1(EcologicalCounterfactualFra
             })
             if self.counterfactual_relation_basis_digest != expected_basis_digest:
                 issues.append("ECOLOGICAL_ELEMENT_COUNTERFACTUAL_RELATION_BASIS_DIGEST_MISMATCH")
+        return tuple(sorted(set(issues)))
+
+
+@dataclass(frozen=True)
+class EcologicalSourceCoreCounterfactualFrameV1(EcologicalCounterfactualFrameV1):
+    """R02 frame: keep source A and the R02 relation present while denying one
+    predicate from A's exact Γ0 P(S) core under the expanded environment.
+
+    This is deliberately distinct from A10-3 R(S_n)-element denial: the
+    relation constraint remains in scope; the denied item is a Γ0 source-core
+    predicate, and the frame is anchored to the Γ0 P_ID receipt plus the
+    frozen environment-parameter boundary.
+    """
+
+    source_ref: str
+    denied_constraint_ref: str
+    denied_core_predicate_ref: str
+    source_identity_receipt_ref: str
+    source_identity_projection_digest: str
+    selected_core_predicate_refs: tuple[str, ...]
+    environment_parameter_boundary: EcologicalEnvironmentParameterBoundaryV1
+    counterfactual_core_basis_digest: str
+
+    @staticmethod
+    def constraint_ref_for(relation_ref: str, source_ref: str, predicate_ref: str) -> str:
+        return "constraint:p-id-core:" + digest({
+            "schema": "lcse-r02-denied-source-core-predicate/1",
+            "relation_ref": relation_ref,
+            "source_ref": source_ref,
+            "predicate_ref": predicate_ref,
+        })
+
+    def core_basis_body(self) -> dict[str, Any]:
+        return {
+            "schema": "lcse-r02-source-core-counterfactual-basis/1",
+            "relation_ref": self.relation_ref,
+            "source_ref": self.source_ref,
+            "denied_target_ref": self.denied_target_ref,
+            "denied_constraint_ref": self.denied_constraint_ref,
+            "denied_core_predicate_ref": self.denied_core_predicate_ref,
+            "source_identity_receipt_ref": self.source_identity_receipt_ref,
+            "source_identity_projection_digest": self.source_identity_projection_digest,
+            "selected_core_predicate_refs": list(self.selected_core_predicate_refs),
+            "environment_parameter_boundary_digest":
+                self.environment_parameter_boundary.boundary_digest,
+            "counterfactual_scope_digest": self.scope_snapshot.scope_digest,
+            "counterfactual_evidence_snapshot_digest":
+                self.evidence_snapshot.snapshot_digest,
+        }
+
+    @classmethod
+    def create(cls, **values):
+        values = dict(values)
+        values.setdefault(
+            "denied_constraint_ref",
+            cls.constraint_ref_for(
+                values["relation_ref"], values["source_ref"],
+                values["denied_core_predicate_ref"],
+            ),
+        )
+        provisional = cls(**values, counterfactual_core_basis_digest="")
+        return cls(
+            **values,
+            counterfactual_core_basis_digest=digest(provisional.core_basis_body()),
+        )
+
+    def validate(self) -> tuple[str, ...]:
+        issues = list(self._validate_common(target_must_be_absent=False))
+        if (
+            not isinstance(self.source_ref, str) or not self.source_ref.strip()
+            or self.source_ref != self.denied_target_ref
+        ):
+            issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_SOURCE_REF_INVALID")
+        if (
+            not isinstance(self.denied_constraint_ref, str)
+            or self.denied_constraint_ref != self.constraint_ref_for(
+                self.relation_ref, self.source_ref, self.denied_core_predicate_ref,
+            )
+        ):
+            issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_DENIED_CONSTRAINT_INVALID")
+        if (
+            not isinstance(self.denied_core_predicate_ref, str)
+            or not self.denied_core_predicate_ref.strip()
+            or not isinstance(self.selected_core_predicate_refs, tuple)
+            or not self.selected_core_predicate_refs
+            or self.selected_core_predicate_refs
+                != tuple(sorted(set(self.selected_core_predicate_refs)))
+            or any(
+                not isinstance(item, str) or not item.strip()
+                for item in self.selected_core_predicate_refs
+            )
+            or self.denied_core_predicate_ref not in self.selected_core_predicate_refs
+        ):
+            issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_PREDICATE_SET_INVALID")
+        if (
+            not isinstance(self.source_identity_receipt_ref, str)
+            or not self.source_identity_receipt_ref.strip()
+            or not _valid_digest(self.source_identity_projection_digest)
+        ):
+            issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_SOURCE_IDENTITY_INVALID")
+        if (
+            not isinstance(self.environment_parameter_boundary, EcologicalEnvironmentParameterBoundaryV1)
+            or self.environment_parameter_boundary.validate()
+        ):
+            issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_PARAMETER_BOUNDARY_INVALID")
+        if not _valid_digest(self.counterfactual_core_basis_digest):
+            issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_BASIS_DIGEST_INVALID")
+        if (
+            isinstance(self.scope_snapshot, OpenDomainScopeSnapshot)
+            and not self.scope_snapshot.validate()
+            and isinstance(self.evidence_snapshot, EvidenceStoreSnapshot)
+            and not self.evidence_snapshot.validate()
+            and isinstance(self.environment_parameter_boundary, EcologicalEnvironmentParameterBoundaryV1)
+            and not self.environment_parameter_boundary.validate()
+        ):
+            scope = self.scope_snapshot
+            relation_refs = {
+                item.semantic_ref for item in scope.semantic_domain.bindings
+                if item.kind == "RELATION"
+            }
+            if self.relation_ref not in relation_refs:
+                issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_RELATION_IDENTITY_MISSING")
+            if self.source_ref not in scope.identity_target_refs:
+                issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_IDENTITY_TARGET_MISSING")
+            matching_constraints = tuple(
+                item for item in scope.relation_constraints
+                if getattr(item, "relation_ref", None) == self.relation_ref
+            )
+            if len(matching_constraints) != 1:
+                issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_RELATION_CONSTRAINT_MISSING")
+            else:
+                boundary = getattr(matching_constraints[0], "environment_parameter_boundary", None)
+                if (
+                    not isinstance(boundary, EcologicalEnvironmentParameterBoundaryV1)
+                    or boundary.body() != self.environment_parameter_boundary.body()
+                ):
+                    issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_BOUNDARY_MISMATCH")
+            if scope.logic_layer_ref != self.environment_parameter_boundary.logic_layer_ref:
+                issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_LOGIC_LAYER_MISMATCH")
+            if self.counterfactual_core_basis_digest != digest(self.core_basis_body()):
+                issues.append("ECOLOGICAL_SOURCE_CORE_COUNTERFACTUAL_BASIS_DIGEST_MISMATCH")
         return tuple(sorted(set(issues)))
 
 
