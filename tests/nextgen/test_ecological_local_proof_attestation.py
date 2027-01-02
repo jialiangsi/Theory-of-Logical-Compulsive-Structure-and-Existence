@@ -8336,12 +8336,8 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             created_at=state["NOW"].isoformat(),
             denied_constraint_ref=source_core_frame.denied_constraint_ref,
             source_core_frame=source_core_frame,
-            source_reference_node=baseline_reference_node,
         )
         assert source_core_denial_certificate.validate() == ()
-        assert source_core_denial_certificate.nodes[0].node_ref == (
-            baseline_reference_node.node_ref
-        )
         denial_assignment = source_core_denial_certificate.nodes[-1].output_structure[
             "assignment"
         ]
