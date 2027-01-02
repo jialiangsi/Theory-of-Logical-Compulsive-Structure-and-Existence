@@ -2345,10 +2345,23 @@ class PIdIdentityProofNodeVerifier:
                             == counterfactual_frame.counterfactual_core_basis_digest
                         and payload.get("source_identity_receipt_ref")
                             == counterfactual_frame.source_identity_receipt_ref
+                        and payload.get("source_identity_proof_ref")
+                            == counterfactual_frame.source_identity_proof_ref
+                        and payload.get("source_identity_scope_digest")
+                            == counterfactual_frame.source_identity_scope_digest
+                        and payload.get("source_identity_certificate_digest")
+                            == counterfactual_frame.source_identity_certificate_digest
+                        and payload.get("source_identity_contract_ref")
+                            == counterfactual_frame.source_identity_contract_ref
+                        and payload.get("source_identity_receipt_ref")
+                            == counterfactual_frame.source_identity_receipt_ref
                         and payload.get("source_identity_projection_digest")
                             == counterfactual_frame.source_identity_projection_digest
                         and payload.get("source_core_semantic_fact_digest")
                             == counterfactual_frame.source_core_semantic_fact_digest
+                        and payload.get("witness_digest") == assignment.get("witness_digest")
+                        and payload.get("environment_denial_witness_digest")
+                            == assignment.get("environment_denial_witness_digest")
                     )
                 )
             ):
