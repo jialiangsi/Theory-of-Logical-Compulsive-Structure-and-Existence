@@ -4429,7 +4429,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                     )
                 ],
             },
-            {
+            *([{
                 "relation_kind": "ENVIRONMENT_EVOLUTION",
                 "artifact_schema_version": "lcse-ecological-relation-proof/9",
                 "obligations": [
@@ -4465,7 +4465,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                         "rule_digest": P_ID_COUNTERFACTUAL_DENIAL_RULE_DIGEST,
                     },
                 ],
-            },
+            }] if include_r02_relation_profile else []),
         ],
         "ps_identity_authorities": [
             identity_authority_entries[key]
