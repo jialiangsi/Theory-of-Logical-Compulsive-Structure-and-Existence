@@ -1293,6 +1293,12 @@ class FiniteRuleCompositionalCertificateChecker:
                     outputs[node.node_ref] = node.output_structure
                     continue
                 if status in {"INCONCLUSIVE", "CONFLICT"}:
+                    self.last_failure_reason = (
+                        "COUNTERFACTUAL_DENIAL_VERIFICATION_"
+                        + str(status) + ":"
+                        + "|".join(str(item) for item in getattr(verification, "issues", ()))
+                        + ":" + node.node_ref
+                    )
                     return self._decision(
                         proof, certificate, ProofRevalidationStatus.INCONCLUSIVE,
                     )
