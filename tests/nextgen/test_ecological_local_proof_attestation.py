@@ -7794,7 +7794,11 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
 
         boundary = state["environment_parameter_boundary"]
         original_scope = state["relation_scope"]
-        base_rule_snapshot_digest = dict(original_scope.parameter_digests)["rule_snapshot"]
+        # Relation constraints are isolated per semantic relation. Keep the
+        # expanded base scope constraint-free, then place only the R02 scope
+        # constraint in the counterfactual frame snapshot.
+        base_scope = replace(original_scope, relation_constraints=())
+        base_rule_snapshot_digest = dict(base_scope.parameter_digests)["rule_snapshot"]
         participant_refs = tuple(sorted(state["participants"]))
         participant_bindings = tuple(sorted(
             state["participant_bindings"],
@@ -7813,7 +7817,9 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         if existing_r02_constraints:
             assert len(existing_r02_constraints) == 1
             r02_scope_constraint = existing_r02_constraints[0]
-            frame_scope = original_scope
+            frame_scope = replace(
+                base_scope, relation_constraints=existing_r02_constraints
+            )
         else:
             environment_parameter_proof_ref = (
                 state["relation_constraint"].environment_parameter_proof_ref
@@ -7829,7 +7835,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             partial_basis_digest = ecological_relation_precondition_basis_digest(
                 participant_refs=participant_refs,
                 participant_p_id_proof_refs=participant_p_id_proof_refs,
-                scope_digest=original_scope.scope_digest,
+                scope_digest=base_scope.scope_digest,
                 evidence_snapshot_digest=state["bundle_evidence_snapshot"].snapshot_digest,
                 domain_rule_snapshot_digest=base_rule_snapshot_digest,
                 parameter_boundary_digest=boundary.boundary_digest,
@@ -7866,18 +7872,16 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 environment_evolution_transition_frame=None,
             )
             frame_scope = replace(
-                original_scope,
-                relation_constraints=tuple(sorted(
-                    (*original_scope.relation_constraints, r02_scope_constraint),
-                    key=lambda item: item.constraint_ref,
-                )),
+                base_scope,
+                relation_constraints=(r02_scope_constraint,),
             )
+        assert base_scope.validate() == ()
         assert frame_scope.validate() == ()
         state["builder"].scope_snapshot_provider.snapshots[
-            "open-domain-scope-sha256:" + frame_scope.scope_digest
-        ] = frame_scope
+            "open-domain-scope-sha256:" + base_scope.scope_digest
+        ] = base_scope
         state["builder"].evidence_store.scoped_snapshots[
-            (frame_scope.scope_id, frame_scope.claim_refs)
+            (base_scope.scope_id, base_scope.claim_refs)
         ] = state["bundle_evidence_snapshot"]
         selected_core_predicate_refs = tuple(sorted(set(
             baseline.certificate_payload["selected"]
@@ -8186,7 +8190,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         source_core_frame = EcologicalSourceCoreCounterfactualFrameV1.create(
             relation_ref=relation_ref,
             denied_target_ref=source_ref,
-            base_scope_digest=frame_scope.scope_digest,
+            base_scope_digest=base_scope.scope_digest,
             scope_snapshot_ref=(
                 "open-domain-scope-sha256:" + counterfactual_scope.scope_digest
             ),
@@ -8470,14 +8474,14 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
 
         core_source = _build_local_source(
-            frame_scope.to_local_scope(),
+            base_scope.to_local_scope(),
             core_proof_ref,
             (),
             (),
             state["local_authority"],
             state["NOW"],
             rule_digests=state["rule_digests"],
-            claim_ref=frame_scope.claim_ref,
+            claim_ref=base_scope.claim_ref,
             root_rule_ref=state["r02_obligation_rule_refs"]["SOURCE_CORE_BREAKAGE"],
             extra_nodes=(
                 baseline_reference_node,
@@ -8527,14 +8531,14 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             output_digest=category_baseline_binding.expected_output_digest,
         )
         category_source = _build_local_source(
-            frame_scope.to_local_scope(),
+            base_scope.to_local_scope(),
             category_proof_ref,
             (),
             (),
             state["local_authority"],
             state["NOW"],
             rule_digests=state["rule_digests"],
-            claim_ref=frame_scope.claim_ref,
+            claim_ref=base_scope.claim_ref,
             root_rule_ref=state["r02_obligation_rule_refs"]["SOURCE_CATEGORICAL_ALIENATION"],
             extra_nodes=(category_baseline_reference_node,),
             evidence_refs=category_baseline_binding.source_evidence_refs,
@@ -8569,7 +8573,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         new_proofs = (core_source["proof"], category_source["proof"])
         plan = build_proof_revalidation_plan(
             (*historical, *new_proofs),
-            ScopeExpansionDelta(frame_scope.to_local_scope()),
+            ScopeExpansionDelta(base_scope.to_local_scope()),
             now=state["NOW"],
             force_revalidate_refs=tuple(sorted(
                 item.proof_ref for item in (*historical, *new_proofs)
@@ -8706,7 +8710,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         verification_bundle = SimpleNamespace(
             proof=core_source["proof"],
             plan=plan,
-            new_scope_snapshot=frame_scope,
+            new_scope_snapshot=base_scope,
             evidence_snapshot=state["bundle_evidence_snapshot"],
             ecological_relation_artifacts=(),
             ecological_proof_reference_attestations=attestations,
