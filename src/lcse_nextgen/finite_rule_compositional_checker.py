@@ -1182,8 +1182,21 @@ class FiniteRuleCompositionalCertificateChecker:
                     and (
                         not isinstance(assignment.get("relation_ref"), str)
                         or not assignment["relation_ref"].startswith("relation:")
-                        or not isinstance(assignment.get("environment_source_ref"), str)
-                        or not assignment["environment_source_ref"].startswith(("object:", "structure:"))
+                        or (
+                            "environment_derivation_binding_digest" in assignment
+                            and (
+                                not isinstance(assignment.get("environment_source_ref"), str)
+                                or not assignment["environment_source_ref"].startswith(("object:", "structure:"))
+                            )
+                        )
+                        or (
+                            "semantic_binding_digest" in assignment
+                            and (
+                                not isinstance(assignment.get("environment_parameter_boundary_digest"), str)
+                                or len(assignment["environment_parameter_boundary_digest"]) != 64
+                                or any(ch not in "0123456789abcdef" for ch in assignment["environment_parameter_boundary_digest"])
+                            )
+                        )
                     )
                 ):
                     self.last_failure_reason = (
