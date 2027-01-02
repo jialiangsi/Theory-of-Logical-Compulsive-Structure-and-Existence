@@ -629,6 +629,10 @@ def _local_source_binding(
     rule_ref="rule:lcse.ecological.proof_reference.local",
     semantic_role="", subject_ref="", semantic_fact_digest="",
 ):
+    source_root = next(
+        node for node in source["certificate"].nodes
+        if node.node_ref == source["certificate"].root_node_ref
+    )
     provisional = EcologicalProofReferenceBinding(
         proof_ref=source["proof"].proof_ref,
         source_kind="LOCAL_PROOF_CERTIFICATE",
@@ -645,6 +649,7 @@ def _local_source_binding(
         semantic_role=semantic_role,
         subject_ref=subject_ref,
         semantic_fact_digest=semantic_fact_digest,
+        source_root_output_digest=source_root.output_digest,
         source_evidence_refs=tuple(sorted(set(source["proof"].evidence_refs))),
     )
     return replace(
