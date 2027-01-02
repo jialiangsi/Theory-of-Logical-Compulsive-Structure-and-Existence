@@ -7984,6 +7984,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         # This closes the earlier gap where shape-valid, fixture-signed
         # attestations were only checked structurally.
         verification_bundle = SimpleNamespace(
+            proof=core_source["proof"],
             plan=plan,
             new_scope_snapshot=state["relation_scope"],
             evidence_snapshot=state["bundle_evidence_snapshot"],
@@ -7999,6 +8000,30 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         assert state["profile"]._verify_local_proof_attestation(
             verification_bundle, category_attestation, state["NOW"],
         ) is True, state["profile"].last_local_proof_attestation_failure
+
+        forged_baseline_record = replace(
+            baseline_attestation.identity_record,
+            receipt=replace(
+                baseline_attestation.identity_record.receipt,
+                signature="0" * len(baseline_attestation.identity_record.receipt.signature),
+            ),
+        )
+        forged_baseline_attestation = replace(
+            baseline_attestation, identity_record=forged_baseline_record,
+        )
+        assert state["profile"]._verify_p_id_attestation(
+            verification_bundle, forged_baseline_attestation, state["NOW"],
+        ) is False
+        forged_core_receipt = replace(
+            core_attestation.source_revalidation_receipt,
+            signature="0" * len(core_attestation.source_revalidation_receipt.signature),
+        )
+        forged_core_attestation = replace(
+            core_attestation, source_revalidation_receipt=forged_core_receipt,
+        )
+        assert state["profile"]._verify_local_proof_attestation(
+            verification_bundle, forged_core_attestation, state["NOW"],
+        ) is False
 
         expanded_receipt_substitution = replace(
             baseline_attestation,
