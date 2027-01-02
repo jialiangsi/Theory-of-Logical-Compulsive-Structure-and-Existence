@@ -1754,12 +1754,32 @@ class PIdIdentityProofNodeVerifier:
                     in provenance_participant_refs
             }
         elif source_core_denial:
-            parameter_ref = counterfactual_frame.environment_parameter_boundary.parameter_ref
+            boundary = counterfactual_frame.environment_parameter_boundary
+            parameter_ref = boundary.parameter_ref
+            parameter_anchor_records = tuple(
+                record for record in evidence_snapshot.records
+                if isinstance(getattr(record, "payload", None), Mapping)
+                and record.payload.get("environment_parameter_anchor") is True
+                and record.payload.get("environment_parameter_ref") == parameter_ref
+                and record.payload.get("environment_parameter_boundary_digest")
+                    == boundary.boundary_digest
+            )
+            if not parameter_anchor_records:
+                return result(
+                    "INCONCLUSIVE",
+                    "P_ID_COUNTERFACTUAL_SOURCE_CORE_PARAMETER_BOUNDARY_EVIDENCE_MISSING",
+                )
+            if any(
+                record.payload.get("baseline_value_digest") != boundary.baseline_value_digest
+                or record.payload.get("expanded_value_digest") != boundary.expanded_value_digest
+                for record in parameter_anchor_records
+            ):
+                return result(
+                    "REJECTED",
+                    "P_ID_COUNTERFACTUAL_SOURCE_CORE_PARAMETER_BOUNDARY_EVIDENCE_MISMATCH",
+                )
             target_evidence_refs = {
-                record.evidence_id
-                for record in evidence_snapshot.records
-                if getattr(claims.get(record.claim_id), "subject_ref", None)
-                    == parameter_ref
+                record.evidence_id for record in parameter_anchor_records
             }
         else:
             target_evidence_refs = {
