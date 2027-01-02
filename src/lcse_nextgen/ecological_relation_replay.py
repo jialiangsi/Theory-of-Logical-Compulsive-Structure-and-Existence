@@ -468,6 +468,7 @@ def build_ecological_relation_obligation_expression_v3(
     include_witness_manifest: bool = False,
     witness_subject_from_first_input: bool = False,
     include_semantic_binding_digest: bool = False,
+    input_slot_overrides: Mapping[int, Mapping[str, Any]] | None = None,
 ):
     """Build a bounded finite-rule/3 expression for one typed obligation kind.
 
@@ -489,6 +490,55 @@ def build_ecological_relation_obligation_expression_v3(
         or type(include_witness_manifest) is not bool
         or type(witness_subject_from_first_input) is not bool
         or type(include_semantic_binding_digest) is not bool
+        or (
+            input_slot_overrides is not None
+            and (
+                not isinstance(input_slot_overrides, Mapping)
+                or any(
+                    type(index) is not int
+                    or not 0 <= index < max_input_slots
+                    or not isinstance(override, Mapping)
+                    or set(override) - {
+                        "required_proof_reference_source_kinds",
+                        "required_structure_refs",
+                        "optional",
+                    }
+                    or (
+                        "required_proof_reference_source_kinds" in override
+                        and (
+                            not isinstance(
+                                override["required_proof_reference_source_kinds"], tuple
+                            )
+                            or any(
+                                not _ref(item)
+                                for item in override["required_proof_reference_source_kinds"]
+                            )
+                            or override["required_proof_reference_source_kinds"]
+                                != tuple(sorted(set(
+                                    override["required_proof_reference_source_kinds"]
+                                )))
+                        )
+                    )
+                    or (
+                        "required_structure_refs" in override
+                        and (
+                            not isinstance(override["required_structure_refs"], tuple)
+                            or any(
+                                not _ref(item)
+                                for item in override["required_structure_refs"]
+                            )
+                            or override["required_structure_refs"]
+                                != tuple(sorted(set(override["required_structure_refs"])))
+                        )
+                    )
+                    or (
+                        "optional" in override
+                        and type(override["optional"]) is not bool
+                    )
+                    for index, override in input_slot_overrides.items()
+                )
+            )
+        )
         or (frame_from_first_input and max_input_slots < 1)
         or (include_witness_manifest and not frame_from_first_input)
         or (witness_subject_from_first_input and not include_witness_manifest)
@@ -515,14 +565,22 @@ def build_ecological_relation_obligation_expression_v3(
     ):
         raise ValueError("ECOLOGICAL_OBLIGATION_RULE_V3_INPUT_INVALID")
 
+    slot_overrides = input_slot_overrides or {}
     slots = tuple(
         FiniteRuleInputSlotV3(
             slot_ref="slot:ecological-obligation:" + f"{index:03d}",
-            required_proof_reference_source_kinds=(
-                "LOCAL_PROOF_CERTIFICATE", "P_ID_RECEIPT",
+            required_proof_reference_source_kinds=slot_overrides.get(
+                index, {}
+            ).get(
+                "required_proof_reference_source_kinds",
+                ("LOCAL_PROOF_CERTIFICATE", "P_ID_RECEIPT"),
             ),
-            required_structure_refs=("structure:proof-reference",),
-            optional=(not frame_from_first_input or index > 0),
+            required_structure_refs=slot_overrides.get(
+                index, {}
+            ).get("required_structure_refs", ("structure:proof-reference",)),
+            optional=slot_overrides.get(
+                index, {}
+            ).get("optional", not frame_from_first_input or index > 0),
         )
         for index in range(max_input_slots)
     )
