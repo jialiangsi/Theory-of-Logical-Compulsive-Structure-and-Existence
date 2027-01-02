@@ -8604,6 +8604,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
         core_binding_frame_provisional = replace(
             core_binding_provisional,
+            member_proof_refs=(baseline_binding.proof_ref,),
             **relation_frame_binding_fields,
             expected_output_digest="0" * 64,
         )
@@ -8655,6 +8656,7 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
         category_binding_frame_provisional = replace(
             category_binding_provisional,
+            member_proof_refs=(category_baseline_binding.proof_ref,),
             **relation_frame_binding_fields,
             expected_output_digest="0" * 64,
         )
