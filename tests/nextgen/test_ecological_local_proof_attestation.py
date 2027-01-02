@@ -8308,9 +8308,11 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             "revoked_source_identity_evidence_refs": list(source_identity_evidence_refs),
         }
         source_core_witness_body["witness_digest"] = digest(source_core_witness_body)
+        core_proof_ref = "proof:two-pid-r02:source-core-breakage"
+        category_proof_ref = "proof:two-pid-r02:source-category-alienation"
         source_identity_certificate = state["baseline_p_id_certificate"]
         source_core_denial_certificate = build_p_id_counterfactual_denial_certificate_v2(
-            proof_ref="proof:r02:source-core-denial",
+            proof_ref=core_proof_ref,
             scope_digest=frame_scope.scope_digest,
             source_identity_certificate=source_identity_certificate,
             relation_ref=relation_ref,
@@ -8344,6 +8346,9 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         assert denial_assignment["denial_mode"] == "SOURCE_CORE_BREAKAGE"
         assert denial_assignment["source_core_semantic_fact_digest"] == (
             source_core_frame.source_core_semantic_fact_digest
+        )
+        initial_denial_node_output_digest = (
+            source_core_denial_certificate.nodes[-1].output_digest
         )
 
         # Independently replay the typed denial node against the stored Γ0
@@ -8396,10 +8401,49 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 source_core_frame.counterfactual_truth_table_digest,
             "false_predicate_refs": list(denial_verification.false_predicate_refs),
         })
-        core_proof_ref = "proof:two-pid-r02:source-core-breakage"
-        category_proof_ref = "proof:two-pid-r02:source-category-alienation"
-        category_before_ref = "category:fixture-ps-core:" + digest(baseline_projection_digest)
-        category_after_ref = "category:fixture-ps-core:" + digest(source_core_after_digest)
+        from lcse_nextgen.relation_semantics import (
+            EcologicalSourceCategoryAlienationWitnessV1,
+        )
+        category_witness = EcologicalSourceCategoryAlienationWitnessV1.create(
+            source_ref=source_ref,
+            logic_layer_ref=state["scope"].logic_layer_ref,
+            source_identity_before_digest=denial_assignment[
+                "source_identity_projection_digest"
+            ],
+            source_identity_receipt_ref=denial_assignment[
+                "source_identity_receipt_ref"
+            ],
+            source_core_predicate_refs_digest=denial_assignment[
+                "counterfactual_selected_predicate_refs_digest"
+            ],
+            denied_constraint_ref=denial_assignment["denied_constraint_ref"],
+            denied_core_predicate_ref=denial_assignment["denied_core_predicate_ref"],
+            counterfactual_contract_ref=denial_assignment["counterfactual_contract_ref"],
+            counterfactual_contract_payload_digest=denial_assignment[
+                "counterfactual_contract_payload_digest"
+            ],
+            counterfactual_scope_digest=denial_assignment["counterfactual_scope_digest"],
+            counterfactual_evidence_snapshot_digest=denial_assignment[
+                "counterfactual_evidence_snapshot_digest"
+            ],
+            counterfactual_projection_digest=denial_assignment[
+                "counterfactual_projection_digest"
+            ],
+            counterfactual_truth_table_digest=denial_assignment[
+                "counterfactual_truth_table_digest"
+            ],
+            denial_evidence_refs_digest=denial_assignment[
+                "denial_evidence_refs_digest"
+            ],
+            environment_parameter_boundary_digest=denial_assignment[
+                "environment_parameter_boundary_digest"
+            ],
+            source_core_breakage_proof_ref=core_proof_ref,
+            source_core_denial_node_output_digest=initial_denial_node_output_digest,
+            source_category_alienation_proof_ref=category_proof_ref,
+        )
+        category_before_ref = category_witness.source_category_before_ref
+        category_after_ref = category_witness.source_category_after_ref
         transition = EcologicalEnvironmentEvolutionSourceTransitionResultV1(
             source_ref=source_ref,
             source_identity_before_digest=baseline_projection_digest,
@@ -8423,18 +8467,16 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                 "false_predicate_refs": list(denial_verification.false_predicate_refs),
                 "source_core_after_digest": source_core_after_digest,
             }),
-            source_category_transition_witness_digest=digest({
-                "schema": "lcse-r02-fixture-category-alienation-witness/3",
-                "source_ref": source_ref,
-                "gamma0_category_ref": category_before_ref,
-                "gamma1_category_ref": category_after_ref,
-                "relation_ref": relation_ref,
-            }),
+            source_category_transition_witness_digest=category_witness.content_digest,
             logic_layer_ref=state["scope"].logic_layer_ref,
             source_core_breakage_proof_ref=core_proof_ref,
             source_category_alienation_proof_ref=category_proof_ref,
         )
         assert transition.validate() == ()
+        assert category_witness.validate() == ()
+        assert category_witness.content_digest == (
+            transition.source_category_transition_witness_digest
+        )
 
         # This local source-proof frame is deliberately scoped to the R02
         # source-core subunit. The complete schema/9 relation artifact later
