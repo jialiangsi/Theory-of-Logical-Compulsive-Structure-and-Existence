@@ -619,7 +619,10 @@ def _resolve_finite_rule_v3_source(source: Mapping[str, Any], inputs: Mapping[st
         for slot in slots:
             if slot.slot_ref not in inputs:
                 continue
-            member_refs = inputs[slot.slot_ref]["assignment"]["member_proof_refs"]
+            # Typed proof leaves that are not proof-reference aggregates
+            # (for example a P_ID counterfactual-denial node) contribute no
+            # nested member refs. A present field remains strictly validated.
+            member_refs = inputs[slot.slot_ref]["assignment"].get("member_proof_refs", ())
             if not isinstance(member_refs, (tuple, list)) or any(
                 not isinstance(item, str) or not item.startswith("proof:") for item in member_refs
             ):
