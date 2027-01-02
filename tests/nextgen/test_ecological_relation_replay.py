@@ -1136,12 +1136,16 @@ def test_r02_source_proof_binding_accepts_schema9_frame_and_requires_semantic_fa
         semantic_binding_digest="1" * 64,
         obligation_witness_manifest_digest="2" * 64,
         semantic_fact_digest="3" * 64,
+        source_core_breakage_fact_digest="4" * 64,
+        source_category_alienation_fact_digest="5" * 64,
     )
     binding = EcologicalProofReferenceBinding(**values)
     assert binding.validate() == ()
     output = ecological_proof_reference_output_v2(binding)
     assert output["assignment"]["semantic_binding_digest"] == values["semantic_binding_digest"]
     assert output["assignment"]["obligation_witness_manifest_digest"] == values["obligation_witness_manifest_digest"]
+    assert output["assignment"]["source_core_breakage_fact_digest"] == values["source_core_breakage_fact_digest"]
+    assert output["assignment"]["source_category_alienation_fact_digest"] == values["source_category_alienation_fact_digest"]
     missing_fact = EcologicalProofReferenceBinding(
         **{**values, "semantic_fact_digest": ""},
     )
