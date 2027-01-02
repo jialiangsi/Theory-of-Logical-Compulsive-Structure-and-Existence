@@ -2295,7 +2295,7 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
                 {
                     0: {
                         "required_proof_reference_source_kinds": ("P_ID_RECEIPT",),
-                        "required_structure_refs": ("structure:object:a",),
+                        "required_structure_refs": ("structure:proof-reference",),
                         "optional": False,
                     },
                     1: {
