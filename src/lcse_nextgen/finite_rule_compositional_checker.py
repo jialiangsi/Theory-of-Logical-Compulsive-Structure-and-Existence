@@ -1212,6 +1212,7 @@ class FiniteRuleCompositionalCertificateChecker:
                         counterfactual_relation_basis_digest=getattr(
                             frame, "counterfactual_relation_basis_digest", ""
                         ),
+                        counterfactual_frame=frame,
                         now=now,
                     )
                 except Exception:
