@@ -1679,7 +1679,7 @@ class PIdIdentityProofNodeVerifier:
         ):
             return result("REJECTED", "P_ID_COUNTERFACTUAL_ELEMENT_DENIAL_SCOPE_BINDING_INVALID")
         if source_core_denial and (
-            not isinstance(counterfactual_frame, object)
+            counterfactual_frame is None
             or counterfactual_frame.validate()
             or denied_target_ref != source_ref
             or source_ref not in scope_snapshot.identity_target_refs
@@ -1781,7 +1781,7 @@ class PIdIdentityProofNodeVerifier:
                 and record.payload.get("relation_ref") != expected_relation_ref
             )
             or (
-                element_denial
+                (element_denial or source_core_denial)
                 and record.payload.get("denied_constraint_ref") != denied_constraint_ref
             )
             or not set(getattr(record, "provenance_refs", ())).intersection(target_evidence_refs)
@@ -2151,8 +2151,6 @@ class PIdIdentityProofNodeVerifier:
                         != counterfactual_frame.source_core_semantic_fact_digest
                     or assignment.get("revoked_source_identity_evidence_refs_digest")
                         != digest(counterfactual_frame.revoked_source_identity_evidence_refs)
-                    or assignment.get("source_identity_projection_digest")
-                        != assignment.get("source_identity_projection_digest")
                     or counterfactual_frame.relation_ref != relation_ref
                     or counterfactual_frame.denied_target_ref != target_ref
                     or counterfactual_frame.source_ref != source_ref
