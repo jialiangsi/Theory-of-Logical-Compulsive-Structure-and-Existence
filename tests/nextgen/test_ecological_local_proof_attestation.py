@@ -2607,6 +2607,9 @@ def _run_two_real_participant_p_id_receipts_share_identity_scope_after_relation_
         candidate_language_digest=baseline_receipt.candidate_language_digest,
         checker_version=baseline_receipt.checker_version,
         created_at=NOW.isoformat(),
+        selected_predicate_refs=tuple(sorted(set(
+            baseline_record.certificate_payload["selected"]
+        ))),
     )
     baseline_p_id_node = baseline_p_id_certificate.nodes[0]
     baseline_binding_provisional = EcologicalProofReferenceBinding(
