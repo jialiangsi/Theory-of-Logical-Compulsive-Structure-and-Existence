@@ -515,6 +515,8 @@ def build_ecological_relation_obligation_expression_v3(
     witness_subject_from_first_input: bool = False,
     include_semantic_binding_digest: bool = False,
     include_environment_derivation_binding: bool = True,
+    output_effect: str | None = None,
+    output_structure_ref: str | None = None,
     input_slot_overrides: Mapping[int, Mapping[str, Any]] | None = None,
 ):
     """Build a bounded finite-rule/3 expression for one typed obligation kind.
@@ -557,6 +559,11 @@ def build_ecological_relation_obligation_expression_v3(
         or type(witness_subject_from_first_input) is not bool
         or type(include_semantic_binding_digest) is not bool
         or type(include_environment_derivation_binding) is not bool
+        or (output_effect is not None and not _ref(output_effect))
+        or (
+            output_structure_ref is not None
+            and (not _ref(output_structure_ref) or not output_structure_ref.startswith("structure:"))
+        )
         or (
             input_slot_overrides is not None
             and (
@@ -765,11 +772,13 @@ def build_ecological_relation_obligation_expression_v3(
         domains=(("condition_gate", (True,)),),
         structure_ref_binding={
             "op": "const",
-            "value": "structure:ecological-obligation:" + obligation_kind.lower(),
+            "value": output_structure_ref or (
+                "structure:ecological-obligation:" + obligation_kind.lower()
+            ),
         },
         output_bindings=tuple(sorted(output_bindings, key=lambda item: item.field)),
         condition={"op": "eq", "field": "condition_gate", "value": True},
-        effect="ECOLOGICAL_OBLIGATION:" + obligation_kind + ":PROVEN",
+        effect=output_effect or ("ECOLOGICAL_OBLIGATION:" + obligation_kind + ":PROVEN"),
     )
     issues = validate_finite_rule_v3(expression, max_input_slots=max_input_slots)
     if issues:
