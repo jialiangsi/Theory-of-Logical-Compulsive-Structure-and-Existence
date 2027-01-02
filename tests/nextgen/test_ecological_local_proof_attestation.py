@@ -8564,16 +8564,12 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         final_denial_verification = PIdIdentityProofNodeVerifier(
             state["baseline_identity_service"],
         ).verify_counterfactual_denial_node(
-                certificate=source_core_denial_certificate,
-                node_ref=source_core_denial_certificate.nodes[-1].node_ref,
-                source_identity_proof_ref=baseline_binding.proof_ref,
-                expected_relation_ref=relation_ref,
-                expected_target_ref=source_ref,
-                expected_scope_digest=source_core_frame.scope_snapshot.scope_digest,
-                expected_evidence_snapshot_digest=
-                    source_core_frame.evidence_snapshot.snapshot_digest,
-                counterfactual_relation_constraint_basis_digest="",
-                counterfactual_relation_basis_digest="",
+            source_core_denial_certificate.nodes[-1],
+            source_core_denial_certificate.nodes[0],
+            scope_snapshot=counterfactual_scope,
+            evidence_snapshot=counterfactual_snapshot,
+            claim=source_identity_claim,
+            denied_constraint_ref=source_core_frame.denied_constraint_ref,
             counterfactual_frame=source_core_frame,
             now=state["NOW"],
         )
