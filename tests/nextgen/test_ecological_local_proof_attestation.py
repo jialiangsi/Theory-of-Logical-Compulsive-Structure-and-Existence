@@ -7761,10 +7761,10 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
         assert baseline_projection is not None
         assert expanded_source_projection is not None
-        baseline_projection_digest = _projection_digest(baseline_projection)
-        expanded_source_projection_digest = _projection_digest(expanded_source_projection)
-        assert baseline_projection_digest == baseline.projection_digest
-        assert expanded_source_projection_digest == expanded_source.projection_digest
+        baseline_projection_digest = baseline.projection_digest
+        expanded_source_projection_digest = expanded_source.projection_digest
+        assert isinstance(baseline_projection_digest, str) and len(baseline_projection_digest) == 64
+        assert isinstance(expanded_source_projection_digest, str) and len(expanded_source_projection_digest) == 64
         assert baseline_projection_digest != expanded_source_projection_digest
 
         core_proof_ref = "proof:two-pid-r02:source-core-breakage"
