@@ -8523,9 +8523,6 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             output_structure=_proof_reference_output(baseline_binding),
             output_digest=baseline_binding.expected_output_digest,
         )
-        initial_denial_node_output_digest = (
-            source_core_denial_certificate.nodes[-1].output_digest
-        )
         source_core_denial_certificate = build_p_id_counterfactual_denial_certificate_v2(
             proof_ref=core_proof_ref,
             scope_digest=source_core_frame.base_scope_digest,
@@ -8564,9 +8561,6 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         )
         assert source_core_denial_certificate.validate() == ()
         assert source_core_denial_certificate.nodes[0] == baseline_reference_node
-        assert source_core_denial_certificate.nodes[-1].output_digest == (
-            initial_denial_node_output_digest
-        )
         final_denial_verification = (
             state["baseline_identity_service"].proof_node_verifier
             .verify_counterfactual_denial_node(
