@@ -650,7 +650,13 @@ def _local_source_binding(
         semantic_role=semantic_role,
         subject_ref=subject_ref,
         semantic_fact_digest=semantic_fact_digest,
-        source_root_output_digest=source_root.output_digest,
+        source_root_output_digest=(
+            source_root.output_digest
+            if semantic_role in {
+                "R02_SOURCE_CORE_BREAKAGE",
+                "R02_SOURCE_CATEGORICAL_ALIENATION",
+            } else ""
+        ),
         source_evidence_refs=tuple(sorted(set(source["proof"].evidence_refs))),
     )
     return replace(
