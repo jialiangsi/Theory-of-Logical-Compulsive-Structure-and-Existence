@@ -8903,13 +8903,11 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
         category_attestation = local_attestation(
             category_source,
             category_binding,
-            nested_attestations=tuple(sorted(
-                (nested_core_attestation, baseline_attestation),
-                key=lambda item: (
-                    item.relation_ref, item.parent_proof_ref, item.binding.proof_ref,
-                ),
-            )),
-            counterfactual_frames=(source_core_frame,),
+            # The category proof consumes the already-attested core proof.
+            # Γ0 P_ID is a grandchild beneath that core proof, not a duplicate
+            # direct child of the category proof.
+            nested_attestations=(nested_core_attestation,),
+            counterfactual_frames=(),
         )
         attestations = tuple(sorted(
             (
