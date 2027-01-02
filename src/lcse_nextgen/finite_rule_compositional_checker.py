@@ -1079,89 +1079,77 @@ class FiniteRuleCompositionalCertificateChecker:
                 digest_fields = {
                     "source_scope_digest", "source_certificate_digest",
                 }
-                if (
-                    not isinstance(assignment, Mapping)
-                    or not required_fields.issubset(set(assignment))
-                    or not set(assignment).issubset(required_fields | optional_fields)
-                    or source_kind not in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}
-                    or not isinstance(assignment.get("proof_ref"), str)
-                    or node_effect != (
-                        "ECOLOGICAL_PROOF_REFERENCE:" + assignment["proof_ref"] + ":PROVEN"
-                    )
-                    or node_output.get("structure_ref") != "structure:proof-reference"
-                    or node.output_digest != digest(node_output)
-                    or any(
+                invalid_reference_fields = []
+                if not isinstance(assignment, Mapping):
+                    invalid_reference_fields.append("ASSIGNMENT_NOT_MAPPING")
+                else:
+                    if not required_fields.issubset(set(assignment)):
+                        invalid_reference_fields.append("REQUIRED_FIELDS_MISSING")
+                    if not set(assignment).issubset(required_fields | optional_fields):
+                        invalid_reference_fields.append("UNKNOWN_FIELDS_PRESENT")
+                    if source_kind not in {"P_ID_RECEIPT", "LOCAL_PROOF_CERTIFICATE"}:
+                        invalid_reference_fields.append("SOURCE_KIND_INVALID")
+                    if not isinstance(assignment.get("proof_ref"), str) or not assignment.get("proof_ref", "").startswith("proof:"):
+                        invalid_reference_fields.append("PROOF_REF_INVALID")
+                    if node_effect != "ECOLOGICAL_PROOF_REFERENCE:" + str(assignment.get("proof_ref", "")) + ":PROVEN":
+                        invalid_reference_fields.append("EFFECT_MISMATCH")
+                    if node_output.get("structure_ref") != "structure:proof-reference":
+                        invalid_reference_fields.append("STRUCTURE_REF_MISMATCH")
+                    if node.output_digest != digest(node_output):
+                        invalid_reference_fields.append("OUTPUT_DIGEST_MISMATCH")
+                    if any(
                         not isinstance(assignment.get(field), str)
                         or len(assignment[field]) != 64
                         or any(ch not in "0123456789abcdef" for ch in assignment[field])
-                        for field in (
-                            digest_fields | (optional_digest_fields & set(assignment))
-                        )
+                        for field in digest_fields | (optional_digest_fields & set(assignment))
+                    ):
+                        invalid_reference_fields.append("DIGEST_FIELD_INVALID")
+                    if not isinstance(assignment.get("source_contract_ref"), str):
+                        invalid_reference_fields.append("SOURCE_CONTRACT_REF_INVALID")
+                    if node.input_node_refs or node.input_slot_refs:
+                        invalid_reference_fields.append("REFERENCE_NODE_HAS_INPUTS")
+                    if ("semantic_role" in assignment) != ("subject_ref" in assignment):
+                        invalid_reference_fields.append("ROLE_SUBJECT_PAIR_INCOMPLETE")
+                    if "semantic_role" in assignment and (
+                        not isinstance(assignment.get("semantic_role"), str)
+                        or not assignment.get("semantic_role")
+                        or not isinstance(assignment.get("subject_ref"), str)
+                        or not assignment.get("subject_ref")
+                    ):
+                        invalid_reference_fields.append("ROLE_SUBJECT_INVALID")
+                    if "member_proof_refs" in assignment and (
+                        not isinstance(assignment["member_proof_refs"], (tuple, list))
+                        or list(assignment["member_proof_refs"]) != [assignment.get("proof_ref")]
+                    ):
+                        invalid_reference_fields.append("MEMBER_PROOF_REFS_MISMATCH")
+                    if source_kind == "P_ID_RECEIPT" and "semantic_role" in assignment and (
+                        assignment.get("semantic_role") != "PARTICIPANT_P_ID_IDENTITY"
+                        or assignment.get("subject_ref") != assignment.get("participant_ref")
+                    ):
+                        invalid_reference_fields.append("P_ID_ROLE_SUBJECT_MISMATCH")
+                    if source_kind == "P_ID_RECEIPT" and (
+                        not isinstance(assignment.get("source_contract_ref"), str)
+                        or not assignment["source_contract_ref"].startswith("ps-identity-contract-sha256:")
+                        or len(assignment["source_contract_ref"].removeprefix("ps-identity-contract-sha256:")) != 64
+                        or any(ch not in "0123456789abcdef" for ch in assignment["source_contract_ref"].removeprefix("ps-identity-contract-sha256:"))
+                        or not isinstance(assignment.get("participant_ref"), str)
+                        or not assignment["participant_ref"].startswith(("object:", "structure:"))
+                        or not isinstance(assignment.get("source_receipt_ref"), str)
+                        or not assignment["source_receipt_ref"].startswith("p-id-receipt-sha256:")
+                    ):
+                        invalid_reference_fields.append("P_ID_SOURCE_FIELDS_INVALID")
+                    if source_kind == "LOCAL_PROOF_CERTIFICATE" and (
+                        not isinstance(assignment.get("source_contract_ref"), str)
+                        or not assignment["source_contract_ref"].startswith("proof-target-contract:")
+                        or assignment.get("participant_ref") != ""
+                        or assignment.get("source_receipt_ref") != ""
+                    ):
+                        invalid_reference_fields.append("LOCAL_SOURCE_FIELDS_INVALID")
+                if invalid_reference_fields:
+                    self.last_failure_reason = (
+                        "ECOLOGICAL_PROOF_REFERENCE_NODE_INVALID:"
+                        + node.node_ref + ":" + "|".join(invalid_reference_fields)
                     )
-                    or not isinstance(assignment.get("proof_ref"), str)
-                    or not assignment["proof_ref"].startswith("proof:")
-                    or not isinstance(assignment.get("source_contract_ref"), str)
-                    or node.input_node_refs or node.input_slot_refs
-                    or (
-                        ("semantic_role" in assignment) != ("subject_ref" in assignment)
-                    )
-                    or (
-                        "semantic_role" in assignment
-                        and (
-                            not isinstance(assignment.get("semantic_role"), str)
-                            or not assignment["semantic_role"]
-                            or not isinstance(assignment.get("subject_ref"), str)
-                            or not assignment["subject_ref"]
-                        )
-                    )
-                    or (
-                        "member_proof_refs" in assignment
-                        and (
-                            not isinstance(assignment["member_proof_refs"], (tuple, list))
-                            or list(assignment["member_proof_refs"]) != [assignment["proof_ref"]]
-                        )
-                    )
-                    or (
-                        source_kind == "P_ID_RECEIPT"
-                        and "semantic_role" in assignment
-                        and (
-                            assignment["semantic_role"] != "PARTICIPANT_P_ID_IDENTITY"
-                            or assignment["subject_ref"] != assignment.get("participant_ref")
-                        )
-                    )
-                    or (
-                        source_kind == "P_ID_RECEIPT"
-                        and (
-                            not assignment["source_contract_ref"].startswith(
-                                "ps-identity-contract-sha256:"
-                            )
-                            or len(assignment["source_contract_ref"].removeprefix(
-                                "ps-identity-contract-sha256:"
-                            )) != 64
-                            or any(
-                                ch not in "0123456789abcdef"
-                                for ch in assignment["source_contract_ref"].removeprefix(
-                                    "ps-identity-contract-sha256:"
-                                )
-                            )
-                            or not isinstance(assignment.get("participant_ref"), str)
-                            or not assignment["participant_ref"].startswith(("object:", "structure:"))
-                            or not isinstance(assignment.get("source_receipt_ref"), str)
-                            or not assignment["source_receipt_ref"].startswith("p-id-receipt-sha256:")
-                        )
-                    )
-                    or (
-                        source_kind == "LOCAL_PROOF_CERTIFICATE"
-                        and (
-                            not assignment["source_contract_ref"].startswith(
-                                "proof-target-contract:"
-                            )
-                            or assignment.get("participant_ref") != ""
-                            or assignment.get("source_receipt_ref") != ""
-                        )
-                    )
-                ):
-                    self.last_failure_reason = "ECOLOGICAL_PROOF_REFERENCE_NODE_INVALID:" + node.node_ref
                     return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
                 # A proof-reference node's evidence closure is checked against
                 # its typed source attestation and the attested child proof
