@@ -7901,10 +7901,14 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
             "source_identity_projection_digest": baseline_projection_digest,
             "denied_core_predicate_ref": denied_core_predicate_ref,
             "denied_core_field_ref": denied_core_field_ref,
-            "denial_object_ref": denial_object_ref,
             "environment_parameter_boundary_digest": boundary.boundary_digest,
             "baseline_value_digest": boundary.baseline_value_digest,
             "expanded_value_digest": boundary.expanded_value_digest,
+            "denial_evidence_facts": [{
+                "evidence_ref": denial_evidence_ref,
+                "field_ref": denied_core_field_ref,
+                "object_ref": denial_object_ref,
+            }],
         })
         denied_constraint_ref = EcologicalSourceCoreCounterfactualFrameV1.constraint_ref_for(
             relation_ref, source_ref, denied_core_predicate_ref,
