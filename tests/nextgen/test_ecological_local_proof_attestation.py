@@ -8840,6 +8840,24 @@ def test_r02_source_core_breakage_attestation_nests_gamma0_identity_in_shared_v6
                     "R02_LOCAL_SOURCE_V6_REPLAY_FAILED|"
                     + proof.proof_ref + "|"
                     + getattr(state["pinned_profile"], "last_v6_failure_reason", "")
+                    + "|ecological_reasons="
+                    + str(getattr(
+                        state["pinned_profile"],
+                        "last_ecological_artifact_inconclusive_reasons",
+                        (),
+                    ))
+                    + "|local_attestation_failure="
+                    + str(getattr(
+                        state["pinned_profile"],
+                        "last_local_proof_attestation_failure",
+                        "",
+                    ))
+                    + "|p_id_attestation_failure="
+                    + str(getattr(
+                        state["pinned_profile"],
+                        "_last_p_id_attestation_error",
+                        "",
+                    ))
                     + "|" + str(diagnostic)
                 )
             assert decision.input_bundle_digest == replay_bundle.bundle_digest
