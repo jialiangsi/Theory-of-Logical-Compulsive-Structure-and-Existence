@@ -1155,18 +1155,28 @@ class ProofReplayInputBundle:
                     element_frame = isinstance(
                         frame, EcologicalRelationElementCounterfactualFrameV1,
                     )
+                    source_core_frame = isinstance(
+                        frame, EcologicalSourceCoreCounterfactualFrameV1,
+                    )
+                    # R02 source-core denial is not target-removal: A remains
+                    # present as the Γ0 source participant while one predicate
+                    # from A's former P(S) core is denied under Γ1. Generic
+                    # target-denial and R01 element-denial retain their own
+                    # established domain semantics.
                     expected_identity_targets = (
-                        base.identity_target_refs if element_frame else tuple(
+                        base.identity_target_refs
+                        if element_frame or source_core_frame else tuple(
                             ref for ref in base.identity_target_refs
                             if ref != frame.denied_target_ref
                         )
                     )
                     expected_objects = (
-                        base_objects if element_frame
+                        base_objects
+                        if element_frame or source_core_frame
                         else base_objects - {frame.denied_target_ref}
                     )
                     target_anchor_valid = frame.denied_target_ref in base_objects
-                    if element_frame:
+                    if element_frame or source_core_frame:
                         target_anchor_valid = (
                             target_anchor_valid
                             and frame.denied_target_ref in base.identity_target_refs
