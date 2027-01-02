@@ -946,7 +946,7 @@ class FiniteRuleCompositionalCertificateChecker:
                             source_base_scope.relation_basis_digest,
                         "relation_evidence_snapshot_digest": source_snapshot.snapshot_digest,
                         "relation_rule_snapshot_digest": dict(
-                            plan.new_scope.parameter_digests
+                            source_base_scope.parameter_digests
                         ).get("rule_snapshot", ""),
                         "participant_refs_digest": digest(list(
                             scoped_constraint.participant_refs
