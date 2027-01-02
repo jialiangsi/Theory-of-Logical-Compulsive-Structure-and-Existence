@@ -1349,6 +1349,7 @@ class FiniteRuleCompositionalCertificateChecker:
             if evaluation.status is CheckStatus.FAIL:
                 self.last_failure_reason = (
                     "FINITE_RULE_EVALUATION_FAIL:" + node.rule_ref + ":" + node.node_ref
+                    + ":" + "|".join(evaluation.errors)
                 )
                 return self._decision(proof, certificate, ProofRevalidationStatus.FAIL)
             if (
