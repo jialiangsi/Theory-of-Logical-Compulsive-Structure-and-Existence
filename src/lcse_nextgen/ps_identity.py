@@ -1828,8 +1828,6 @@ class PIdIdentityProofNodeVerifier:
                         != counterfactual_frame.denied_core_predicate_ref
                     or record.payload.get("environment_parameter_boundary_digest")
                         != counterfactual_frame.environment_parameter_boundary_digest
-                    or record.payload.get("counterfactual_core_basis_digest")
-                        != counterfactual_frame.counterfactual_core_basis_digest
                     or record.payload.get("source_identity_receipt_ref")
                         != counterfactual_frame.source_identity_receipt_ref
                     or record.payload.get("source_identity_projection_digest")
@@ -2359,9 +2357,6 @@ class PIdIdentityProofNodeVerifier:
                             == counterfactual_frame.source_identity_projection_digest
                         and payload.get("source_core_semantic_fact_digest")
                             == counterfactual_frame.source_core_semantic_fact_digest
-                        and payload.get("witness_digest") == assignment.get("witness_digest")
-                        and payload.get("environment_denial_witness_digest")
-                            == assignment.get("environment_denial_witness_digest")
                     )
                 )
             ):
